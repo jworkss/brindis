@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
 const { URL } = require('url');
 
@@ -23,6 +25,8 @@ const OFFICIAL_CHECKOUT_HOSTS = [
   'mercadopago.com.ar',
   'mercadopago.com',
   'checkout.stripe.com',
+  'buy.stripe.com',
+  'donate.stripe.com',
   'www.matecito.co',
   'matecito.co',
   'checkout.ualabis.com.ar',
@@ -43,9 +47,30 @@ function isAllowedCheckoutUrl(rawUrl) {
   }
 }
 
+function getSafeLocalQrImagePath() {
+  const rawPath = String(process.env.DONATION_QR_IMAGE || '/qr-donacion.png').trim();
+  if (!/^\/[a-zA-Z0-9._/-]+\.(png|jpg|jpeg|svg|webp)$/i.test(rawPath)) return '';
+  if (rawPath.includes('..') || rawPath.includes('//')) return '';
+  const diskPath = path.join(__dirname, 'public', rawPath.replace(/^\//, ''));
+  return fs.existsSync(diskPath) ? rawPath : '';
+}
+
+function getSafeStripePaymentLink() {
+  const raw = String(process.env.STRIPE_PAYMENT_LINK || '').trim();
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:') return '';
+    const okHost = ['buy.stripe.com', 'donate.stripe.com', 'checkout.stripe.com'].includes(u.hostname);
+    return okHost ? raw : '';
+  } catch {
+    return '';
+  }
+}
+
 /**
- * Datos oficiales de la billetera personal de donaciones (Ualá / Prex / AstroPay) fijados en el servidor.
- * Nunca se leen ni modifican desde parámetros del cliente, evitando túneles o suplantación de Alias/CVU.
+ * Datos oficiales de la billetera personal de donaciones (Ualá / Prex / AstroPay + Stripe) fijados en el servidor.
+ * Nunca se leen ni modifican desde parámetros del cliente, evitando túneles o suplantación de Alias/CVU/QR.
  */
 function getPinnedDonationDestination() {
   const walletLabel = String(process.env.DONATION_WALLET_LABEL || 'Ualá / Prex / AstroPay').trim();
@@ -55,6 +80,9 @@ function getPinnedDonationDestination() {
   const suggestedArs = PRODUCTS_CATALOG.pack_mecenas.priceArs;
   const rawExtUrl = String(process.env.DONATION_EXTERNAL_URL || '').trim();
   const externalUrl = rawExtUrl && isAllowedCheckoutUrl(rawExtUrl) ? rawExtUrl : '';
+  const qrImagePath = getSafeLocalQrImagePath();
+  const qrText = String(process.env.DONATION_QR_TEXT || '').trim().slice(0, 260);
+  const stripePaymentLink = getSafeStripePaymentLink();
 
   return Object.freeze({
     walletLabel,
@@ -63,6 +91,10 @@ function getPinnedDonationDestination() {
     holder,
     suggestedArs,
     externalUrl,
+    qrImagePath,
+    qrText,
+    stripePaymentLink,
+    mpTransferUrl: 'https://www.mercadopago.com.ar/money-out/transfer',
     hasDirectTransfer: Boolean(alias || cvu)
   });
 }

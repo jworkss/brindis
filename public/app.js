@@ -52,6 +52,8 @@
     'mercadopago.com.ar',
     'mercadopago.com',
     'checkout.stripe.com',
+    'buy.stripe.com',
+    'donate.stripe.com',
     'www.matecito.co',
     'matecito.co',
     'checkout.ualabis.com.ar',
@@ -131,10 +133,20 @@
   const donCvuRow = document.getElementById('donCvuRow');
   const donCvuValue = document.getElementById('donCvuValue');
   const btnCopyCvu = document.getElementById('btnCopyCvu');
+  const btnCopyAndGoMp = document.getElementById('btnCopyAndGoMp');
+  const btnToggleArgQr = document.getElementById('btnToggleArgQr');
+  const argQrPanel = document.getElementById('argQrPanel');
+  const argQrGraphic = document.getElementById('argQrGraphic');
+  const argQrCaption = document.getElementById('argQrCaption');
   const donationPendingBanner = document.getElementById('donationPendingBanner');
   const donationReportForm = document.getElementById('donationReportForm');
   const inputDonationReceipt = document.getElementById('inputDonationReceipt');
   const btnSubmitDonationReport = document.getElementById('btnSubmitDonationReport');
+  const stripeMethodGroup = document.getElementById('stripeMethodGroup');
+  const btnToggleStripeQr = document.getElementById('btnToggleStripeQr');
+  const stripeQrPanel = document.getElementById('stripeQrPanel');
+  const stripeQrGraphic = document.getElementById('stripeQrGraphic');
+  const stripeQrCaption = document.getElementById('stripeQrCaption');
   const btnDonateExternalLink = document.getElementById('btnDonateExternalLink');
   const btnPayMp = document.getElementById('btnPayMp');
   const btnPayStripe = document.getElementById('btnPayStripe');
@@ -811,7 +823,11 @@
     }
 
     btnPayMp.classList.toggle('hidden', !state.payments.mpConfigured);
-    btnPayStripe.classList.toggle('hidden', !state.payments.stripeConfigured);
+    const hasStripeOption = Boolean(dest.stripePaymentLink || state.payments.stripeConfigured);
+    stripeMethodGroup.classList.remove('hidden');
+    btnPayStripe.textContent = hasStripeOption
+      ? '💜 Ir al enlace de Stripe'
+      : '💜 Ir al enlace de Stripe (Configurar en .env)';
     btnPayDevDemo.classList.toggle('hidden', !state.payments.devDemoAllowed || state.isVip);
 
     if (state.pendingDonationReport && !state.isVip) {
@@ -1088,6 +1104,89 @@
     }
   });
 
+  // Botón directo: copia tu Alias al portapapeles y lleva al usuario a SU cuenta de Mercado Pago para transferirte
+  btnCopyAndGoMp.addEventListener('click', async () => {
+    const dest = (state.payments && state.payments.donationDestination) || {};
+    const aliasTxt = (dest.alias || donAliasValue.textContent || '').trim();
+    const mpUrl = dest.mpTransferUrl || 'https://www.mercadopago.com.ar/money-out/transfer';
+    if (!isSafeExternalCheckoutUrl(mpUrl)) {
+      showDonateFeedback('Alerta de seguridad: enlace de Mercado Pago bloqueado.');
+      return;
+    }
+    try {
+      if (aliasTxt) await navigator.clipboard.writeText(aliasTxt);
+    } catch {
+      // continuar hacia MP aunque el navegador limite portapapeles
+    }
+    showDonateFeedback(
+      `💙 Alias "${aliasTxt}" copiado. Pegalo en tu cuenta de Mercado Pago y luego avisá el comprobante abajo.`,
+      true
+    );
+    window.open(mpUrl, '_blank', 'noopener,noreferrer');
+  });
+
+  // Visor QR Argentina (para escanear con la app de Mercado Pago o MODO)
+  btnToggleArgQr.addEventListener('click', () => {
+    const willOpen = argQrPanel.classList.contains('hidden');
+    if (!willOpen) {
+      argQrPanel.classList.add('hidden');
+      return;
+    }
+    const dest = (state.payments && state.payments.donationDestination) || {};
+    if (dest.qrImagePath) {
+      argQrGraphic.innerHTML = `<img src="${escapeHtml(dest.qrImagePath)}" alt="QR Transferencias 3.0 oficial" />`;
+      argQrCaption.textContent = `Escaneá este QR con tu app de Mercado Pago o MODO para enviar directo a ${dest.holder || 'Jay'}.`;
+    } else if (dest.qrText && window.BrindisQR) {
+      argQrGraphic.innerHTML = window.BrindisQR.renderQrSvg(dest.qrText);
+      argQrCaption.textContent = `Escaneá este QR interoperable con tu app de Mercado Pago o MODO.`;
+    } else if (window.BrindisQR) {
+      const mpUrl = dest.mpTransferUrl || 'https://www.mercadopago.com.ar/money-out/transfer';
+      argQrGraphic.innerHTML = window.BrindisQR.renderQrSvg(mpUrl);
+      argQrCaption.textContent = `Escaneá con tu celular para abrir Mercado Pago y transferir al Alias "${dest.alias || 'oficial'}" (podés guardar la imagen de tu QR de Ualá/Prex en public/qr-donacion.png para pago QR directo).`;
+    }
+    argQrPanel.classList.remove('hidden');
+  });
+
+  async function resolveOfficialStripeUrl() {
+    const dest = (state.payments && state.payments.donationDestination) || {};
+    if (dest.stripePaymentLink && isSafeExternalCheckoutUrl(dest.stripePaymentLink)) {
+      return dest.stripePaymentLink;
+    }
+    if (state.payments && state.payments.stripeConfigured) {
+      const { ok, data } = await csrfFetch('/api/payments/create-checkout', {
+        method: 'POST',
+        body: JSON.stringify({ provider: 'stripe', sku: 'pack_mecenas' })
+      });
+      if (ok && data.ok && isSafeExternalCheckoutUrl(data.checkoutUrl)) {
+        return data.checkoutUrl;
+      }
+    }
+    return '';
+  }
+
+  // Visor QR de Stripe (genera el QR SVG local de la URL oficial HTTPS de Stripe)
+  btnToggleStripeQr.addEventListener('click', async () => {
+    const willOpen = stripeQrPanel.classList.contains('hidden');
+    if (!willOpen) {
+      stripeQrPanel.classList.add('hidden');
+      return;
+    }
+    const stripeUrl = await resolveOfficialStripeUrl();
+    if (!stripeUrl) {
+      showDonateFeedback(
+        'Para activar el enlace y QR de Stripe, pegá tu link oficial https://buy.stripe.com/... en STRIPE_PAYMENT_LINK dentro del archivo .env del servidor.'
+      );
+      return;
+    }
+    if (window.BrindisQR) {
+      stripeQrGraphic.innerHTML = window.BrindisQR.renderQrSvg(stripeUrl);
+      stripeQrCaption.textContent =
+        'Escaneá con la cámara de tu celular para donar de forma segura en Stripe.';
+      stripeQrPanel.classList.remove('hidden');
+      showDonateFeedback('');
+    }
+  });
+
   donationReportForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.user) {
@@ -1152,7 +1251,16 @@
   }
 
   btnPayMp.addEventListener('click', () => startSecureCheckout('mercadopago'));
-  btnPayStripe.addEventListener('click', () => startSecureCheckout('stripe'));
+  btnPayStripe.addEventListener('click', async () => {
+    const stripeUrl = await resolveOfficialStripeUrl();
+    if (!stripeUrl) {
+      showDonateFeedback(
+        'Para activar Stripe, pegá tu enlace oficial https://buy.stripe.com/... en STRIPE_PAYMENT_LINK (o STRIPE_SECRET_KEY) dentro del archivo .env del servidor.'
+      );
+      return;
+    }
+    window.open(stripeUrl, '_blank', 'noopener,noreferrer');
+  });
 
   btnPayDevDemo.addEventListener('click', async () => {
     if (!state.user) {

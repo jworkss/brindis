@@ -159,52 +159,93 @@
 
         <!-- Opciones para enviar el pago de la donación -->
         <div id="donateSendOptionsBox" class="donate-transfer-box">
-          <div class="donate-box-title">
-            <span>📲 Enviar donación por transferencia (<span id="donWalletLabel">Ualá / Prex / AstroPay</span>)</span>
-          </div>
-          <p class="modal-hint">
-            Podés transferir desde <strong>Ualá, Prex, AstroPay, MODO o cualquier banco/billetera</strong> en pesos sin comisiones:
-          </p>
-
-          <div class="wallet-details-card">
-            <div class="wallet-detail-row">
-              <span class="wd-label">Titular:</span>
-              <strong id="donHolderValue" class="wd-val">Jay</strong>
+          <!-- Opción A: Argentina (Mercado Pago del usuario / MODO / Bancos -> hacia tu Ualá / Prex / AstroPay) -->
+          <div class="donate-method-group">
+            <div class="donate-box-title">
+              <span>🇦🇷 Donar con Mercado Pago o cualquier billetera (<span id="donWalletLabel">Ualá / Prex / AstroPay</span>)</span>
             </div>
-            <div class="wallet-detail-row">
-              <span class="wd-label">Alias oficial:</span>
-              <code id="donAliasValue" class="wd-code">configurar.en.env</code>
-              <button id="btnCopyAlias" type="button" class="copy-mini-btn">📋 Copiar</button>
-            </div>
-            <div id="donCvuRow" class="wallet-detail-row hidden">
-              <span class="wd-label">CVU / CBU:</span>
-              <code id="donCvuValue" class="wd-code"></code>
-              <button id="btnCopyCvu" type="button" class="copy-mini-btn">📋 Copiar</button>
-            </div>
-          </div>
+            <p class="modal-hint">
+              Podés enviar tu donación desde <strong>tu cuenta de Mercado Pago</strong> (con el botón o escaneando el QR) o desde cualquier banco/billetera:
+            </p>
 
-          <div id="donationPendingBanner" class="donation-pending-banner hidden"></div>
+            <div class="wallet-details-card">
+              <div class="wallet-detail-row">
+                <span class="wd-label">Titular:</span>
+                <strong id="donHolderValue" class="wd-val">Jay</strong>
+              </div>
+              <div class="wallet-detail-row">
+                <span class="wd-label">Alias oficial:</span>
+                <code id="donAliasValue" class="wd-code">configurar.en.env</code>
+                <button id="btnCopyAlias" type="button" class="copy-mini-btn">📋 Copiar</button>
+              </div>
+              <div id="donCvuRow" class="wallet-detail-row hidden">
+                <span class="wd-label">CVU / CBU:</span>
+                <code id="donCvuValue" class="wd-code"></code>
+                <button id="btnCopyCvu" type="button" class="copy-mini-btn">📋 Copiar</button>
+              </div>
+            </div>
 
-          <form id="donationReportForm" class="donation-report-form">
-            <label class="modal-label" for="inputDonationReceipt">
-              ¿Ya enviaste la donación? Informá tu comprobante o nombre para activarla:
-            </label>
-            <div class="modal-inline-row">
-              <input
-                id="inputDonationReceipt"
-                type="text"
-                maxlength="64"
-                placeholder="Ej: Comprobante #84920 o mi nombre en Ualá/Prex"
-                autocomplete="off"
-                required
-              />
-              <button id="btnSubmitDonationReport" type="submit" class="modal-btn primary-btn">
-                📨 Avisar envío
+            <div class="donate-quick-grid">
+              <button id="btnCopyAndGoMp" type="button" class="modal-btn mp-pay-btn">
+                💙 Copiar Alias e ir a Mercado Pago
+              </button>
+              <button id="btnToggleArgQr" type="button" class="modal-btn qr-toggle-btn">
+                📱 QR Mercado Pago / MODO
               </button>
             </div>
-          </form>
 
-          <!-- Botones opcionales si en el servidor se configura un link externo o pasarela automática -->
+            <!-- Visor QR interoperable para escanear con la app de Mercado Pago -->
+            <div id="argQrPanel" class="qr-display-panel hidden">
+              <div id="argQrGraphic" class="qr-graphic-box"></div>
+              <p id="argQrCaption" class="qr-caption">
+                Escaneá con la app de Mercado Pago o MODO desde tu celular.
+              </p>
+            </div>
+
+            <div id="donationPendingBanner" class="donation-pending-banner hidden"></div>
+
+            <form id="donationReportForm" class="donation-report-form">
+              <label class="modal-label" for="inputDonationReceipt">
+                ¿Ya enviaste por Mercado Pago o transferencia? Avisá tu comprobante para activarlo:
+              </label>
+              <div class="modal-inline-row">
+                <input
+                  id="inputDonationReceipt"
+                  type="text"
+                  maxlength="64"
+                  placeholder="Ej: Comprobante MP #84920 o tu nombre remitente"
+                  autocomplete="off"
+                  required
+                />
+                <button id="btnSubmitDonationReport" type="submit" class="modal-btn primary-btn">
+                  📨 Avisar envío
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Opción B: Stripe (Tarjeta / Internacional — Enlace directo + Código QR) -->
+          <div id="stripeMethodGroup" class="donate-method-group">
+            <div class="donate-box-title">
+              <span>🌎 Donar con Stripe (Tarjeta / Apple Pay / Google Pay)</span>
+            </div>
+            <div class="donate-quick-grid">
+              <button id="btnPayStripe" type="button" class="modal-btn stripe-pay-btn">
+                💜 Ir al enlace de Stripe
+              </button>
+              <button id="btnToggleStripeQr" type="button" class="modal-btn qr-toggle-btn">
+                📱 Mostrar QR de Stripe
+              </button>
+            </div>
+            <div id="stripeQrPanel" class="qr-display-panel hidden">
+              <div id="stripeQrGraphic" class="qr-graphic-box"></div>
+              <p id="stripeQrCaption" class="qr-caption">
+                Escaneá con la cámara de tu celular para abrir el pago seguro en Stripe.
+              </p>
+            </div>
+          </div>
+
+          <!-- Botones adicionales opcionales (link externo / Checkout MP propio / modo prueba local) -->
           <div id="vipCheckoutActions" class="vip-checkout-actions">
             <a
               id="btnDonateExternalLink"
@@ -216,10 +257,7 @@
               💝 Ir al enlace directo de donación
             </a>
             <button id="btnPayMp" type="button" class="modal-btn mp-pay-btn hidden">
-              💳 Donar con Mercado Pago
-            </button>
-            <button id="btnPayStripe" type="button" class="modal-btn stripe-pay-btn hidden">
-              🌎 Donar desde el exterior (Tarjeta / Stripe)
+              💳 Checkout automático Mercado Pago
             </button>
             <button id="btnPayDevDemo" type="button" class="modal-btn dev-pay-btn hidden">
               🧪 Simular donación acreditada (Solo Modo Local Dev)
@@ -486,6 +524,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://www.youtube.com/iframe_api" async></script>
+  <script src="/qr-svg.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
