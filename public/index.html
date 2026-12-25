@@ -95,15 +95,21 @@
         </p>
       </div>
 
-      <!-- Selector claro de bebidas + Leyenda de precaución al cambiar -->
+      <!-- Menú desplegable escalable de bebidas + Leyenda de precaución al cambiar -->
       <div class="drink-selector-wrap">
-        <div class="drink-tabs" role="tablist" aria-label="Elegir bebida">
-          <button id="tabFernet" type="button" role="tab" aria-selected="true" class="drink-tab active">
-            🥃 Fernet con Coca
+        <div id="drinkDropdown" class="drink-dropdown">
+          <button
+            id="drinkDropdownBtn"
+            type="button"
+            class="drink-dropdown-btn"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+          >
+            <span class="dd-prefix">Elegir bebida:</span>
+            <span id="currentDrinkLabel" class="dd-value">🥃 Fernet con Coca</span>
+            <span class="dd-arrow" aria-hidden="true">▾</span>
           </button>
-          <button id="tabTequila" type="button" role="tab" aria-selected="false" class="drink-tab">
-            🍋‍🟩 Shot de Tequila
-          </button>
+          <div id="drinkDropdownMenu" class="drink-dropdown-menu hidden" role="listbox" aria-label="Bebidas disponibles"></div>
         </div>
 
         <div id="mixWarningBanner" class="mix-warning hidden" role="status">
@@ -178,10 +184,6 @@
               🫗 Vaciar vaso
             </button>
           </div>
-
-          <p id="interactionHint" class="interaction-hint">
-            💡 Podés mover tu vaso libremente, levantar las botellas (toda la sala lo ve) y acercar el cursor adentro del Fernet para revolver con el dedo 👇
-          </p>
         </div>
       </div>
     </section>
@@ -211,7 +213,7 @@
           <div class="video-frame-wrap">
             <div id="ytPlayerContainer"></div>
             <div id="playerOverlayHint" class="player-overlay-hint">
-              Tocá Play ▶ para escuchar la música de la sala (inicia suave al 20%)
+              Tocá Play ▶ para escuchar en tiempo real con la sala (inicia suave al 10%)
             </div>
           </div>
 
@@ -243,20 +245,20 @@
             </a>
           </div>
 
-          <!-- Control de volumen explícito que arranca en 20% -->
+          <!-- Control de volumen individual que arranca en 10% -->
           <div class="volume-row">
-            <button id="btnMuteToggle" type="button" class="vol-icon-btn" title="Silenciar o activar música en mi dispositivo">
-              🔉
+            <button id="btnMuteToggle" type="button" class="vol-mute-btn" title="Silenciar o activar la música solo para vos">
+              🔇 Silenciar para mí
             </button>
             <input
               id="volumeSlider"
               type="range"
               min="0"
               max="100"
-              value="20"
-              aria-label="Volumen de la música"
+              value="10"
+              aria-label="Mi volumen personal"
             />
-            <span id="volumeLabel" class="vol-pct">20%</span>
+            <span id="volumeLabel" class="vol-pct">10%</span>
           </div>
         </div>
 

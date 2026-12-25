@@ -912,10 +912,16 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('glass:updated', serializePlayer(me));
   });
 
-  // ---------- Rockola Sincronizada de la Sala ----------
+  // ---------- Rockola Sincronizada en Tiempo Real de la Sala ----------
   function emitRoomJukebox(room) {
     io.to(room.id).emit('jukebox:sync', serializeJukebox(room));
   }
+
+  socket.on('jukebox:requestSync', () => {
+    const { room } = getRoomAndMe();
+    if (!room) return;
+    socket.emit('jukebox:sync', serializeJukebox(room));
+  });
 
   socket.on('jukebox:select', ({ index }) => {
     const { room, me } = getRoomAndMe();
@@ -1040,6 +1046,22 @@ io.on('connection', (socket) => {
     leaveCurrentRoom();
   });
 });
+
+// Pulso de sincronización en tiempo real cada 5s para salas con música reproduciéndose
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (room.players.length > 0 && room.jukebox && room.jukebox.isPlaying) {
+      io.to(room.id).emit('jukebox:heartbeat', {
+        videoId:
+          room.jukebox.tracks[room.jukebox.currentIndex] &&
+          room.jukebox.tracks[room.jukebox.currentIndex].videoId,
+        currentIndex: room.jukebox.currentIndex,
+        isPlaying: true,
+        elapsedSec: Math.max(0, (Date.now() - room.jukebox.startedAt) / 1000)
+      });
+    }
+  }
+}, 5000);
 
 server.listen(PORT, HOST, () => {
   console.log(`🥂 Brindis (Fernet, Tequila & Leo Mattioli) corriendo en http://localhost:${PORT}`);
