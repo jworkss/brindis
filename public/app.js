@@ -1,9 +1,11 @@
 /* ==========================================================================
-   Barra Fernetera & Leo Mattioli (Rama desde v1, sin referencias a IA)
-   - Físicas 60fps originales de la v1 + movimiento libre 2D de tu vaso
-   - Cada persona solo puede servir su propio vaso
-   - Salas comunitarias (máx. 10 por sala, abre otra al llenarse) + filtro ofensivo
-   - Crear sala nueva o ingresar a una sala existente conociendo su nombre
+   Brindis — Fernet, Shot de Tequila & Leo Mattioli (Rama tragos-y-mejoras)
+   - Toda la sala ve cuando levantás botellas y cómo vuelven suave a su origen
+   - Hielos que se derriten gradualmente sin hacer ruido fantasma con poco líquido
+   - Cursor de dedo hacia abajo (👇) en posición de revolver el Fernet
+   - Nuevo trago: Shot de Tequila en vasito caballito con Sal y Limón + alerta al mezclar
+   - Música sincronizada en toda la sala iniciando siempre al 20% de volumen
+   - Botonera intuitiva y soporte táctil responsivo para celular y tablet
    ========================================================================== */
 
 (() => {
@@ -18,9 +20,20 @@
   const roomPill = document.getElementById('roomPill');
   const btnCopyRoom = document.getElementById('btnCopyRoom');
   const btnOpenRoomModal = document.getElementById('btnOpenRoomModal');
-  const btnVesselMode = document.getElementById('btnVesselMode');
-  const btnTiltGlass = document.getElementById('btnTiltGlass');
   const btnSoundToggle = document.getElementById('btnSoundToggle');
+
+  const tabFernet = document.getElementById('tabFernet');
+  const tabTequila = document.getElementById('tabTequila');
+  const mixWarningBanner = document.getElementById('mixWarningBanner');
+
+  const btnDrink = document.getElementById('btnDrink');
+  const btnToast = document.getElementById('btnToast');
+  const btnTiltGlass = document.getElementById('btnTiltGlass');
+  const btnVesselMode = document.getElementById('btnVesselMode');
+  const btnQuickSalt = document.getElementById('btnQuickSalt');
+  const btnQuickLime = document.getElementById('btnQuickLime');
+  const btnReset = document.getElementById('btnReset');
+  const interactionHint = document.getElementById('interactionHint');
 
   const roomModal = document.getElementById('roomModal');
   const btnCloseModal = document.getElementById('btnCloseModal');
@@ -31,10 +44,6 @@
   const btnCreateNewRoom = document.getElementById('btnCreateNewRoom');
   const btnGoCommunity = document.getElementById('btnGoCommunity');
   const modalError = document.getElementById('modalError');
-
-  const btnToast = document.getElementById('btnToast');
-  const btnDrink = document.getElementById('btnDrink');
-  const btnReset = document.getElementById('btnReset');
 
   const greetingTitle = document.getElementById('greetingTitle');
   const statusSubtitle = document.getElementById('statusSubtitle');
@@ -56,13 +65,24 @@
   const btnNextTrack = document.getElementById('btnNextTrack');
   const btnShuffle = document.getElementById('btnShuffle');
   const btnOpenYoutube = document.getElementById('btnOpenYoutube');
+  const btnMuteToggle = document.getElementById('btnMuteToggle');
+  const volumeSlider = document.getElementById('volumeSlider');
+  const volumeLabel = document.getElementById('volumeLabel');
 
   // ---------- Constantes del escenario ----------
   const W = 840;
   const H = 340;
-  const LEDGE_Y = 292; // Coincide con el borde superior de .bar-ledge-card (340 - 48)
+  const LEDGE_Y = 292;
 
-  // ---------- Sintetizador Web Audio (cero archivos externos) ----------
+  const TOOL_HOMES = {
+    fernet: { x: 632, y: LEDGE_Y, w: 50, h: 158 },
+    coca: { x: 742, y: LEDGE_Y, w: 54, h: 164 },
+    tequila: { x: 688, y: LEDGE_Y, w: 52, h: 154 },
+    salt: { x: 106, y: LEDGE_Y, w: 36, h: 66 },
+    lighter: { x: 245, y: LEDGE_Y, w: 22, h: 56 }
+  };
+
+  // ---------- Sintetizador Web Audio ----------
   class BarSoundFX {
     constructor() {
       this.enabled = true;
@@ -87,7 +107,7 @@
 
     playClink(intensity = 0.6) {
       const nowMs = performance.now();
-      if (nowMs - this.lastClink < 55) return;
+      if (nowMs - this.lastClink < 75) return;
       this.lastClink = nowMs;
 
       const ac = this.ensure();
@@ -100,7 +120,7 @@
         osc.type = idx === 0 ? 'sine' : 'triangle';
         osc.frequency.setValueAtTime(f, t);
         osc.frequency.exponentialRampToValueAtTime(f * 0.96, t + 0.11);
-        gain.gain.setValueAtTime(Math.min(0.18, 0.08 * intensity), t);
+        gain.gain.setValueAtTime(Math.min(0.17, 0.075 * intensity), t);
         gain.gain.exponentialRampToValueAtTime(0.0008, t + (idx === 0 ? 0.12 : 0.07));
         osc.connect(gain).connect(ac.destination);
         osc.start(t);
@@ -129,11 +149,32 @@
       osc.stop(t + 0.075);
     }
 
+    playSaltShake() {
+      const ac = this.ensure();
+      if (!ac) return;
+      const t = ac.currentTime;
+      const bufSize = Math.floor(ac.sampleRate * 0.07);
+      const buf = ac.createBuffer(1, bufSize, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.4));
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const filter = ac.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 3400;
+      const gain = ac.createGain();
+      gain.gain.value = 0.12;
+      src.connect(filter).connect(gain).connect(ac.destination);
+      src.start(t);
+    }
+
     playLighter() {
       const ac = this.ensure();
       if (!ac) return;
       const t = ac.currentTime;
-      const bufSize = ac.sampleRate * 0.09;
+      const bufSize = Math.floor(ac.sampleRate * 0.09);
       const buf = ac.createBuffer(1, bufSize, ac.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < bufSize; i++) {
@@ -145,7 +186,7 @@
       filter.type = 'highpass';
       filter.frequency.value = 1800;
       const gain = ac.createGain();
-      gain.gain.value = 0.16;
+      gain.gain.value = 0.15;
       src.connect(filter).connect(gain).connect(ac.destination);
       src.start(t);
     }
@@ -203,12 +244,12 @@
       }
 
       const now = ac.currentTime;
-      if (type === 'fernet') {
-        this.pourFilter.frequency.setTargetAtTime(520 + Math.sin(now * 16) * 90, now, 0.05);
-        this.pourGain.gain.setTargetAtTime(0.055, now, 0.05);
+      if (type === 'fernet' || type === 'tequila') {
+        this.pourFilter.frequency.setTargetAtTime(560 + Math.sin(now * 16) * 85, now, 0.05);
+        this.pourGain.gain.setTargetAtTime(0.052, now, 0.05);
       } else if (type === 'coca') {
         this.pourFilter.frequency.setTargetAtTime(1450, now, 0.05);
-        this.pourGain.gain.setTargetAtTime(0.065, now, 0.05);
+        this.pourGain.gain.setTargetAtTime(0.064, now, 0.05);
       }
     }
   }
@@ -225,14 +266,16 @@
   setupHiDPICanvas();
   window.addEventListener('resize', setupHiDPICanvas);
 
-  // ---------- Estado físico de TU Fernet (v1 + movimiento libre 2D) ----------
+  // ---------- Estado Principal ----------
   const state = {
     myId: null,
     myName: 'Tu vaso',
     roomId: 'comunitaria-1',
     isCommunity: true,
     roomMax: 10,
-    vesselMode: 'glass', // 'glass' | 'viajero'
+
+    drinkType: 'fernet', // 'fernet' | 'tequila'
+    vesselMode: 'glass', // 'glass' | 'viajero' (solo para fernet)
     rimBurned: false,
     manualTilt: false,
     autoTilt: false,
@@ -249,11 +292,17 @@
       height: 148,
       angle: 0,
       targetAngle: 0,
+      // Fernet
       fernet: 0,
       coca: 0,
       foam: 0,
       mix: 0.25,
       foamRings: [],
+      // Tequila (vasito caballito)
+      tequila: 0,
+      hasSalt: false,
+      hasLime: false,
+      limeBiteAnim: 0,
       tippingAnim: 0,
       drinkingAnim: 0
     },
@@ -264,11 +313,29 @@
       grabbedOnce: false
     },
 
+    limePlate: {
+      x: 206,
+      y: LEDGE_Y
+    },
+
+    saltShaker: {
+      id: 'salt',
+      x: TOOL_HOMES.salt.x,
+      y: TOOL_HOMES.salt.y,
+      homeX: TOOL_HOMES.salt.x,
+      homeY: TOOL_HOMES.salt.y,
+      w: TOOL_HOMES.salt.w,
+      h: TOOL_HOMES.salt.h,
+      angle: 0,
+      shaking: false
+    },
+
     lighter: {
-      x: 245,
-      y: LEDGE_Y,
-      homeX: 245,
-      homeY: LEDGE_Y,
+      id: 'lighter',
+      x: TOOL_HOMES.lighter.x,
+      y: TOOL_HOMES.lighter.y,
+      homeX: TOOL_HOMES.lighter.x,
+      homeY: TOOL_HOMES.lighter.y,
       lit: false,
       burnProgress: 0
     },
@@ -276,24 +343,36 @@
     bottles: {
       fernet: {
         id: 'fernet',
-        x: 632,
-        y: LEDGE_Y,
-        homeX: 632,
-        homeY: LEDGE_Y,
-        w: 50,
-        h: 158,
+        x: TOOL_HOMES.fernet.x,
+        y: TOOL_HOMES.fernet.y,
+        homeX: TOOL_HOMES.fernet.x,
+        homeY: TOOL_HOMES.fernet.y,
+        w: TOOL_HOMES.fernet.w,
+        h: TOOL_HOMES.fernet.h,
         angle: 0,
         targetAngle: 0,
         pouring: false
       },
       coca: {
         id: 'coca',
-        x: 742,
-        y: LEDGE_Y,
-        homeX: 742,
-        homeY: LEDGE_Y,
-        w: 54,
-        h: 164,
+        x: TOOL_HOMES.coca.x,
+        y: TOOL_HOMES.coca.y,
+        homeX: TOOL_HOMES.coca.x,
+        homeY: TOOL_HOMES.coca.y,
+        w: TOOL_HOMES.coca.w,
+        h: TOOL_HOMES.coca.h,
+        angle: 0,
+        targetAngle: 0,
+        pouring: false
+      },
+      tequila: {
+        id: 'tequila',
+        x: TOOL_HOMES.tequila.x,
+        y: TOOL_HOMES.tequila.y,
+        homeX: TOOL_HOMES.tequila.x,
+        homeY: TOOL_HOMES.tequila.y,
+        w: TOOL_HOMES.tequila.w,
+        h: TOOL_HOMES.tequila.h,
         angle: 0,
         targetAngle: 0,
         pouring: false
@@ -301,6 +380,8 @@
     },
 
     iceCubes: [],
+    looseLimes: [], // rodajas de limón arrastradas
+    saltGrains: [], // granitos de sal cayendo
     streamDrops: [],
     foamBubbles: [],
     ledgeDrips: [],
@@ -308,12 +389,14 @@
     waveCols: new Array(19).fill(0),
     waveVels: new Array(19).fill(0),
 
-    // Otros vasos en la misma sala (hasta 9 compañeros más = máx 10 por sala)
-    peers: new Map(), // id -> { id, name, x, y, targetX, targetY, vesselMode, rimBurned, tilted, iceCount, fernet, coca, foam, mix, toastingUntil }
+    peers: new Map(),
+    // Botellas levantadas por otros usuarios de la sala (con animación de regreso suave a su origen)
+    remoteBottles: new Map(), // key `${actorId}:${tool}` -> { actorId, actorName, tool, x, y, targetX, targetY, angle, targetAngle, pouring, returning, updatedAt }
 
     syncDirty: false,
     lastSyncEmit: 0,
     lastMoveEmit: 0,
+    lastBottleEmit: 0,
     lastBumpClink: 0,
 
     pointer: {
@@ -323,6 +406,7 @@
       prevY: 0,
       down: false,
       rightDown: false,
+      inStirPosition: false,
       dragging: null,
       stirToastCooldown: 0
     }
@@ -337,7 +421,70 @@
     { dx: -2, dy: -59, r: 0.05, s: 19 }
   ];
 
-  // ---------- Socket.IO: Salas Comunitarias (máx 10) + Salas por Nombre ----------
+  // ---------- Geometría dinámica según el trago actual (Vaso Fernet vs Vasito Caballito Tequila) ----------
+  function getActiveVesselMetrics(drinkType = state.drinkType) {
+    if (drinkType === 'tequila') {
+      return { topW: 56, bottomW: 40, height: 96 };
+    }
+    return { topW: 92, bottomW: 68, height: 148 };
+  }
+
+  function syncMyVesselDimensions() {
+    const m = getActiveVesselMetrics(state.drinkType);
+    state.glass.topW = m.topW;
+    state.glass.bottomW = m.bottomW;
+    state.glass.height = m.height;
+  }
+
+  // ---------- Cambio de Bebida (Fernet <-> Tequila) y Leyenda "Ten cuidado al mezclar bebidas" ----------
+  let mixWarnTimer = null;
+
+  function switchDrinkType(nextType) {
+    if (state.drinkType === nextType) return;
+
+    state.drinkType = nextType;
+    syncMyVesselDimensions();
+
+    // Mostrar siempre la leyenda pedida al cambiar de bebida
+    mixWarningBanner.textContent = '⚠️ Ten cuidado al mezclar bebidas';
+    mixWarningBanner.classList.remove('hidden');
+    if (mixWarnTimer) clearTimeout(mixWarnTimer);
+    mixWarnTimer = setTimeout(() => {
+      mixWarningBanner.classList.add('hidden');
+    }, 7000);
+
+    const isTequila = nextType === 'tequila';
+    tabFernet.classList.toggle('active', !isTequila);
+    tabFernet.setAttribute('aria-selected', String(!isTequila));
+    tabTequila.classList.toggle('active', isTequila);
+    tabTequila.setAttribute('aria-selected', String(isTequila));
+
+    document.querySelectorAll('.fernet-only-btn').forEach((el) => el.classList.toggle('hidden', isTequila));
+    document.querySelectorAll('.tequila-only-btn').forEach((el) => el.classList.toggle('hidden', !isTequila));
+
+    if (isTequila) {
+      state.manualTilt = false;
+      canvas.classList.remove('stir-finger-cursor');
+      btnDrink.textContent = '🥃 ¡Fondo blanco!';
+      interactionHint.textContent =
+        '💡 Ritual del Tequila: poné sal en el borde (arrastrando el salero o con el botón), serví la botella de Tequila y sumale el limón.';
+      setSubtitle('Ten cuidado al mezclar bebidas · Vasito caballito listo con sal y limón en la barra.');
+    } else {
+      btnDrink.textContent = '🥃 Tomar trago';
+      interactionHint.textContent =
+        '💡 Podés mover tu vaso libremente, levantar las botellas (toda la sala lo ve) y acercar el cursor adentro del Fernet para revolver con el dedo 👇';
+      setSubtitle('Ten cuidado al mezclar bebidas · De vuelta al clásico Fernet con Coca.');
+    }
+
+    sfx.playClink(0.7);
+    state.syncDirty = true;
+    updateHUD();
+  }
+
+  tabFernet.addEventListener('click', () => switchDrinkType('fernet'));
+  tabTequila.addEventListener('click', () => switchDrinkType('tequila'));
+
+  // ---------- Socket.IO: Salas y Botellas Visibles en Toda la Sala ----------
   const socket = window.io();
   let hasJoinedOnce = false;
   const urlParams = new URLSearchParams(window.location.search);
@@ -367,18 +514,9 @@
       activeIds.add(p.id);
       const existing = state.peers.get(p.id);
       if (existing) {
-        existing.name = p.name;
+        Object.assign(existing, p);
         existing.targetX = p.nx * W;
         existing.targetY = p.ny * H;
-        existing.vesselMode = p.vesselMode;
-        existing.rimBurned = p.rimBurned;
-        existing.tilted = p.tilted;
-        existing.iceCount = p.iceCount;
-        existing.fernet = p.fernet;
-        existing.coca = p.coca;
-        existing.foam = p.foam;
-        existing.mix = p.mix;
-        existing.toastingUntil = p.toastingUntil;
       } else {
         state.peers.set(p.id, {
           ...p,
@@ -392,6 +530,10 @@
 
     for (const id of state.peers.keys()) {
       if (!activeIds.has(id)) state.peers.delete(id);
+    }
+
+    if (roomSnap.jukebox) {
+      syncJukeboxFromServer(roomSnap.jukebox, initialPlacement);
     }
 
     updateRoomBadgeUI();
@@ -423,6 +565,7 @@
         state.myId = res.meId;
         state.myName = res.myName;
         state.peers.clear();
+        state.remoteBottles.clear();
         applyServerRoom(res.room, true);
         state.syncDirty = true;
 
@@ -446,16 +589,10 @@
 
   socket.on('connect', () => {
     if (!hasJoinedOnce) {
-      if (initialUrlRoom) {
-        requestJoinRoom({ autoCommunity: false, roomId: initialUrlRoom });
-      } else {
-        requestJoinRoom({ autoCommunity: true });
-      }
+      if (initialUrlRoom) requestJoinRoom({ autoCommunity: false, roomId: initialUrlRoom });
+      else requestJoinRoom({ autoCommunity: true });
     } else {
-      requestJoinRoom({
-        autoCommunity: state.isCommunity,
-        roomId: state.roomId
-      });
+      requestJoinRoom({ autoCommunity: state.isCommunity, roomId: state.roomId });
     }
   });
 
@@ -474,9 +611,78 @@
     const peer = state.peers.get(p.id);
     if (peer) {
       const wasToasting = Date.now() < (peer.toastingUntil || 0);
+      const tx = peer.targetX;
+      const ty = peer.targetY;
+      const cx = peer.x;
+      const cy = peer.y;
       Object.assign(peer, p);
+      peer.x = cx;
+      peer.y = cy;
+      peer.targetX = tx;
+      peer.targetY = ty;
       if (!wasToasting && Date.now() < (p.toastingUntil || 0)) {
         sfx.playToastCheer();
+      }
+    }
+  });
+
+  // Recepción de botellas levantadas por otros integrantes de la sala + regreso suave al origen
+  socket.on('bar:bottleMoved', (data) => {
+    if (!data || data.actorId === state.myId) return;
+    const home = TOOL_HOMES[data.tool];
+    if (!home) return;
+
+    const key = `${data.actorId}:${data.tool}`;
+    const existing = state.remoteBottles.get(key);
+    if (existing) {
+      existing.actorName = data.actorName;
+      existing.targetX = data.nx * W;
+      existing.targetY = data.ny * H;
+      existing.targetAngle = data.angle;
+      existing.pouring = Boolean(data.pouring);
+      existing.returning = false;
+      existing.updatedAt = performance.now();
+    } else {
+      state.remoteBottles.set(key, {
+        actorId: data.actorId,
+        actorName: data.actorName,
+        tool: data.tool,
+        x: home.x,
+        y: home.y,
+        homeX: home.x,
+        homeY: home.y,
+        targetX: data.nx * W,
+        targetY: data.ny * H,
+        angle: 0,
+        targetAngle: data.angle,
+        pouring: Boolean(data.pouring),
+        returning: false,
+        updatedAt: performance.now()
+      });
+    }
+  });
+
+  socket.on('bar:bottleReleased', ({ actorId, tool }) => {
+    for (const [key, rb] of state.remoteBottles.entries()) {
+      if (rb.actorId === actorId && (!tool || rb.tool === tool)) {
+        rb.returning = true;
+        rb.pouring = false;
+        rb.targetX = rb.homeX;
+        rb.targetY = rb.homeY;
+        rb.targetAngle = 0;
+        rb.updatedAt = performance.now();
+      }
+    }
+  });
+
+  socket.on('bar:bottleGone', ({ actorId }) => {
+    for (const [key, rb] of state.remoteBottles.entries()) {
+      if (rb.actorId === actorId) {
+        rb.returning = true;
+        rb.pouring = false;
+        rb.targetX = rb.homeX;
+        rb.targetY = rb.homeY;
+        rb.targetAngle = 0;
       }
     }
   });
@@ -554,16 +760,16 @@
     const shareUrl = `${window.location.origin}/?sala=${encodeURIComponent(state.roomId)}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      btnCopyRoom.textContent = `✅ Copiado (${state.roomId})`;
+      btnCopyRoom.textContent = `✅ Copiado`;
       setTimeout(() => {
-        btnCopyRoom.textContent = '🔗 Compartir sala';
+        btnCopyRoom.textContent = '🔗 Invitar';
       }, 2200);
     } catch {
-      window.prompt('Compartí este link o el nombre de la sala:', shareUrl);
+      window.prompt('Compartí este enlace o el nombre de la sala:', shareUrl);
     }
   });
 
-  // ---------- Utilidades geométricas del vaso ----------
+  // ---------- Utilidades Geométricas ----------
   function getGlassTransform() {
     const g = state.glass;
     return {
@@ -607,17 +813,16 @@
   function getBottleNozzleWorld(b) {
     const pivotX = b.x;
     const pivotY = b.y - b.h * 0.52;
-    const localNozzleX = 0;
     const localNozzleY = -b.h * 0.52;
     const cos = Math.cos(b.angle);
     const sin = Math.sin(b.angle);
     return {
-      x: pivotX + localNozzleX * cos - localNozzleY * sin,
-      y: pivotY + localNozzleX * sin + localNozzleY * cos
+      x: pivotX - localNozzleY * sin,
+      y: pivotY + localNozzleY * cos
     };
   }
 
-  // ---------- Mensajes y Chistes del Fernet (intactos de la v1) ----------
+  // ---------- Mensajes y Veredictos (Fernet + Tequila) ----------
   function setSubtitle(msg) {
     statusSubtitle.textContent = msg;
   }
@@ -628,9 +833,36 @@
 
   function updateHUD() {
     const g = state.glass;
+
+    if (state.drinkType === 'tequila') {
+      btnDrink.disabled = g.tequila < 0.1;
+      btnQuickSalt.classList.toggle('active', g.hasSalt);
+      btnQuickLime.classList.toggle('active', g.hasLime);
+
+      const saltTxt = g.hasSalt ? '🧂 Sal lista' : 'Sin sal';
+      const limeTxt = g.hasLime ? '🍋‍🟩 Limón listo' : 'Sin limón';
+      const pct = Math.round(g.tequila * 100);
+      ratioNumbers.textContent = `${saltTxt} · 🥃 ${pct}% Tequila · ${limeTxt}`;
+
+      if (g.tequila < 0.08) {
+        if (!g.hasSalt) {
+          verdictText.textContent = '1° Escarchá con sal el vasito · 2° Serví Tequila · 3° Limón';
+        } else {
+          verdictText.textContent = '¡Borde con sal listo! Levantá la botella de Tequila para servir';
+        }
+      } else if (g.hasSalt && g.hasLime && g.tequila >= 0.65) {
+        verdictText.textContent = '🇲🇽🔥 ¡Shot completo con sal y limón! Listo para fondo blanco';
+      } else if (!g.hasSalt || !g.hasLime) {
+        verdictText.textContent = '🥃 Tequila servido (podés sumarle sal y limón o mandarle a lo guapo)';
+      } else {
+        verdictText.textContent = '🥃 Un chorrito más y sale ese shot';
+      }
+      return;
+    }
+
+    // Modo Fernet
     const iceCount = getMyIceCount();
     const liquid = g.fernet + g.coca;
-
     btnDrink.disabled = liquid < 0.08;
 
     if (liquid < 0.02) {
@@ -653,7 +885,7 @@
 
     let verdict = '';
     if (iceCount === 0) {
-      verdict = '⚠️ ¡Sin hielo no, criminal! Todavía estás a tiempo';
+      verdict = '⚠️ ¡Se derritió el hielo o está tibio! Metele un rolito';
     } else if (g.coca < 0.03) {
       if (g.fernet < 0.23) {
         verdict = 'Serví un chorrito más hasta la marca del 30%...';
@@ -683,20 +915,43 @@
     verdictText.textContent = verdict;
   }
 
-  // ---------- Eventos de Mouse / Touch en el Canvas ----------
+  // ---------- Eventos Mouse / Touch (con margen táctil extra en celular/tablet) ----------
   function getCanvasPos(evt) {
     const rect = canvas.getBoundingClientRect();
-    const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
-    const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    const touch = (evt.touches && evt.touches[0]) || (evt.changedTouches && evt.changedTouches[0]);
+    const clientX = touch ? touch.clientX : evt.clientX;
+    const clientY = touch ? touch.clientY : evt.clientY;
     return {
       x: ((clientX - rect.left) / rect.width) * W,
-      y: ((clientY - rect.top) / rect.height) * H
+      y: ((clientY - rect.top) / rect.height) * H,
+      isTouch: Boolean(touch)
     };
   }
 
-  canvas.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  function checkCursorStirState(pos) {
+    if (state.pointer.dragging || state.drinkType !== 'fernet') {
+      state.pointer.inStirPosition = false;
+      canvas.classList.remove('stir-finger-cursor');
+      return false;
+    }
+    const g = state.glass;
+    if (g.fernet + g.coca <= 0.1) {
+      state.pointer.inStirPosition = false;
+      canvas.classList.remove('stir-finger-cursor');
+      return false;
+    }
+    const local = worldToGlassLocal(pos.x, pos.y);
+    const inside =
+      Math.abs(local.lx) < g.topW * 0.44 &&
+      local.ly > -g.height * 0.48 &&
+      local.ly < g.height * 0.44;
+
+    state.pointer.inStirPosition = inside;
+    canvas.classList.toggle('stir-finger-cursor', inside);
+    return inside;
+  }
 
   function onPointerDown(evt) {
     if (evt.button === 2) {
@@ -708,99 +963,167 @@
 
     sfx.ensure();
     const pos = getCanvasPos(evt);
+    const pad = pos.isTouch ? 16 : 0; // Más cómodo para agarrar con el dedo en celulares
+
     state.pointer.down = true;
     state.pointer.x = pos.x;
     state.pointer.y = pos.y;
     state.pointer.prevX = pos.x;
     state.pointer.prevY = pos.y;
+    canvas.classList.remove('stir-finger-cursor');
 
-    // 1. ¿Click en botella de Fernet o Coca? (Solo sirve tu propio vaso)
-    for (const key of ['coca', 'fernet']) {
-      const b = state.bottles[key];
+    if (state.drinkType === 'fernet') {
+      // 1. Botellas de Fernet y Coca
+      for (const key of ['coca', 'fernet']) {
+        const b = state.bottles[key];
+        if (
+          pos.x >= b.x - b.w * 0.65 - pad &&
+          pos.x <= b.x + b.w * 0.65 + pad &&
+          pos.y >= b.y - b.h - 12 - pad &&
+          pos.y <= b.y + 10 + pad
+        ) {
+          state.pointer.dragging = {
+            kind: 'bottle',
+            ref: b,
+            offsetX: pos.x - b.x,
+            offsetY: pos.y - (b.y - b.h * 0.55)
+          };
+          sfx.playPop();
+          setSubtitle(
+            key === 'fernet'
+              ? 'Sostené la botella arriba de tu vaso para servir el 30% de Fernet...'
+              : 'Acercá la Coca al borde de tu vaso para colarla a 45° sin que rebalse la espuma...'
+          );
+          return;
+        }
+      }
+
+      // 2. Encendedor en modo Viajero
+      if (state.vesselMode === 'viajero') {
+        const l = state.lighter;
+        if (
+          pos.x >= l.x - 24 - pad &&
+          pos.x <= l.x + 24 + pad &&
+          pos.y >= l.y - 68 - pad &&
+          pos.y <= l.y + 8 + pad
+        ) {
+          l.lit = true;
+          sfx.playLighter();
+          state.pointer.dragging = {
+            kind: 'lighter',
+            ref: l,
+            offsetX: pos.x - l.x,
+            offsetY: pos.y - (l.y - 28)
+          };
+          setSubtitle('🔥 Pasá la llamita por el borde cortado de tu botella...');
+          return;
+        }
+      }
+
+      // 3. Hielo suelto
+      for (let i = state.iceCubes.length - 1; i >= 0; i--) {
+        const c = state.iceCubes[i];
+        if (!c.inGlass && Math.hypot(pos.x - c.x, pos.y - c.y) < c.size * 0.9 + pad) {
+          state.pointer.dragging = { kind: 'ice', ref: c, offsetX: 0, offsetY: 0 };
+          sfx.playClink(0.45);
+          return;
+        }
+      }
+
+      // 4. Hielera
+      const ib = state.iceBucket;
       if (
-        pos.x >= b.x - b.w * 0.65 &&
-        pos.x <= b.x + b.w * 0.65 &&
-        pos.y >= b.y - b.h - 10 &&
-        pos.y <= b.y + 8
+        pos.x >= ib.x - 56 - pad &&
+        pos.x <= ib.x + 56 + pad &&
+        pos.y >= ib.y - 84 - pad &&
+        pos.y <= ib.y + 10 + pad
+      ) {
+        ib.grabbedOnce = true;
+        const cube = {
+          x: pos.x,
+          y: pos.y,
+          vx: 0,
+          vy: 0,
+          size: 22 + Math.random() * 3.5,
+          rot: (Math.random() - 0.5) * 0.5,
+          vrot: 0,
+          inGlass: false,
+          relX: 0,
+          relY: 0,
+          alpha: 1
+        };
+        state.iceCubes.push(cube);
+        state.pointer.dragging = { kind: 'ice', ref: cube, offsetX: 0, offsetY: 0 };
+        sfx.playClink(0.6);
+        setSubtitle('¡Eso! Soltá el rolito adentro de tu vaso.');
+        return;
+      }
+    } else {
+      // ---------- Interacciones exclusivas de Shot de Tequila ----------
+      const tb = state.bottles.tequila;
+      if (
+        pos.x >= tb.x - tb.w * 0.68 - pad &&
+        pos.x <= tb.x + tb.w * 0.68 + pad &&
+        pos.y >= tb.y - tb.h - 12 - pad &&
+        pos.y <= tb.y + 10 + pad
       ) {
         state.pointer.dragging = {
           kind: 'bottle',
-          ref: b,
-          offsetX: pos.x - b.x,
-          offsetY: pos.y - (b.y - b.h * 0.55)
+          ref: tb,
+          offsetX: pos.x - tb.x,
+          offsetY: pos.y - (tb.y - tb.h * 0.55)
         };
         sfx.playPop();
-        setSubtitle(
-          key === 'fernet'
-            ? 'Sostené la botella arriba de tu vaso para servir el 30% de Fernet...'
-            : 'Acercá la Coca al borde de tu vaso para colarla a 45° sin que rebalse la espuma...'
-        );
+        setSubtitle('Sostené la botella de Tequila arriba de tu vasito caballito...');
         return;
       }
-    }
 
-    // 2. ¿Click en el encendedor (modo Viajero)?
-    if (state.vesselMode === 'viajero') {
-      const l = state.lighter;
-      if (pos.x >= l.x - 24 && pos.x <= l.x + 24 && pos.y >= l.y - 68 && pos.y <= l.y + 6) {
-        l.lit = true;
-        sfx.playLighter();
+      // Salero
+      const ss = state.saltShaker;
+      if (
+        pos.x >= ss.x - 28 - pad &&
+        pos.x <= ss.x + 28 + pad &&
+        pos.y >= ss.y - ss.h - 10 - pad &&
+        pos.y <= ss.y + 10 + pad
+      ) {
         state.pointer.dragging = {
-          kind: 'lighter',
-          ref: l,
-          offsetX: pos.x - l.x,
-          offsetY: pos.y - (l.y - 28)
+          kind: 'salt',
+          ref: ss,
+          offsetX: pos.x - ss.x,
+          offsetY: pos.y - (ss.y - 30)
         };
-        setSubtitle('🔥 Pasá la llamita por el borde cortado de tu botella para no cortarte el labio...');
+        sfx.playSaltShake();
+        setSubtitle('🧂 Sacudí el salero arriba del borde de tu vasito de tequila...');
+        return;
+      }
+
+      // Platito de limones
+      const lp = state.limePlate;
+      if (
+        pos.x >= lp.x - 46 - pad &&
+        pos.x <= lp.x + 46 + pad &&
+        pos.y >= lp.y - 44 - pad &&
+        pos.y <= lp.y + 10 + pad
+      ) {
+        const wedge = { x: pos.x, y: pos.y, vx: 0, vy: 0, rot: -0.2 };
+        state.looseLimes.push(wedge);
+        state.pointer.dragging = { kind: 'lime', ref: wedge, offsetX: 0, offsetY: 0 };
+        sfx.playPop();
+        setSubtitle('🍋‍🟩 Apoyá el gajo de limón en el borde de tu vasito de tequila.');
         return;
       }
     }
 
-    // 3. ¿Click en un hielo suelto sobre la barra?
-    for (let i = state.iceCubes.length - 1; i >= 0; i--) {
-      const c = state.iceCubes[i];
-      if (!c.inGlass && Math.hypot(pos.x - c.x, pos.y - c.y) < c.size * 0.9) {
-        state.pointer.dragging = { kind: 'ice', ref: c, offsetX: 0, offsetY: 0 };
-        sfx.playClink(0.45);
-        return;
-      }
-    }
-
-    // 4. ¿Click en la hielera para sacar un rolito nuevo?
-    const ib = state.iceBucket;
-    if (pos.x >= ib.x - 58 && pos.x <= ib.x + 58 && pos.y >= ib.y - 84 && pos.y <= ib.y + 8) {
-      ib.grabbedOnce = true;
-      const cube = {
-        x: pos.x,
-        y: pos.y,
-        vx: 0,
-        vy: 0,
-        size: 22 + Math.random() * 4,
-        rot: (Math.random() - 0.5) * 0.5,
-        vrot: 0,
-        inGlass: false,
-        relX: 0,
-        relY: 0,
-        alpha: 1
-      };
-      state.iceCubes.push(cube);
-      state.pointer.dragging = { kind: 'ice', ref: cube, offsetX: 0, offsetY: 0 };
-      sfx.playClink(0.6);
-      setSubtitle('¡Eso! Soltá el rolito adentro de tu vaso.');
-      return;
-    }
-
-    // 5. ¿Click en TU propio vaso para moverlo libremente en 2D por todos lados?
+    // 5. Agarrar TU propio vaso o caballito para moverlo libremente en 2D
     const local = worldToGlassLocal(pos.x, pos.y);
     const g = state.glass;
-    if (Math.abs(local.lx) <= g.topW * 0.58 && Math.abs(local.ly) <= g.height * 0.56) {
+    if (Math.abs(local.lx) <= g.topW * 0.62 + pad && Math.abs(local.ly) <= g.height * 0.58 + pad) {
       state.pointer.dragging = {
         kind: 'glass',
         ref: g,
         offsetX: pos.x - g.x,
         offsetY: pos.y - g.y
       };
-      return;
     }
   }
 
@@ -818,38 +1141,51 @@
 
     if (p.dragging) {
       const d = p.dragging;
+      const now = performance.now();
+
       if (d.kind === 'ice') {
         d.ref.x = pos.x;
         d.ref.y = Math.min(H - d.ref.size * 0.5, pos.y);
         d.ref.vx = (p.x - p.prevX) * 0.65;
         d.ref.vy = (p.y - p.prevY) * 0.65;
+      } else if (d.kind === 'lime') {
+        d.ref.x = pos.x;
+        d.ref.y = Math.min(H - 12, pos.y);
+        d.ref.vx = (p.x - p.prevX) * 0.5;
+        d.ref.vy = (p.y - p.prevY) * 0.5;
       } else if (d.kind === 'bottle') {
         d.ref.x = Math.max(45, Math.min(W - 40, pos.x - d.offsetX));
-        d.ref.y = Math.max(60, Math.min(H - 6, pos.y - d.offsetY + d.ref.h * 0.55));
+        d.ref.y = Math.max(58, Math.min(H - 6, pos.y - d.offsetY + d.ref.h * 0.55));
+      } else if (d.kind === 'salt') {
+        d.ref.x = Math.max(35, Math.min(W - 35, pos.x - d.offsetX));
+        d.ref.y = Math.max(55, Math.min(H - 6, pos.y - d.offsetY + 30));
       } else if (d.kind === 'lighter') {
         d.ref.x = Math.max(35, Math.min(W - 35, pos.x - d.offsetX));
         d.ref.y = Math.max(50, Math.min(H - 6, pos.y - d.offsetY + 28));
       } else if (d.kind === 'glass') {
         const prevX = d.ref.x;
         const prevY = d.ref.y;
-        // Movimiento libre 2D (izquierda, derecha, arriba y abajo)
-        d.ref.x = Math.max(54, Math.min(W - 54, pos.x - d.offsetX));
-        d.ref.y = Math.max(152, Math.min(H - 12, pos.y - d.offsetY));
+        d.ref.x = Math.max(48, Math.min(W - 48, pos.x - d.offsetX));
+        d.ref.y = Math.max(135, Math.min(H - 12, pos.y - d.offsetY));
         d.ref.vx = d.ref.x - prevX;
         d.ref.vy = d.ref.y - prevY;
         sloshWaves(d.ref.vx * 0.22);
 
-        const now = performance.now();
-        // Si chocás tu vaso con el de otro integrante de la sala -> chin-chin
+        // Si sacudís rápido el vaso con hielo, suena un tintineo real (pero nunca quieto)
+        if (Math.abs(d.ref.vx) > 5.2 && state.drinkType === 'fernet' && getMyIceCount() > 0 && Math.random() < 0.25) {
+          sfx.playClink(0.4);
+        }
+
+        // Chocar vaso con otro jugador -> chin-chin
         if (now - state.lastBumpClink > 650 && Math.hypot(d.ref.vx, d.ref.vy) > 3.5) {
           for (const peer of state.peers.values()) {
-            if (Math.hypot(d.ref.x - peer.x, d.ref.y - peer.y) < 68) {
+            if (Math.hypot(d.ref.x - peer.x, d.ref.y - peer.y) < 66) {
               state.lastBumpClink = now;
               sfx.playToastCheer();
               for (let s = 0; s < 7; s++) {
                 state.sparkles.push({
                   x: (d.ref.x + peer.x) * 0.5 + (Math.random() - 0.5) * 18,
-                  y: Math.min(d.ref.y, peer.y) - 120,
+                  y: Math.min(d.ref.y, peer.y) - 105,
                   vx: (Math.random() - 0.5) * 3,
                   vy: -1.5 - Math.random() * 2.4,
                   life: 1,
@@ -869,28 +1205,22 @@
       return;
     }
 
-    // Revolver con el dedo adentro de tu vaso
-    const g = state.glass;
-    const totalLiq = g.fernet + g.coca;
-    if (totalLiq > 0.12) {
-      const local = worldToGlassLocal(pos.x, pos.y);
+    // Cursor de dedo hacia abajo (👇) y acción de revolver el Fernet
+    const canStir = checkCursorStirState(pos);
+    if (canStir) {
+      const g = state.glass;
       const speed = Math.hypot(p.x - p.prevX, p.y - p.prevY);
-      if (
-        Math.abs(local.lx) < g.topW * 0.42 &&
-        local.ly > -g.height * 0.42 &&
-        local.ly < g.height * 0.42 &&
-        speed > 3
-      ) {
+      if (speed > 3) {
         g.mix = Math.min(1, g.mix + 0.025);
         if (g.foam > 0.08) g.foam = Math.max(0.08, g.foam - 0.0025);
         sloshWaves((p.x - p.prevX) * 0.16);
         state.syncDirty = true;
 
-        if (Math.random() < 0.22 && state.iceCubes.some((c) => c.inGlass)) {
-          sfx.playClink(0.32);
+        if (Math.random() < 0.2 && getMyIceCount() > 0) {
+          sfx.playClink(0.3);
         }
         if (p.stirToastCooldown <= 0) {
-          setSubtitle('👆 ¡Revolviendo el fernet con el dedito como manda la tradición!');
+          setSubtitle('👇 ¡Revolviendo el fernet con el dedito como manda la tradición!');
           p.stirToastCooldown = 140;
         }
       }
@@ -904,16 +1234,23 @@
       state.syncDirty = true;
       return;
     }
+
     state.pointer.down = false;
     if (state.pointer.dragging) {
       const d = state.pointer.dragging;
-      if (d.kind === 'lighter') {
+      if (d.kind === 'bottle') {
+        socket.emit('bar:bottleRelease', { tool: d.ref.id });
+      } else if (d.kind === 'salt') {
+        socket.emit('bar:bottleRelease', { tool: 'salt' });
+      } else if (d.kind === 'lighter') {
         d.ref.lit = false;
+        socket.emit('bar:bottleRelease', { tool: 'lighter' });
       } else if (d.kind === 'glass') {
         socket.emit('glass:move', { nx: state.glass.x / W, ny: state.glass.y / H });
       }
       state.pointer.dragging = null;
     }
+    checkCursorStirState(state.pointer);
   }
 
   canvas.addEventListener('mousedown', onPointerDown);
@@ -921,12 +1258,12 @@
   window.addEventListener('mouseup', onPointerUp);
 
   canvas.addEventListener('touchstart', onPointerDown, { passive: false });
-  window.addEventListener('touchmove', onPointerMove, { passive: false });
+  canvas.addEventListener('touchmove', onPointerMove, { passive: false });
   window.addEventListener('touchend', onPointerUp);
 
   window.addEventListener('keydown', (e) => {
     if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-    if (e.key === 'Shift' || e.key === 'r' || e.key === 'R') {
+    if (state.drinkType === 'fernet' && (e.key === 'Shift' || e.key === 'r' || e.key === 'R')) {
       state.pointer.rightDown = true;
       updateTiltButtonUI();
       state.syncDirty = true;
@@ -940,35 +1277,83 @@
     }
   });
 
-  // ---------- Controles de botones ----------
+  // ---------- Controles de la Botonera Intuitiva ----------
   function updateTiltButtonUI() {
-    const tilted = state.manualTilt || state.pointer.rightDown || state.autoTilt;
+    const tilted =
+      state.drinkType === 'fernet' && (state.manualTilt || state.pointer.rightDown || state.autoTilt);
     btnTiltGlass.classList.toggle('active', tilted);
+    btnTiltGlass.textContent = tilted ? '📐 Vaso a 45°: SÍ' : '📐 Inclinar 45°';
   }
 
   btnTiltGlass.addEventListener('click', () => {
+    if (state.drinkType !== 'fernet') return;
     state.manualTilt = !state.manualTilt;
     state.syncDirty = true;
     updateTiltButtonUI();
     setSubtitle(
       state.manualTilt
-        ? '📐 Vaso inclinado: ahora la Coca resbala por el vidrio y arma espuma cremosa sin rebalsar.'
+        ? '📐 Vaso inclinado a 45°: ahora la Coca resbala suave y arma espuma cremosa sin rebalsar.'
         : 'Vaso derecho: ¡ojo si tirás la Coca desde arriba que hace un espumón!'
     );
   });
 
   btnVesselMode.addEventListener('click', () => {
+    if (state.drinkType !== 'fernet') return;
     state.vesselMode = state.vesselMode === 'glass' ? 'viajero' : 'glass';
     if (state.vesselMode === 'viajero') {
       state.rimBurned = false;
       state.lighter.burnProgress = 0;
-      btnVesselMode.textContent = '🧴 Viajero cortado';
+      btnVesselMode.textContent = '🧴 Viajero: SÍ';
       btnVesselMode.classList.add('active');
-      setSubtitle('✂️ ¡Modo Viajero activado! Agarrá el encendedor azul y quemale el borde a la botella cortada.');
+      setSubtitle('✂️ ¡Modo Viajero! Agarrá el encendedor azul y quemale el borde a la botella cortada.');
     } else {
-      btnVesselMode.textContent = '🥃 Vaso de vidrio';
+      btnVesselMode.textContent = '🧴 Modo Viajero';
       btnVesselMode.classList.remove('active');
-      setSubtitle('🥃 Vaso trago largo listo en la barra.');
+      setSubtitle('🥃 Vaso de vidrio listo en la barra.');
+    }
+    state.syncDirty = true;
+    updateHUD();
+  });
+
+  // Botones táctiles rápidos para Sal y Limón en Tequila
+  btnQuickSalt.addEventListener('click', () => {
+    if (state.drinkType !== 'tequila') return;
+    state.glass.hasSalt = true;
+    sfx.playSaltShake();
+    for (let i = 0; i < 12; i++) {
+      state.saltGrains.push({
+        x: state.glass.x + (Math.random() - 0.5) * 44,
+        y: state.glass.y - state.glass.height - 16 - Math.random() * 14,
+        vy: 1.5 + Math.random() * 1.5
+      });
+    }
+    setSubtitle('🧂 ¡Borde del caballito escarchado con sal!');
+    state.syncDirty = true;
+    updateHUD();
+  });
+
+  btnQuickLime.addEventListener('click', () => {
+    if (state.drinkType !== 'tequila') return;
+    const g = state.glass;
+    if (!g.hasLime) {
+      g.hasLime = true;
+      sfx.playPop();
+      setSubtitle('🍋‍🟩 ¡Rodajita de limón lista en el borde del caballito!');
+    } else {
+      // Exprimir / morder el limón
+      g.limeBiteAnim = 1;
+      sfx.playPop();
+      for (let i = 0; i < 8; i++) {
+        state.sparkles.push({
+          x: g.x - g.topW * 0.4,
+          y: g.y - g.height,
+          vx: (Math.random() - 0.5) * 3.5,
+          vy: -1.5 - Math.random() * 2.5,
+          life: 1,
+          color: '#b9f668'
+        });
+      }
+      setSubtitle('😖🍋‍🟩 ¡Ufff qué ácido ese mordiscón de limón!');
     }
     state.syncDirty = true;
     updateHUD();
@@ -977,7 +1362,7 @@
   btnSoundToggle.addEventListener('click', () => {
     sfx.enabled = !sfx.enabled;
     btnSoundToggle.classList.toggle('active', sfx.enabled);
-    btnSoundToggle.textContent = sfx.enabled ? '🔊 Sonido barra' : '🔇 Silenciado';
+    btnSoundToggle.textContent = sfx.enabled ? '🔊 Sonidos' : '🔇 Silencio';
     if (!sfx.enabled) sfx.setPouring(null);
   });
 
@@ -986,11 +1371,38 @@
     sfx.playToastCheer();
     socket.emit('glass:toast');
     greetingTitle.textContent = '¡Salud!';
-    setSubtitle('🥂 Brindando con toda la barra. ¡Felices fiestas!');
+    setSubtitle('🥂 Brindando con toda la sala. ¡Felices fiestas!');
   });
 
   btnDrink.addEventListener('click', () => {
     const g = state.glass;
+
+    if (state.drinkType === 'tequila') {
+      if (g.tequila < 0.08) return;
+      sfx.playDrink();
+      g.drinkingAnim = 1;
+      const hadFullRitual = g.hasSalt && g.hasLime;
+      g.tequila = 0;
+      g.hasSalt = false;
+      if (g.hasLime) {
+        g.limeBiteAnim = 1;
+        g.hasLime = false;
+      }
+      sloshWaves(1.2);
+      state.syncDirty = true;
+
+      if (hadFullRitual) {
+        greetingTitle.textContent = '¡Arriba!';
+        setSubtitle('🧂🥃🍋‍🟩 ¡Sal, shot de Tequila al fondo blanco y mordiscón de limón! Impecable.');
+      } else {
+        greetingTitle.textContent = '¡Fuerte!';
+        setSubtitle('🔥 ¡Fondo blanco de Tequila puro a lo guapo! Calienta hasta el alma.');
+      }
+      updateHUD();
+      return;
+    }
+
+    // Tomar trago de Fernet
     const total = g.fernet + g.coca;
     if (total < 0.05) return;
 
@@ -1006,17 +1418,32 @@
     g.fernet *= factor;
     g.coca *= factor;
     g.foam *= factor * 0.85;
+
+    // Al tomar un trago, los hielos se van derritiendo un poco más rápido
+    for (let i = state.iceCubes.length - 1; i >= 0; i--) {
+      const c = state.iceCubes[i];
+      if (c.inGlass) {
+        c.size -= 2.2;
+        if (c.size < 6.5) {
+          state.iceCubes.splice(i, 1);
+        }
+      }
+    }
+
     sloshWaves(1.4);
     state.syncDirty = true;
 
     if (state.vesselMode === 'viajero' && !state.rimBurned) {
       setSubtitle('😬 ¡Ufff qué rico, pero casi te cortás la jeta! Quemale el borde con el encendedor azul.');
     } else if (g.fernet + g.coca < 0.04) {
+      g.fernet = 0;
+      g.coca = 0;
+      g.foam = 0;
       greetingTitle.textContent = '¡Salud, campeón!';
-      setSubtitle('🥃 ¡Fondo blanco! Armate otro fernecito que el León recién arranca.');
+      setSubtitle('🥃 ¡Fondo blanco! Armate otro fernecito que la noche recién arranca.');
     } else {
       greetingTitle.textContent = '¡Un elissir!';
-      setSubtitle('😌 Ahhh... pegó justo en el cora. Seguí escuchando a Leo.');
+      setSubtitle('😌 Ahhh... pegó justo en el cora.');
     }
     updateHUD();
   });
@@ -1024,39 +1451,40 @@
   btnReset.addEventListener('click', () => {
     const g = state.glass;
     g.tippingAnim = 1;
-    sfx.playClink(0.9);
+    sfx.playClink(0.85);
 
     state.iceCubes.forEach((c) => {
       if (c.inGlass) {
-        const w = glassLocalToWorld(c.relX, c.relY - 25);
+        const w = glassLocalToWorld(c.relX, c.relY - 20);
         c.inGlass = false;
         c.x = w.wx;
         c.y = w.wy;
-        c.vx = (Math.random() - 0.5) * 9;
-        c.vy = -4 - Math.random() * 4;
+        c.vx = (Math.random() - 0.5) * 8;
+        c.vy = -3.5 - Math.random() * 3.5;
       }
     });
-
-    if (g.fernet + g.coca + g.foam > 0.15) {
-      for (let i = 0; i < 6; i++) {
-        spawnLedgeDrip(g.x + (Math.random() - 0.5) * 90, g.foam > 0.05 ? 'foam' : 'fernet');
-      }
-    }
 
     g.fernet = 0;
     g.coca = 0;
     g.foam = 0;
     g.mix = 0.25;
     g.foamRings = [];
+    g.tequila = 0;
+    g.hasSalt = false;
+    g.hasLime = false;
     state.manualTilt = false;
     state.syncDirty = true;
     updateTiltButtonUI();
     greetingTitle.textContent = 'Buenas, fiera';
-    setSubtitle('Barra limpia. Arrastrá hielos nuevos y armate otro 70/30.');
+    setSubtitle(
+      state.drinkType === 'tequila'
+        ? 'Vasito caballito limpio. Preparate otro shot con sal y limón.'
+        : 'Barra limpia. Arrastrá hielos nuevos y armate otro 70/30.'
+    );
     updateHUD();
   });
 
-  // ---------- Simulación de ondas, espuma y físicas ----------
+  // ---------- Motor de Físicas ----------
   function sloshWaves(impulse) {
     const mid = Math.floor(state.waveVels.length / 2);
     for (let i = 0; i < state.waveVels.length; i++) {
@@ -1082,25 +1510,71 @@
     const p = state.pointer;
     if (p.stirToastCooldown > 0) p.stirToastCooldown--;
 
-    if (g.drinkingAnim > 0) g.drinkingAnim = Math.max(0, g.drinkingAnim - 0.035);
+    if (g.drinkingAnim > 0) g.drinkingAnim = Math.max(0, g.drinkingAnim - 0.036);
     if (g.tippingAnim > 0) g.tippingAnim = Math.max(0, g.tippingAnim - 0.045);
+    if (g.limeBiteAnim > 0) g.limeBiteAnim = Math.max(0, g.limeBiteAnim - 0.04);
 
-    if (state.musicPlaying && g.fernet + g.coca > 0.05 && Math.random() < 0.18) {
-      sloshWaves((Math.random() - 0.5) * 0.22);
+    if (state.musicPlaying && (g.fernet + g.coca + g.tequila > 0.05) && Math.random() < 0.16) {
+      sloshWaves((Math.random() - 0.5) * 0.2);
     }
 
-    // Interpolar vasos de los demás jugadores de la sala
+    // Interpolar vasos remotos
     for (const peer of state.peers.values()) {
       peer.x += (peer.targetX - peer.x) * 0.2;
       peer.y += (peer.targetY - peer.y) * 0.2;
     }
 
+    // Interpolar botellas remotas levantadas por otros usuarios y su regreso suave al lugar de origen
+    for (const [key, rb] of state.remoteBottles.entries()) {
+      // Si quedó colgada sin paquetes por más de 4s, hacerla volver suave a su origen
+      if (!rb.returning && now - rb.updatedAt > 4000) {
+        rb.returning = true;
+        rb.pouring = false;
+        rb.targetX = rb.homeX;
+        rb.targetY = rb.homeY;
+        rb.targetAngle = 0;
+      }
+
+      const lerp = rb.returning ? 0.15 : 0.24;
+      rb.x += (rb.targetX - rb.x) * lerp;
+      rb.y += (rb.targetY - rb.y) * lerp;
+      rb.angle += (rb.targetAngle - rb.angle) * 0.22;
+
+      if (rb.pouring && ['fernet', 'coca', 'tequila'].includes(rb.tool)) {
+        const h = TOOL_HOMES[rb.tool].h;
+        const pivotY = rb.y - h * 0.52;
+        const ly = -h * 0.52;
+        const nx = rb.x - ly * Math.sin(rb.angle);
+        const ny = pivotY + ly * Math.cos(rb.angle);
+        const dirSign = rb.angle < 0 ? -1 : 1;
+        state.streamDrops.push({
+          x: nx,
+          y: ny,
+          vx: dirSign * 1.2,
+          vy: 1.0,
+          r: 2.3,
+          kind: rb.tool,
+          visualOnly: true
+        });
+      }
+
+      if (rb.returning && Math.hypot(rb.x - rb.homeX, rb.y - rb.homeY) < 2.5 && Math.abs(rb.angle) < 0.05) {
+        state.remoteBottles.delete(key);
+      }
+    }
+
+    // Actualizar botellas locales (Fernet, Coca y Tequila)
     let activePourType = null;
     state.autoTilt = false;
 
-    for (const key of ['fernet', 'coca']) {
+    const bottleKeys = state.drinkType === 'tequila' ? ['tequila'] : ['fernet', 'coca'];
+    for (const key of ['fernet', 'coca', 'tequila']) {
       const b = state.bottles[key];
-      const isHeld = p.dragging && p.dragging.kind === 'bottle' && p.dragging.ref === b;
+      const isHeld =
+        bottleKeys.includes(key) &&
+        p.dragging &&
+        p.dragging.kind === 'bottle' &&
+        p.dragging.ref === b;
 
       if (!isHeld) {
         b.x += (b.homeX - b.x) * 0.18;
@@ -1108,12 +1582,11 @@
         b.targetAngle = 0;
         b.pouring = false;
       } else {
-        // Funciona esté donde esté TU vaso (a izquierda o derecha de la botella)
         const dxToGlass = b.x - g.x;
         const glassRimY = g.y - g.height;
         const pourFromRight = dxToGlass >= -35 && dxToGlass < 165;
         const pourFromLeft = dxToGlass < -35 && dxToGlass > -165;
-        const inPourY = b.y - b.h * 0.45 < glassRimY + 38 && b.y - b.h * 0.45 > glassRimY - 140;
+        const inPourY = b.y - b.h * 0.45 < glassRimY + 42 && b.y - b.h * 0.45 > glassRimY - 145;
 
         if ((pourFromRight || pourFromLeft) && inPourY) {
           b.targetAngle = pourFromRight ? -2.02 : 2.02;
@@ -1131,6 +1604,17 @@
           b.targetAngle = dxToGlass >= 0 ? -0.35 : 0.35;
           b.pouring = false;
         }
+
+        if (now - state.lastBottleEmit > 48) {
+          state.lastBottleEmit = now;
+          socket.emit('bar:bottleMove', {
+            tool: key,
+            nx: b.x / W,
+            ny: b.y / H,
+            angle: b.angle,
+            pouring: b.pouring
+          });
+        }
       }
 
       b.angle += (b.targetAngle - b.angle) * 0.2;
@@ -1141,24 +1625,104 @@
         const dirSign = b.angle < 0 ? -1 : 1;
         for (let n = 0; n < 2; n++) {
           state.streamDrops.push({
-            x: nozzle.x + (Math.random() - 0.5) * 3,
-            y: nozzle.y + (Math.random() - 0.5) * 3,
-            vx: dirSign * (1.4 + Math.random() * 0.85),
-            vy: 0.8 + Math.random() * 1.1,
+            x: nozzle.x + (Math.random() - 0.5) * 2.5,
+            y: nozzle.y + (Math.random() - 0.5) * 2.5,
+            vx: dirSign * (1.35 + Math.random() * 0.8),
+            vy: 0.8 + Math.random() * 1.0,
             kind: key,
-            r: 2.6 + Math.random() * 1.6
+            r: 2.5 + Math.random() * 1.4,
+            visualOnly: false
           });
         }
+      }
+    }
+
+    // Salero en modo Tequila
+    const ss = state.saltShaker;
+    const holdingSalt = state.drinkType === 'tequila' && p.dragging && p.dragging.kind === 'salt';
+    if (!holdingSalt) {
+      ss.x += (ss.homeX - ss.x) * 0.18;
+      ss.y += (ss.homeY - ss.y) * 0.2;
+      ss.angle += (0 - ss.angle) * 0.2;
+      ss.shaking = false;
+    } else {
+      const glassRimY = g.y - g.height;
+      const overRim = Math.abs(ss.x - g.x) < 62 && ss.y < glassRimY + 30;
+      const targetSaltAngle = overRim ? 2.25 + Math.sin(now * 0.04) * 0.25 : 0.45;
+      ss.angle += (targetSaltAngle - ss.angle) * 0.25;
+      ss.shaking = overRim;
+
+      if (overRim && Math.random() < 0.55) {
+        state.saltGrains.push({
+          x: ss.x + (Math.random() - 0.5) * 20,
+          y: ss.y - 10,
+          vy: 1.6 + Math.random() * 1.5
+        });
+        if (!g.hasSalt) {
+          g.hasSalt = true;
+          sfx.playSaltShake();
+          setSubtitle('🧂 ¡Borde escarchado con sal! Ahora servile el Tequila.');
+          state.syncDirty = true;
+          updateHUD();
+        }
+      }
+
+      if (now - state.lastBottleEmit > 48) {
+        state.lastBottleEmit = now;
+        socket.emit('bar:bottleMove', {
+          tool: 'salt',
+          nx: ss.x / W,
+          ny: ss.y / H,
+          angle: ss.angle,
+          pouring: ss.shaking
+        });
+      }
+    }
+
+    // Granitos de sal cayendo
+    for (let i = state.saltGrains.length - 1; i >= 0; i--) {
+      const sg = state.saltGrains[i];
+      sg.y += sg.vy;
+      sg.vy += 0.2;
+      if (sg.y > g.y - g.height + 12 || sg.y > LEDGE_Y) {
+        state.saltGrains.splice(i, 1);
+      }
+    }
+
+    // Rodajas de limón sueltas en modo Tequila
+    for (let i = state.looseLimes.length - 1; i >= 0; i--) {
+      const lw = state.looseLimes[i];
+      const isHeld = p.dragging && p.dragging.kind === 'lime' && p.dragging.ref === lw;
+      if (isHeld) continue;
+
+      lw.vy += 0.4;
+      lw.x += lw.vx;
+      lw.y += lw.vy;
+
+      const loc = worldToGlassLocal(lw.x, lw.y);
+      if (state.drinkType === 'tequila' && Math.abs(loc.lx) < g.topW * 0.65 && Math.abs(loc.ly + g.height * 0.5) < 24) {
+        g.hasLime = true;
+        sfx.playPop();
+        setSubtitle('🍋‍🟩 ¡Limón calzado en el borde del vasito!');
+        state.syncDirty = true;
+        updateHUD();
+        state.looseLimes.splice(i, 1);
+        continue;
+      }
+
+      if (lw.y > LEDGE_Y) {
+        state.looseLimes.splice(i, 1);
       }
     }
 
     sfx.setPouring(activePourType);
     updateTiltButtonUI();
 
-    const wantTilt = state.manualTilt || p.rightDown || state.autoTilt;
+    const wantTilt =
+      state.drinkType === 'fernet' && (state.manualTilt || p.rightDown || state.autoTilt);
     let targetGlassAngle = wantTilt ? 0.44 : 0;
     if (g.drinkingAnim > 0) {
-      targetGlassAngle = -0.55 * Math.sin(g.drinkingAnim * Math.PI);
+      targetGlassAngle = -0.62 * Math.sin(g.drinkingAnim * Math.PI);
     } else if (g.tippingAnim > 0) {
       targetGlassAngle = 1.15 * Math.sin(g.tippingAnim * Math.PI);
     } else if (Date.now() < state.toastingUntil) {
@@ -1167,83 +1731,111 @@
     g.targetAngle = targetGlassAngle;
     g.angle += (g.targetAngle - g.angle) * 0.16;
 
+    // Encendedor en modo Viajero
     const l = state.lighter;
     const holdingLighter = p.dragging && p.dragging.kind === 'lighter';
     if (!holdingLighter) {
       l.x += (l.homeX - l.x) * 0.18;
       l.y += (l.homeY - l.y) * 0.2;
       l.lit = false;
-    } else if (l.lit && state.vesselMode === 'viajero' && !state.rimBurned) {
-      const flameLocal = worldToGlassLocal(l.x, l.y - 68);
-      if (Math.abs(flameLocal.lx) < g.topW * 0.58 && Math.abs(flameLocal.ly + g.height * 0.5) < 26) {
-        l.burnProgress += 0.032;
-        if (Math.random() < 0.65) {
-          state.sparkles.push({
-            x: l.x + (Math.random() - 0.5) * 14,
-            y: l.y - 68 + (Math.random() - 0.5) * 8,
-            vx: (Math.random() - 0.5) * 2.2,
-            vy: -1 - Math.random() * 2,
-            life: 1,
-            color: '#ffb347'
-          });
-        }
-        if (l.burnProgress >= 1) {
-          state.rimBurned = true;
-          state.syncDirty = true;
-          sfx.playPop();
-          setSubtitle('🔥 ¡Borde del viajero quemado a la perfección! Ya no corta los labios. Mandale hielo.');
-          updateHUD();
+    } else {
+      if (now - state.lastBottleEmit > 55) {
+        state.lastBottleEmit = now;
+        socket.emit('bar:bottleMove', {
+          tool: 'lighter',
+          nx: l.x / W,
+          ny: l.y / H,
+          angle: 0,
+          pouring: true
+        });
+      }
+
+      if (l.lit && state.vesselMode === 'viajero' && !state.rimBurned) {
+        const flameLocal = worldToGlassLocal(l.x, l.y - 68);
+        if (Math.abs(flameLocal.lx) < g.topW * 0.58 && Math.abs(flameLocal.ly + g.height * 0.5) < 26) {
+          l.burnProgress += 0.035;
+          if (Math.random() < 0.65) {
+            state.sparkles.push({
+              x: l.x + (Math.random() - 0.5) * 14,
+              y: l.y - 68 + (Math.random() - 0.5) * 8,
+              vx: (Math.random() - 0.5) * 2.2,
+              vy: -1 - Math.random() * 2,
+              life: 1,
+              color: '#ffb347'
+            });
+          }
+          if (l.burnProgress >= 1) {
+            state.rimBurned = true;
+            state.syncDirty = true;
+            sfx.playPop();
+            setSubtitle('🔥 ¡Borde del viajero quemado a la perfección! Ya no corta los labios.');
+            updateHUD();
+          }
         }
       }
     }
 
-    // Gotas del chorro -> SOLO entran a TU propio vaso
+    // Gotas de chorro
+    const currentLiquidFill =
+      state.drinkType === 'tequila' ? g.tequila : Math.min(1, g.fernet + g.coca);
+    const usableGlassH = state.drinkType === 'tequila' ? g.height - 22 : g.height - 14;
+    const surfaceLocalY = g.height * 0.5 - currentLiquidFill * usableGlassH - (state.drinkType === 'tequila' ? 16 : 6);
+
     for (let i = state.streamDrops.length - 1; i >= 0; i--) {
       const d = state.streamDrops[i];
       d.vy += 0.36;
       d.x += d.vx;
       d.y += d.vy;
 
+      if (d.visualOnly) {
+        if (d.y >= LEDGE_Y) state.streamDrops.splice(i, 1);
+        continue;
+      }
+
       const loc = worldToGlassLocal(d.x, d.y);
       const halfW = glassWidthAtLocalY(loc.ly) * 0.48;
-      const totalFill = Math.min(1, g.fernet + g.coca);
-      const surfaceLocalY = g.height * 0.5 - totalFill * (g.height - 14) - 6;
 
-      if (Math.abs(loc.lx) < halfW && loc.ly > -g.height * 0.52 && loc.ly >= surfaceLocalY) {
-        const tilted = Math.abs(g.angle) > 0.2;
-        if (d.kind === 'fernet') {
-          if (g.fernet + g.coca < 0.98) {
-            g.fernet += 0.0023;
-            g.foam = Math.min(0.12, g.foam + 0.00025);
-          } else {
-            spawnLedgeDrip(g.x + (Math.random() - 0.5) * 55, 'fernet');
+      if (Math.abs(loc.lx) < halfW && loc.ly > -g.height * 0.54 && loc.ly >= surfaceLocalY) {
+        if (d.kind === 'tequila' && state.drinkType === 'tequila') {
+          if (g.tequila < 0.94) {
+            g.tequila = Math.min(0.94, g.tequila + 0.0042);
           }
-        } else {
-          const dropHeightFactor = Math.max(0.4, Math.min(2.0, d.vy / 5.2));
-          const foamGain = tilted ? 0.00075 : 0.0029 * dropHeightFactor;
+        } else if (state.drinkType === 'fernet') {
+          const tilted = Math.abs(g.angle) > 0.2;
+          if (d.kind === 'fernet') {
+            if (g.fernet + g.coca < 0.98) {
+              g.fernet += 0.0023;
+              g.foam = Math.min(0.12, g.foam + 0.00025);
+            } else {
+              spawnLedgeDrip(g.x + (Math.random() - 0.5) * 55, 'fernet');
+            }
+          } else if (d.kind === 'coca') {
+            const dropHeightFactor = Math.max(0.4, Math.min(2.0, d.vy / 5.2));
+            const foamGain = tilted ? 0.00075 : 0.0029 * dropHeightFactor;
 
-          if (g.fernet + g.coca < 0.97) {
-            g.coca += 0.0022;
-          }
-          g.foam += foamGain;
-          g.mix = Math.min(1, g.mix + 0.003);
+            if (g.fernet + g.coca < 0.97) {
+              g.coca += 0.0022;
+            }
+            g.foam += foamGain;
+            g.mix = Math.min(1, g.mix + 0.003);
 
-          if (state.foamBubbles.length < 48 && Math.random() < 0.45) {
-            state.foamBubbles.push({
-              lx: loc.lx + (Math.random() - 0.5) * 14,
-              ly: Math.min(g.height * 0.42, surfaceLocalY + 12 + Math.random() * 26),
-              r: 1.4 + Math.random() * 2.2,
-              speed: 0.45 + Math.random() * 0.8
-            });
-          }
+            if (state.foamBubbles.length < 48 && Math.random() < 0.45) {
+              state.foamBubbles.push({
+                lx: loc.lx + (Math.random() - 0.5) * 14,
+                ly: Math.min(g.height * 0.42, surfaceLocalY + 12 + Math.random() * 26),
+                r: 1.4 + Math.random() * 2.2,
+                speed: 0.45 + Math.random() * 0.8
+              });
+            }
 
-          if (g.fernet + g.coca + g.foam > 1.05) {
-            g.foam = Math.max(0.12, 1.05 - (g.fernet + g.coca));
-            const rimSide = g.angle > 0.1 ? g.topW * 0.45 : (Math.random() - 0.5) * g.topW * 0.85;
-            const spillWorld = glassLocalToWorld(rimSide, -g.height * 0.5);
-            if (Math.random() < 0.35) {
-              spawnLedgeDrip(spillWorld.wx, 'foam');
-              setSubtitle('🫧 ¡Uhhh se rebalsó la espuma en la barra! Incliná el vaso a 45°.');
+            if (g.fernet + g.coca + g.foam > 1.05) {
+              g.foam = Math.max(0.12, 1.05 - (g.fernet + g.coca));
+              const rimSide = g.angle > 0.1 ? g.topW * 0.45 : (Math.random() - 0.5) * g.topW * 0.85;
+              const spillWorld = glassLocalToWorld(rimSide, -g.height * 0.5);
+              if (Math.random() < 0.35) {
+                spawnLedgeDrip(spillWorld.wx, 'foam');
+                setSubtitle('🫧 ¡Uhhh se rebalsó la espuma! Tocá "📐 Inclinar 45°".');
+              }
             }
           }
         }
@@ -1256,14 +1848,14 @@
       }
 
       if (d.y >= LEDGE_Y) {
-        if (Math.random() < 0.25) {
+        if (Math.random() < 0.22) {
           spawnLedgeDrip(d.x, d.kind === 'coca' ? 'foam' : 'fernet');
         }
         state.streamDrops.splice(i, 1);
       }
     }
 
-    if (g.foam > 0.002 && activePourType !== 'coca') {
+    if (state.drinkType === 'fernet' && g.foam > 0.002 && activePourType !== 'coca') {
       const settle = g.foam > 0.16 ? 0.00055 : 0.00014;
       g.foam = Math.max(0, g.foam - settle);
       if (g.fernet + g.coca < 0.96 && g.coca > 0) {
@@ -1284,8 +1876,6 @@
       cols[i] += vels[i];
     }
 
-    const totalFill = Math.min(1, g.fernet + g.coca);
-    const surfaceLocalY = g.height * 0.5 - totalFill * (g.height - 14) - 6;
     for (let i = state.foamBubbles.length - 1; i >= 0; i--) {
       const fb = state.foamBubbles[i];
       fb.ly -= fb.speed;
@@ -1295,7 +1885,7 @@
       }
     }
 
-    // Hielos -> SOLO entran a TU propio vaso
+    // ---------- Hielos con derretimiento gradual y CERO ruido fantasma ----------
     const insideCubes = [];
     for (let i = state.iceCubes.length - 1; i >= 0; i--) {
       const c = state.iceCubes[i];
@@ -1308,63 +1898,78 @@
         c.y += c.vy;
         c.rot += c.vrot;
 
-        const loc = worldToGlassLocal(c.x, c.y);
-        if (
-          c.vy > 0 &&
-          Math.abs(loc.lx) < g.topW * 0.42 &&
-          loc.ly > -g.height * 0.56 &&
-          loc.ly < -g.height * 0.15
-        ) {
-          c.inGlass = true;
-          c.relX = Math.max(-g.bottomW * 0.26, Math.min(g.bottomW * 0.26, loc.lx));
-          c.relY = loc.ly;
-          c.vx = 0;
-          c.vy = Math.min(5, c.vy * 0.65);
-          sfx.playClink(0.85);
-          sloshWaves((Math.random() - 0.5) * 1.6);
-          state.syncDirty = true;
+        if (state.drinkType === 'fernet') {
+          const loc = worldToGlassLocal(c.x, c.y);
+          if (
+            c.vy > 0 &&
+            Math.abs(loc.lx) < g.topW * 0.42 &&
+            loc.ly > -g.height * 0.56 &&
+            loc.ly < -g.height * 0.15
+          ) {
+            c.inGlass = true;
+            c.relX = Math.max(-g.bottomW * 0.26, Math.min(g.bottomW * 0.26, loc.lx));
+            c.relY = loc.ly;
+            c.vx = 0;
+            c.vy = Math.min(4, c.vy * 0.55);
+            sfx.playClink(0.82); // Sonido real al entrar al vaso
+            sloshWaves((Math.random() - 0.5) * 1.5);
+            state.syncDirty = true;
 
-          if (g.fernet + g.coca > 0.12) {
-            for (let s = 0; s < 5; s++) {
-              state.sparkles.push({
-                x: c.x + (Math.random() - 0.5) * 16,
-                y: c.y,
-                vx: (Math.random() - 0.5) * 3,
-                vy: -2 - Math.random() * 2.5,
-                life: 1,
-                color: '#d9b382'
-              });
+            if (g.fernet + g.coca > 0.12) {
+              for (let s = 0; s < 5; s++) {
+                state.sparkles.push({
+                  x: c.x + (Math.random() - 0.5) * 16,
+                  y: c.y,
+                  vx: (Math.random() - 0.5) * 3,
+                  vy: -2 - Math.random() * 2.5,
+                  life: 1,
+                  color: '#d9b382'
+                });
+              }
             }
+            updateHUD();
+            continue;
           }
-          updateHUD();
-          continue;
         }
 
         const floorY = LEDGE_Y - c.size * 0.44;
         if (c.y >= floorY) {
           c.y = floorY;
-          if (Math.abs(c.vy) > 1.8) {
-            sfx.playClink(0.35);
-            c.vy = -c.vy * 0.32;
+          if (Math.abs(c.vy) > 2.0) {
+            sfx.playClink(0.32);
+            c.vy = -c.vy * 0.3;
           } else {
             c.vy = 0;
           }
           c.vx *= 0.94;
           c.vrot = c.vx * 0.03;
-          c.alpha -= 0.0022;
+          c.alpha -= 0.0024;
           if (c.alpha <= 0.05 || c.x < -30 || c.x > W + 30) {
             state.iceCubes.splice(i, 1);
           }
         }
       } else {
+        // Derretimiento continuo natural dentro del vaso
+        const fernetLiq = g.fernet + g.coca;
+        const meltSpeed = fernetLiq > 0.05 ? 0.0052 : 0.0075;
+        c.size -= meltSpeed;
+        if (c.size < 6.5) {
+          state.iceCubes.splice(i, 1);
+          state.syncDirty = true;
+          updateHUD();
+          continue;
+        }
         insideCubes.push(c);
       }
     }
 
+    const totalFernetFill = Math.min(1, g.fernet + g.coca);
+    const fernetSurfaceY = g.height * 0.5 - totalFernetFill * (g.height - 14) - 6;
     const bottomY = g.height * 0.5 - 10;
+
     insideCubes.forEach((c, idx) => {
-      const floatTargetY = surfaceLocalY + c.size * 0.22 + (idx % 2) * 5;
-      if (totalFill > 0.14 && floatTargetY < bottomY - c.size * 0.5) {
+      const floatTargetY = fernetSurfaceY + c.size * 0.22 + (idx % 2) * 5;
+      if (totalFernetFill > 0.14 && floatTargetY < bottomY - c.size * 0.5) {
         const waveIdx = Math.max(
           0,
           Math.min(
@@ -1376,23 +1981,25 @@
         c.vy += (target - c.relY) * 0.08;
         c.vy *= 0.82;
         c.relY += c.vy;
-        c.rot += Math.sin(now * 0.003 + idx) * 0.004;
+        c.rot += Math.sin(now * 0.003 + idx) * 0.0035;
       } else {
-        c.vy += 0.38;
-        c.relY += c.vy;
-        const stackFloor = bottomY - c.size * 0.48 - Math.floor(idx / 2) * (c.size * 0.72);
-        if (c.relY > stackFloor) {
-          if (c.vy > 2.2) sfx.playClink(0.5);
+        // Apoyado en el fondo con poco o nada de líquido: reposo estable y SILENCIOSO (sin playClink fantasma)
+        const stackFloor = bottomY - c.size * 0.48 - Math.floor(idx / 2) * (c.size * 0.78);
+        if (c.relY < stackFloor) {
+          c.vy = Math.min(4, c.vy + 0.32);
+          c.relY = Math.min(stackFloor, c.relY + c.vy);
+        } else {
           c.relY = stackFloor;
-          c.vy = -c.vy * 0.2;
+          c.vy = 0;
         }
       }
 
-      const maxHalf = glassWidthAtLocalY(c.relY) * 0.48 - c.size * 0.52;
-      c.relX += g.vx * -0.08;
+      const maxHalf = Math.max(4, glassWidthAtLocalY(c.relY) * 0.48 - c.size * 0.52);
+      c.relX += g.vx * -0.07;
       c.relX = Math.max(-maxHalf, Math.min(maxHalf, c.relX));
     });
 
+    // Separación horizontal suave sin levantar cubos en reposo para que no reboten solos
     for (let i = 0; i < insideCubes.length; i++) {
       for (let j = i + 1; j < insideCubes.length; j++) {
         const a = insideCubes[i];
@@ -1402,13 +2009,9 @@
         const dist = Math.hypot(dx, dy) || 0.01;
         const minDist = (a.size + b.size) * 0.44;
         if (dist < minDist) {
-          const push = (minDist - dist) * 0.32;
-          const nx = dx / dist;
-          const ny = dy / dist;
-          a.relX -= nx * push;
-          a.relY -= ny * push;
-          b.relX += nx * push;
-          b.relY += ny * push;
+          const pushX = ((minDist - dist) * 0.28) * (dx >= 0 ? 1 : -1);
+          a.relX -= pushX;
+          b.relX += pushX;
         }
       }
     }
@@ -1418,11 +2021,8 @@
 
     for (let i = state.ledgeDrips.length - 1; i >= 0; i--) {
       const dr = state.ledgeDrips[i];
-      if (dr.len < dr.maxLen) {
-        dr.len += 0.35;
-      } else {
-        dr.alpha -= 0.0018;
-      }
+      if (dr.len < dr.maxLen) dr.len += 0.35;
+      else dr.alpha -= 0.0018;
       if (dr.alpha <= 0.02) state.ledgeDrips.splice(i, 1);
     }
 
@@ -1435,19 +2035,22 @@
       if (sp.life <= 0) state.sparkles.splice(i, 1);
     }
 
-    // Emitir estado propio sincronizado a la sala (~10Hz cuando hubo cambios)
     if (state.syncDirty && now - state.lastSyncEmit > 95) {
       state.lastSyncEmit = now;
       state.syncDirty = false;
       socket.emit('glass:syncSelf', {
+        drinkType: state.drinkType,
         vesselMode: state.vesselMode,
         rimBurned: state.rimBurned,
         tilted: wantTilt,
-        iceCount: insideCubes.length,
+        iceCount: state.drinkType === 'fernet' ? insideCubes.length : 0,
         fernet: g.fernet,
         coca: g.coca,
         foam: g.foam,
-        mix: g.mix
+        mix: g.mix,
+        tequila: g.tequila,
+        hasSalt: g.hasSalt,
+        hasLime: g.hasLime
       });
     }
   }
@@ -1476,19 +2079,21 @@
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.roundRect(-half + 3.5, -half + 3.5, size * 0.36, size * 0.22, 3);
+    ctx.roundRect(-half + 3, -half + 3, size * 0.35, size * 0.21, 2.5);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
     ctx.fill();
 
     ctx.restore();
   }
 
-  function drawMaskingTapeLabel(name, isMine) {
+  function drawMaskingTapeLabel(name, isMine, compact = false) {
+    const w = compact ? 48 : 68;
+    const h = compact ? 18 : 22;
     ctx.save();
-    ctx.translate(0, 16);
+    ctx.translate(0, compact ? 10 : 16);
     ctx.rotate(-0.035);
     ctx.beginPath();
-    ctx.roundRect(-34, -11, 68, 22, 3);
+    ctx.roundRect(-w * 0.5, -h * 0.5, w, h, 3);
     ctx.fillStyle = isMine ? 'rgba(248, 237, 208, 0.94)' : 'rgba(232, 222, 202, 0.82)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(80, 60, 35, 0.3)';
@@ -1496,19 +2101,152 @@
     ctx.stroke();
 
     ctx.fillStyle = '#1f1914';
-    ctx.font = '700 13.5px "Caveat", Inter, sans-serif';
+    ctx.font = compact ? '700 11px "Caveat", Inter, sans-serif' : '700 13.5px "Caveat", Inter, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(name || 'Vaso').slice(0, 12), 0, 0);
+    ctx.fillText(String(name || 'Vaso').slice(0, compact ? 9 : 12), 0, 0);
     ctx.restore();
   }
 
-  // Dibujar los vasos de los demás integrantes de la sala (máx. 9 compañeros)
+  function drawLimeWedge(x, y, rot = 0, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(scale, scale);
+
+    // Cáscara verde lima
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI);
+    ctx.closePath();
+    ctx.fillStyle = '#3ca638';
+    ctx.fill();
+
+    // Pulpa verde brillante
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0.06, Math.PI - 0.06);
+    ctx.closePath();
+    ctx.fillStyle = '#a8e85f';
+    ctx.fill();
+
+    // Gajitos internos blancos
+    ctx.strokeStyle = 'rgba(255, 255, 240, 0.7)';
+    ctx.lineWidth = 1;
+    [0.7, 1.57, 2.4].forEach((ang) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(ang) * 11, Math.sin(ang) * 11);
+      ctx.stroke();
+    });
+
+    ctx.restore();
+  }
+
+  function drawSaltRim(topW, topY) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(252, 252, 255, 0.94)';
+    const half = topW * 0.5;
+    for (let sx = -half + 1; sx <= half - 1; sx += 3.2) {
+      const jitterY = ((Math.abs(Math.sin(sx * 2.3))) * 3.2) - 1.2;
+      ctx.beginPath();
+      ctx.arc(sx, topY + jitterY, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawSaltShaker(ss, ownerName = null) {
+    ctx.save();
+    ctx.translate(ss.x, ss.y - ss.h * 0.5);
+    ctx.rotate(ss.angle);
+
+    const topY = -ss.h * 0.5;
+    const botY = ss.h * 0.5;
+
+    // Cuerpo de vidrio con sal blanca
+    ctx.beginPath();
+    ctx.moveTo(-13, topY + 12);
+    ctx.lineTo(13, topY + 12);
+    ctx.lineTo(16, botY - 4);
+    ctx.quadraticCurveTo(16, botY, 11, botY);
+    ctx.lineTo(-11, botY);
+    ctx.quadraticCurveTo(-16, botY, -16, botY - 4);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(240, 244, 248, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Tapa metálica perforada
+    ctx.beginPath();
+    ctx.arc(0, topY + 12, 13, Math.PI, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#aeb6bf';
+    ctx.fill();
+
+    ctx.fillStyle = '#333';
+    ctx.font = '700 8.5px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SAL', 0, 8);
+
+    ctx.restore();
+
+    if (ownerName) {
+      drawOwnerTag(ss.x, ss.y - ss.h - 14, ownerName);
+    }
+  }
+
+  function drawLimePlate() {
+    const lp = state.limePlate;
+    ctx.save();
+    ctx.translate(lp.x, lp.y);
+
+    // Platito
+    ctx.beginPath();
+    ctx.ellipse(0, -3, 42, 8, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#45433c';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Tres gajitos de limón frescos
+    drawLimeWedge(-14, -12, -0.25, 0.95);
+    drawLimeWedge(12, -12, 0.22, 0.95);
+    drawLimeWedge(0, -18, -0.05, 0.98);
+
+    ctx.fillStyle = '#cfe8b0';
+    ctx.font = '600 9.5px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('LIMÓN', 0, -36);
+
+    ctx.restore();
+  }
+
+  function drawOwnerTag(x, y, name) {
+    ctx.save();
+    ctx.font = '600 10.5px Inter, sans-serif';
+    const txt = `🍾 ${name}`;
+    const w = ctx.measureText(txt).width + 14;
+    ctx.beginPath();
+    ctx.roundRect(x - w * 0.5, y - 10, w, 20, 10);
+    ctx.fillStyle = 'rgba(224, 177, 94, 0.92)';
+    ctx.fill();
+    ctx.fillStyle = '#1d1610';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, x, y);
+    ctx.restore();
+  }
+
+  // Dibujar vasos de los demás integrantes de la sala (Fernet o Caballito de Tequila)
   function drawPeerGlass(peer, now) {
-    const scale = 0.84;
-    const h = 148;
-    const topW = 92;
-    const botW = 68;
+    const isTequila = peer.drinkType === 'tequila';
+    const metrics = getActiveVesselMetrics(isTequila ? 'tequila' : 'fernet');
+    const scale = 0.85;
+    const h = metrics.height;
+    const topW = metrics.topW;
+    const botW = metrics.bottomW;
     const topY = -h * 0.5;
     const botY = h * 0.5;
     const isToasting = Date.now() < (peer.toastingUntil || 0);
@@ -1520,7 +2258,7 @@
     ctx.scale(scale, scale);
 
     ctx.beginPath();
-    ctx.ellipse(0, 3, botW * 0.55, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 3, botW * 0.56, 6, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
     ctx.fill();
 
@@ -1531,17 +2269,17 @@
 
     const tracePeer = () => {
       ctx.beginPath();
-      if (peer.vesselMode === 'viajero') {
+      if (!isTequila && peer.vesselMode === 'viajero') {
         ctx.moveTo(-topW * 0.5, topY);
         ctx.bezierCurveTo(-topW * 0.52, -15, -botW * 0.55, 20, -botW * 0.5, botY - 10);
         ctx.quadraticCurveTo(0, botY + 3, botW * 0.5, botY - 10);
         ctx.bezierCurveTo(botW * 0.55, 20, topW * 0.52, -15, topW * 0.5, topY);
       } else {
         ctx.moveTo(-topW * 0.5, topY);
-        ctx.lineTo(-botW * 0.5, botY - 8);
-        ctx.quadraticCurveTo(-botW * 0.5, botY, -botW * 0.5 + 8, botY);
-        ctx.lineTo(botW * 0.5 - 8, botY);
-        ctx.quadraticCurveTo(botW * 0.5, botY, botW * 0.5, botY - 8);
+        ctx.lineTo(-botW * 0.5, botY - 7);
+        ctx.quadraticCurveTo(-botW * 0.5, botY, -botW * 0.5 + 7, botY);
+        ctx.lineTo(botW * 0.5 - 7, botY);
+        ctx.quadraticCurveTo(botW * 0.5, botY, botW * 0.5, botY - 7);
         ctx.lineTo(topW * 0.5, topY);
       }
     };
@@ -1551,44 +2289,64 @@
     ctx.closePath();
     ctx.clip();
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
     ctx.fillRect(-topW, topY, topW * 2, h + 8);
 
-    const totalFill = Math.min(1, (peer.fernet || 0) + (peer.coca || 0));
-    const usableH = h - 12;
-    const surfaceY = botY - totalFill * usableH - 6;
+    if (isTequila) {
+      // Base de cristal grueso del caballito
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.fillRect(-topW, botY - 15, topW * 2, 16);
 
-    for (let i = 0; i < (peer.iceCount || 0); i++) {
-      const cx = (i % 2 === 0 ? -1 : 1) * (12 + (i % 3) * 3);
-      const stackY = botY - 16 - Math.floor(i / 2) * 16;
-      const floatY = surfaceY + 12 + Math.floor(i / 2) * 7;
-      drawRoundedCube(cx, totalFill > 0.14 ? Math.min(stackY, floatY) : stackY, 20, i % 2 ? -0.16 : 0.15, 0.88);
-    }
+      const teqFill = Math.min(1, peer.tequila || 0);
+      if (teqFill > 0.01) {
+        const usable = h - 22;
+        const sy = botY - 15 - teqFill * usable;
+        const tGrad = ctx.createLinearGradient(0, sy, 0, botY - 15);
+        tGrad.addColorStop(0, 'rgba(244, 214, 128, 0.85)');
+        tGrad.addColorStop(1, 'rgba(216, 168, 68, 0.92)');
+        ctx.fillStyle = tGrad;
+        ctx.fillRect(-topW * 0.6, sy, topW * 1.2, botY - 15 - sy);
+      }
+    } else {
+      const totalFill = Math.min(1, (peer.fernet || 0) + (peer.coca || 0));
+      const usableH = h - 12;
+      const surfaceY = botY - totalFill * usableH - 6;
 
-    if (totalFill > 0.005) {
-      const fRatio = (peer.fernet || 0) / Math.max(0.001, totalFill);
-      const lGrad = ctx.createLinearGradient(0, surfaceY, 0, botY);
-      const topR = Math.round(98 - fRatio * 48 * (peer.mix || 0.3));
-      const topG = Math.round(42 - fRatio * 20 * (peer.mix || 0.3));
-      lGrad.addColorStop(0, `rgba(${topR}, ${topG}, 16, 0.88)`);
-      lGrad.addColorStop(1, 'rgba(18, 7, 3, 0.96)');
-      ctx.fillStyle = lGrad;
-      ctx.fillRect(-topW * 0.6, surfaceY, topW * 1.2, botY - surfaceY + 10);
-    }
+      for (let i = 0; i < (peer.iceCount || 0); i++) {
+        const cx = (i % 2 === 0 ? -1 : 1) * (12 + (i % 3) * 3);
+        const stackY = botY - 16 - Math.floor(i / 2) * 16;
+        const floatY = surfaceY + 12 + Math.floor(i / 2) * 7;
+        drawRoundedCube(cx, totalFill > 0.14 ? Math.min(stackY, floatY) : stackY, 19, i % 2 ? -0.16 : 0.15, 0.88);
+      }
 
-    if ((peer.foam || 0) > 0.005 && totalFill > 0.01) {
-      const foamPx = peer.foam * usableH;
-      ctx.fillStyle = '#dfc196';
-      ctx.fillRect(-topW * 0.56, surfaceY - foamPx, topW * 1.12, foamPx + 2);
+      if (totalFill > 0.005) {
+        const fRatio = (peer.fernet || 0) / Math.max(0.001, totalFill);
+        const lGrad = ctx.createLinearGradient(0, surfaceY, 0, botY);
+        const topR = Math.round(98 - fRatio * 48 * (peer.mix || 0.3));
+        const topG = Math.round(42 - fRatio * 20 * (peer.mix || 0.3));
+        lGrad.addColorStop(0, `rgba(${topR}, ${topG}, 16, 0.88)`);
+        lGrad.addColorStop(1, 'rgba(18, 7, 3, 0.96)');
+        ctx.fillStyle = lGrad;
+        ctx.fillRect(-topW * 0.6, surfaceY, topW * 1.2, botY - surfaceY + 10);
+      }
+
+      if ((peer.foam || 0) > 0.005 && totalFill > 0.01) {
+        const foamPx = peer.foam * usableH;
+        ctx.fillStyle = '#dfc196';
+        ctx.fillRect(-topW * 0.56, surfaceY - foamPx, topW * 1.12, foamPx + 2);
+      }
     }
     ctx.restore();
 
     tracePeer();
-    ctx.strokeStyle = 'rgba(255, 250, 240, 0.26)';
+    ctx.strokeStyle = 'rgba(255, 250, 240, 0.28)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    drawMaskingTapeLabel(peer.name, false);
+    if (isTequila && peer.hasSalt) drawSaltRim(topW, topY);
+    if (isTequila && peer.hasLime) drawLimeWedge(-topW * 0.46, topY - 2, -0.5, 0.82);
+
+    drawMaskingTapeLabel(peer.name, false, isTequila);
     ctx.restore();
 
     if (isToasting) {
@@ -1646,11 +2404,9 @@
     ctx.restore();
   }
 
-  function drawLighter() {
-    if (state.vesselMode !== 'viajero') return;
-    const l = state.lighter;
+  function drawLighter(x, y, lit, ownerName = null) {
     ctx.save();
-    ctx.translate(l.x, l.y);
+    ctx.translate(x, y);
 
     ctx.beginPath();
     ctx.roundRect(-10, -44, 20, 44, 5);
@@ -1674,7 +2430,7 @@
     ctx.fillStyle = '#d9483b';
     ctx.fill();
 
-    if (l.lit) {
+    if (lit) {
       const flicker = Math.sin(performance.now() * 0.045) * 2.2;
       ctx.beginPath();
       ctx.moveTo(-3, -56);
@@ -1687,7 +2443,7 @@
       ctx.ellipse(-2.5, -63, 2.6, 5.5, 0, 0, Math.PI * 2);
       ctx.fillStyle = '#fff3b0';
       ctx.fill();
-    } else if (!state.rimBurned) {
+    } else if (!ownerName && !state.rimBurned) {
       ctx.fillStyle = '#9ecaff';
       ctx.font = '500 10px Inter, sans-serif';
       ctx.textAlign = 'center';
@@ -1695,6 +2451,10 @@
     }
 
     ctx.restore();
+
+    if (ownerName) {
+      drawOwnerTag(x, y - 84, ownerName);
+    }
   }
 
   function traceVesselPath(g) {
@@ -1704,12 +2464,12 @@
     const botY = g.height * 0.5;
 
     ctx.beginPath();
-    if (state.vesselMode === 'glass') {
+    if (state.drinkType === 'tequila' || state.vesselMode === 'glass') {
       ctx.moveTo(-topHalf, topY);
-      ctx.lineTo(-botHalf, botY - 8);
-      ctx.quadraticCurveTo(-botHalf, botY, -botHalf + 8, botY);
-      ctx.lineTo(botHalf - 8, botY);
-      ctx.quadraticCurveTo(botHalf, botY, botHalf, botY - 8);
+      ctx.lineTo(-botHalf, botY - 7);
+      ctx.quadraticCurveTo(-botHalf, botY, -botHalf + 7, botY);
+      ctx.lineTo(botHalf - 7, botY);
+      ctx.quadraticCurveTo(botHalf, botY, botHalf, botY - 7);
       ctx.lineTo(topHalf, topY);
     } else {
       ctx.moveTo(-topHalf, topY);
@@ -1726,10 +2486,10 @@
     const t = getGlassTransform();
     const topY = -g.height * 0.5;
     const botY = g.height * 0.5;
+    const isTequila = state.drinkType === 'tequila';
     const isToasting = Date.now() < state.toastingUntil;
     const liftY = isToasting ? -14 - Math.sin(now * 0.014) * 3 : 0;
 
-    // Sombra suave bajo la base de tu vaso donde sea que lo hayas movido
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(g.x, g.y + 3, g.bottomW * 0.55, 6.5, 0, 0, Math.PI * 2);
@@ -1747,117 +2507,148 @@
     ctx.clip();
 
     ctx.fillStyle =
-      state.vesselMode === 'viajero'
+      !isTequila && state.vesselMode === 'viajero'
         ? 'rgba(195, 232, 245, 0.08)'
-        : 'rgba(255, 255, 255, 0.055)';
+        : 'rgba(255, 255, 255, 0.06)';
     ctx.fillRect(-g.topW, topY, g.topW * 2, g.height + 10);
 
-    g.foamRings.forEach((lvl) => {
-      const ry = botY - lvl * (g.height - 14) - 6;
-      ctx.beginPath();
-      ctx.moveTo(-g.topW, ry);
-      ctx.quadraticCurveTo(0, ry + 4, g.topW, ry - 1);
-      ctx.strokeStyle = 'rgba(232, 208, 172, 0.28)';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    });
+    if (isTequila) {
+      // Fondo grueso típico del vasito caballito de tequila
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.fillRect(-g.topW, botY - 16, g.topW * 2, 17);
 
-    const totalFill = Math.min(1.02, g.fernet + g.coca);
-    const usableH = g.height - 12;
-    const surfaceY = botY - totalFill * usableH - 6;
-
-    state.iceCubes.forEach((c) => {
-      if (c.inGlass) {
-        drawRoundedCube(c.relX, c.relY, c.size, c.rot, 0.94);
-      }
-    });
-
-    if (totalFill > 0.004) {
-      const cols = state.waveCols;
-      ctx.beginPath();
-      const leftX = -g.topW * 0.6;
-      const rightX = g.topW * 0.6;
-      for (let i = 0; i < cols.length; i++) {
-        const px = leftX + ((rightX - leftX) * i) / (cols.length - 1);
-        const py = surfaceY + cols[i];
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.lineTo(rightX, botY + 12);
-      ctx.lineTo(leftX, botY + 12);
-      ctx.closePath();
-
-      const fRatio = g.fernet / Math.max(0.001, g.fernet + g.coca);
-      const liqGrad = ctx.createLinearGradient(0, surfaceY, 0, botY);
-      if (fRatio > 0.85) {
-        liqGrad.addColorStop(0, 'rgba(54, 24, 10, 0.92)');
-        liqGrad.addColorStop(0.5, 'rgba(26, 11, 5, 0.96)');
-        liqGrad.addColorStop(1, 'rgba(14, 6, 3, 0.98)');
-      } else {
-        const topR = Math.round(98 - fRatio * 48 * g.mix);
-        const topG = Math.round(42 - fRatio * 20 * g.mix);
-        const topB = Math.round(16 - fRatio * 8 * g.mix);
-        liqGrad.addColorStop(0, `rgba(${topR}, ${topG}, ${topB}, 0.88)`);
-        liqGrad.addColorStop(0.55, 'rgba(42, 17, 7, 0.94)');
-        liqGrad.addColorStop(1, 'rgba(18, 7, 3, 0.98)');
-      }
-      ctx.fillStyle = liqGrad;
-      ctx.fill();
-
-      ctx.fillStyle = 'rgba(245, 215, 175, 0.42)';
-      state.foamBubbles.forEach((fb) => {
+      if (g.tequila > 0.005) {
+        const usableH = g.height - 22;
+        const surfaceY = botY - 16 - g.tequila * usableH;
+        const cols = state.waveCols;
         ctx.beginPath();
-        ctx.arc(fb.lx, fb.ly, fb.r, 0, Math.PI * 2);
+        const leftX = -g.topW * 0.6;
+        const rightX = g.topW * 0.6;
+        for (let i = 0; i < cols.length; i++) {
+          const px = leftX + ((rightX - leftX) * i) / (cols.length - 1);
+          const py = surfaceY + cols[i] * 0.5;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.lineTo(rightX, botY - 15);
+        ctx.lineTo(leftX, botY - 15);
+        ctx.closePath();
+
+        const tGrad = ctx.createLinearGradient(0, surfaceY, 0, botY - 15);
+        tGrad.addColorStop(0, 'rgba(248, 224, 146, 0.86)');
+        tGrad.addColorStop(0.6, 'rgba(228, 184, 82, 0.92)');
+        tGrad.addColorStop(1, 'rgba(196, 144, 48, 0.96)');
+        ctx.fillStyle = tGrad;
         ctx.fill();
+      }
+    } else {
+      g.foamRings.forEach((lvl) => {
+        const ry = botY - lvl * (g.height - 14) - 6;
+        ctx.beginPath();
+        ctx.moveTo(-g.topW, ry);
+        ctx.quadraticCurveTo(0, ry + 4, g.topW, ry - 1);
+        ctx.strokeStyle = 'rgba(232, 208, 172, 0.28)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
       });
-    }
 
-    if (g.foam > 0.004 && totalFill > 0.01) {
-      const foamPx = g.foam * usableH;
-      const foamTopY = surfaceY - foamPx;
-      const cols = state.waveCols;
+      const totalFill = Math.min(1.02, g.fernet + g.coca);
+      const usableH = g.height - 12;
+      const surfaceY = botY - totalFill * usableH - 6;
 
-      ctx.beginPath();
-      const leftX = -g.topW * 0.58;
-      const rightX = g.topW * 0.58;
-      for (let i = 0; i < cols.length; i++) {
-        const px = leftX + ((rightX - leftX) * i) / (cols.length - 1);
-        const dome = Math.sin((i / (cols.length - 1)) * Math.PI) * Math.min(7, foamPx * 0.2);
-        const py = foamTopY + cols[i] * 0.7 - dome;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+      state.iceCubes.forEach((c) => {
+        if (c.inGlass) {
+          drawRoundedCube(c.relX, c.relY, c.size, c.rot, 0.94);
+        }
+      });
+
+      if (totalFill > 0.004) {
+        const cols = state.waveCols;
+        ctx.beginPath();
+        const leftX = -g.topW * 0.6;
+        const rightX = g.topW * 0.6;
+        for (let i = 0; i < cols.length; i++) {
+          const px = leftX + ((rightX - leftX) * i) / (cols.length - 1);
+          const py = surfaceY + cols[i];
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.lineTo(rightX, botY + 12);
+        ctx.lineTo(leftX, botY + 12);
+        ctx.closePath();
+
+        const fRatio = g.fernet / Math.max(0.001, g.fernet + g.coca);
+        const liqGrad = ctx.createLinearGradient(0, surfaceY, 0, botY);
+        if (fRatio > 0.85) {
+          liqGrad.addColorStop(0, 'rgba(54, 24, 10, 0.92)');
+          liqGrad.addColorStop(0.5, 'rgba(26, 11, 5, 0.96)');
+          liqGrad.addColorStop(1, 'rgba(14, 6, 3, 0.98)');
+        } else {
+          const topR = Math.round(98 - fRatio * 48 * g.mix);
+          const topG = Math.round(42 - fRatio * 20 * g.mix);
+          const topB = Math.round(16 - fRatio * 8 * g.mix);
+          liqGrad.addColorStop(0, `rgba(${topR}, ${topG}, ${topB}, 0.88)`);
+          liqGrad.addColorStop(0.55, 'rgba(42, 17, 7, 0.94)');
+          liqGrad.addColorStop(1, 'rgba(18, 7, 3, 0.98)');
+        }
+        ctx.fillStyle = liqGrad;
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(245, 215, 175, 0.42)';
+        state.foamBubbles.forEach((fb) => {
+          ctx.beginPath();
+          ctx.arc(fb.lx, fb.ly, fb.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
-      for (let i = cols.length - 1; i >= 0; i--) {
-        const px = leftX + ((rightX - leftX) * i) / (cols.length - 1);
-        const py = surfaceY + cols[i] + 2;
-        ctx.lineTo(px, py);
-      }
-      ctx.closePath();
 
-      const foamGrad = ctx.createLinearGradient(0, foamTopY - 4, 0, surfaceY + 3);
-      foamGrad.addColorStop(0, '#f3e3c9');
-      foamGrad.addColorStop(0.55, '#dfc196');
-      foamGrad.addColorStop(1, '#b68954');
-      ctx.fillStyle = foamGrad;
-      ctx.fill();
+      if (g.foam > 0.004 && totalFill > 0.01) {
+        const foamPx = g.foam * usableH;
+        const foamTopY = surfaceY - foamPx;
+        const cols = state.waveCols;
+
+        ctx.beginPath();
+        const leftX = -g.topW * 0.58;
+        const rightX = g.topW * 0.58;
+        for (let i = 0; i < cols.length; i++) {
+          const px = leftX + ((rightX - leftX) * i) / (cols.length - 1);
+          const dome = Math.sin((i / (cols.length - 1)) * Math.PI) * Math.min(7, foamPx * 0.2);
+          const py = foamTopY + cols[i] * 0.7 - dome;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        for (let i = cols.length - 1; i >= 0; i--) {
+          const px = leftX + ((rightX - leftX) * i) / (cols.length - 1);
+          const py = surfaceY + cols[i] + 2;
+          ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        const foamGrad = ctx.createLinearGradient(0, foamTopY - 4, 0, surfaceY + 3);
+        foamGrad.addColorStop(0, '#f3e3c9');
+        foamGrad.addColorStop(0.55, '#dfc196');
+        foamGrad.addColorStop(1, '#b68954');
+        ctx.fillStyle = foamGrad;
+        ctx.fill();
+      }
     }
 
     ctx.restore();
 
     traceVesselPath(g);
-    ctx.lineWidth = state.vesselMode === 'viajero' ? 1.8 : 2.4;
+    ctx.lineWidth = !isTequila && state.vesselMode === 'viajero' ? 1.8 : 2.4;
     ctx.strokeStyle =
-      state.vesselMode === 'viajero'
+      !isTequila && state.vesselMode === 'viajero'
         ? 'rgba(190, 232, 250, 0.52)'
-        : 'rgba(255, 252, 244, 0.48)';
+        : 'rgba(255, 252, 244, 0.5)';
     ctx.stroke();
 
-    if (state.vesselMode === 'glass') {
+    if (!isTequila && state.vesselMode === 'glass') {
       ctx.beginPath();
       ctx.roundRect(-g.bottomW * 0.47, botY - 8, g.bottomW * 0.94, 7, 3);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
       ctx.fill();
-    } else {
+    } else if (!isTequila && state.vesselMode === 'viajero') {
       [-32, -8, 16].forEach((ry) => {
         const hw = glassWidthAtLocalY(ry) * 0.49;
         ctx.beginPath();
@@ -1891,19 +2682,29 @@
       }
     }
 
+    // Brillo especular
     ctx.beginPath();
-    ctx.moveTo(-g.topW * 0.37, topY + 12);
-    ctx.lineTo(-g.bottomW * 0.35, botY - 16);
+    ctx.moveTo(-g.topW * 0.36, topY + 10);
+    ctx.lineTo(-g.bottomW * 0.34, botY - (isTequila ? 18 : 14));
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = isTequila ? 2.5 : 3.4;
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    // Etiqueta con el nombre en tu vaso
-    drawMaskingTapeLabel(state.myName, true);
+    // Sal escarchada y rodaja de limón en el vasito caballito de Tequila
+    if (isTequila && g.hasSalt) {
+      drawSaltRim(g.topW, topY);
+    }
+    if (isTequila && g.hasLime) {
+      const squeezeScale = 1 - Math.sin(g.limeBiteAnim * Math.PI) * 0.28;
+      drawLimeWedge(-g.topW * 0.48, topY - 2, -0.5, 0.88 * squeezeScale);
+    }
+
+    // Etiqueta con el nombre en tu vaso / caballito
+    drawMaskingTapeLabel(state.myName, true, isTequila);
 
     const holdingBottle = state.pointer.dragging && state.pointer.dragging.kind === 'bottle';
-    if (holdingBottle) {
+    if (!isTequila && holdingBottle) {
       const mark30Y = botY - 0.3 * (g.height - 12) - 6;
       const hw = glassWidthAtLocalY(mark30Y) * 0.5;
       ctx.beginPath();
@@ -1931,13 +2732,14 @@
     }
   }
 
-  function drawFernetBottle(b) {
+  function drawFernetBottle(b, ownerName = null) {
     const pivotX = b.x;
     const pivotY = b.y - b.h * 0.52;
     const isHeld =
-      state.pointer.dragging &&
-      state.pointer.dragging.kind === 'bottle' &&
-      state.pointer.dragging.ref === b;
+      Boolean(ownerName) ||
+      (state.pointer.dragging &&
+        state.pointer.dragging.kind === 'bottle' &&
+        state.pointer.dragging.ref === b);
 
     ctx.save();
     ctx.translate(pivotX, pivotY);
@@ -1992,12 +2794,6 @@
     ctx.arc(0, topY + 90, 5.5, 0, Math.PI * 2);
     ctx.fillStyle = '#b6862e';
     ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-11, topY + 88);
-    ctx.lineTo(11, topY + 88);
-    ctx.lineTo(0, topY + 94);
-    ctx.closePath();
-    ctx.fill();
 
     ctx.save();
     ctx.translate(0, topY + 108);
@@ -2011,23 +2807,21 @@
     ctx.fillText('1845', 0, 10);
     ctx.restore();
 
-    ctx.beginPath();
-    ctx.moveTo(-16, topY + 74);
-    ctx.lineTo(-16, botY - 12);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
     ctx.restore();
+
+    if (ownerName) {
+      drawOwnerTag(b.x, b.y - b.h - 14, ownerName);
+    }
   }
 
-  function drawCocaBottle(b) {
+  function drawCocaBottle(b, ownerName = null) {
     const pivotX = b.x;
     const pivotY = b.y - b.h * 0.52;
     const isHeld =
-      state.pointer.dragging &&
-      state.pointer.dragging.kind === 'bottle' &&
-      state.pointer.dragging.ref === b;
+      Boolean(ownerName) ||
+      (state.pointer.dragging &&
+        state.pointer.dragging.kind === 'bottle' &&
+        state.pointer.dragging.ref === b);
 
     ctx.save();
     ctx.translate(pivotX, pivotY);
@@ -2071,53 +2865,106 @@
 
     ctx.beginPath();
     ctx.roundRect(-22.5, topY + 72, 45, 34, 3);
-    const lblGrad = ctx.createLinearGradient(-22, 0, 22, 0);
-    lblGrad.addColorStop(0, '#b31e14');
-    lblGrad.addColorStop(0.5, '#e23225');
-    lblGrad.addColorStop(1, '#a91b12');
-    ctx.fillStyle = lblGrad;
+    ctx.fillStyle = '#d82c20';
     ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(-21, topY + 99);
-    ctx.bezierCurveTo(-8, topY + 93, 8, topY + 104, 21, topY + 96);
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
     ctx.font = 'italic 700 11px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Coca', 0, topY + 91);
-
-    ctx.fillStyle = 'rgba(215, 242, 255, 0.55)';
-    [
-      [-12, topY + 58, 1.7],
-      [9, topY + 63, 1.4],
-      [-14, topY + 120, 1.8],
-      [11, topY + 126, 1.5],
-      [2, topY + 140, 1.4]
-    ].forEach(([dx, dy, r]) => {
-      ctx.beginPath();
-      ctx.arc(dx, dy, r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    ctx.beginPath();
-    ctx.moveTo(-16, topY + 64);
-    ctx.lineTo(-15, botY - 14);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
+    ctx.fillText('Coca', 0, topY + 93);
 
     ctx.restore();
+
+    if (ownerName) {
+      drawOwnerTag(b.x, b.y - b.h - 14, ownerName);
+    }
+  }
+
+  function drawTequilaBottle(b, ownerName = null) {
+    const pivotX = b.x;
+    const pivotY = b.y - b.h * 0.52;
+    const isHeld =
+      Boolean(ownerName) ||
+      (state.pointer.dragging &&
+        state.pointer.dragging.kind === 'bottle' &&
+        state.pointer.dragging.ref === b);
+
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(b.angle);
+
+    const botY = b.h * 0.52;
+    const topY = -b.h * 0.52;
+
+    // Botella cuadrada artesanal de Tequila Reposado
+    ctx.beginPath();
+    ctx.moveTo(-8, topY + 4);
+    ctx.lineTo(8, topY + 4);
+    ctx.lineTo(9, topY + 34);
+    ctx.lineTo(24, topY + 50);
+    ctx.lineTo(22, botY - 6);
+    ctx.quadraticCurveTo(22, botY, 16, botY);
+    ctx.lineTo(-16, botY);
+    ctx.quadraticCurveTo(-22, botY, -22, botY - 6);
+    ctx.lineTo(-24, topY + 50);
+    ctx.lineTo(-9, topY + 34);
+    ctx.closePath();
+
+    const tGrad = ctx.createLinearGradient(-24, 0, 24, 0);
+    tGrad.addColorStop(0, 'rgba(195, 146, 56, 0.85)');
+    tGrad.addColorStop(0.5, 'rgba(244, 212, 124, 0.92)');
+    tGrad.addColorStop(1, 'rgba(176, 126, 42, 0.88)');
+    ctx.fillStyle = tGrad;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(255, 250, 230, 0.42)';
+    ctx.stroke();
+
+    // Tapón de corcho y madera cuando está apoyada
+    if (!isHeld) {
+      ctx.fillStyle = '#8b5a2b';
+      ctx.beginPath();
+      ctx.roundRect(-10, topY - 7, 20, 12, 3);
+      ctx.fill();
+    }
+
+    // Etiqueta artesanal de Agave
+    ctx.beginPath();
+    ctx.roundRect(-18, topY + 66, 36, 54, 4);
+    ctx.fillStyle = '#f6eedb';
+    ctx.fill();
+    ctx.strokeStyle = '#3b7a6b';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#265c4f';
+    ctx.font = '800 7.5px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('TEQUILA', 0, topY + 90);
+    ctx.fillStyle = '#8a5a1e';
+    ctx.font = '700 6.5px Inter, sans-serif';
+    ctx.fillText('AGAVE', 0, topY + 102);
+
+    ctx.restore();
+
+    if (ownerName) {
+      drawOwnerTag(b.x, b.y - b.h - 14, ownerName);
+    }
   }
 
   function drawStreamsAndDrips() {
     state.streamDrops.forEach((d) => {
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-      ctx.fillStyle = d.kind === 'fernet' ? '#3a1808' : '#65210e';
+      ctx.fillStyle =
+        d.kind === 'tequila' ? '#e8c468' : d.kind === 'fernet' ? '#3a1808' : '#65210e';
+      ctx.fill();
+    });
+
+    state.saltGrains.forEach((sg) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(sg.x, sg.y, 1.6, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -2157,37 +3004,64 @@
     ctx.fillStyle = shadowGrad;
     ctx.fillRect(20, LEDGE_Y - 5, W - 40, 10);
 
-    drawIceBucket();
+    // Estación izquierda según trago elegido
+    if (state.drinkType === 'tequila') {
+      drawLimePlate();
+      drawSaltShaker(state.saltShaker);
+    } else {
+      drawIceBucket();
+      if (state.vesselMode === 'viajero') {
+        drawLighter(state.lighter.x, state.lighter.y, state.lighter.lit);
+      }
+    }
 
-    // Dibujar los vasos de los demás integrantes de la sala ordenados por altura Y
+    // Vasos de los demás jugadores en la sala
     const sortedPeers = Array.from(state.peers.values()).sort((a, b) => a.y - b.y);
     sortedPeers.forEach((peer) => drawPeerGlass(peer, now));
 
-    drawLighter();
+    // Botellas remotas levantadas por otros usuarios (y regresando suave a su origen al soltarlas)
+    for (const rb of state.remoteBottles.values()) {
+      ctx.save();
+      ctx.globalAlpha = 0.88;
+      const tempObj = { x: rb.x, y: rb.y, w: TOOL_HOMES[rb.tool].w, h: TOOL_HOMES[rb.tool].h, angle: rb.angle };
+      if (rb.tool === 'fernet') drawFernetBottle(tempObj, rb.actorName);
+      else if (rb.tool === 'coca') drawCocaBottle(tempObj, rb.actorName);
+      else if (rb.tool === 'tequila') drawTequilaBottle(tempObj, rb.actorName);
+      else if (rb.tool === 'salt') drawSaltShaker(tempObj, rb.actorName);
+      else if (rb.tool === 'lighter') drawLighter(rb.x, rb.y, rb.pouring, rb.actorName);
+      ctx.restore();
+    }
+
+    // Tu vaso / caballito
     drawGlassAndContents(now);
     drawStreamsAndDrips();
 
     state.iceCubes.forEach((c) => {
-      if (!c.inGlass) {
-        drawRoundedCube(c.x, c.y, c.size, c.rot, c.alpha);
-      }
+      if (!c.inGlass) drawRoundedCube(c.x, c.y, c.size, c.rot, c.alpha);
     });
 
-    const heldBottle =
-      state.pointer.dragging && state.pointer.dragging.kind === 'bottle'
-        ? state.pointer.dragging.ref.id
-        : null;
+    state.looseLimes.forEach((lw) => drawLimeWedge(lw.x, lw.y, lw.rot, 1));
 
-    if (heldBottle === 'fernet') {
-      drawCocaBottle(state.bottles.coca);
-      drawFernetBottle(state.bottles.fernet);
+    // Tus botellas a la derecha según tu bebida activa
+    if (state.drinkType === 'tequila') {
+      drawTequilaBottle(state.bottles.tequila);
     } else {
-      drawFernetBottle(state.bottles.fernet);
-      drawCocaBottle(state.bottles.coca);
+      const heldBottle =
+        state.pointer.dragging && state.pointer.dragging.kind === 'bottle'
+          ? state.pointer.dragging.ref.id
+          : null;
+
+      if (heldBottle === 'fernet') {
+        drawCocaBottle(state.bottles.coca);
+        drawFernetBottle(state.bottles.fernet);
+      } else {
+        drawFernetBottle(state.bottles.fernet);
+        drawCocaBottle(state.bottles.coca);
+      }
     }
   }
 
-  // ---------- Fondo ambiente ----------
+  // ---------- Fondo Ambiente ----------
   const embers = [];
   function resizeAmbient() {
     ambientCanvas.width = window.innerWidth;
@@ -2251,168 +3125,153 @@
     }[ch]));
   }
 
-  // ---------- Rockola de Leo Mattioli sacada de YouTube ----------
-  const CLIENT_FALLBACK_TRACKS = [
-    {
-      videoId: 'b_69rNlGYJQ',
-      title: 'Leo Mattioli - Le Pido a Dios',
-      channel: 'CumbiaTube Oficial',
-      duration: '3:52',
-      quote: '«Le pido a Dios que me dé fuerzas para olvidarte...»',
-      thumbnail: 'https://i.ytimg.com/vi/b_69rNlGYJQ/hqdefault.jpg'
-    },
-    {
-      videoId: 'P17y7B6_xfg',
-      title: 'Leo Mattioli - Y Vete Ya',
-      channel: 'Leo Mattioli Oficial',
-      duration: '3:48',
-      quote: '«Y vete ya por favor, que no quiero verte llorar...»',
-      thumbnail: 'https://i.ytimg.com/vi/P17y7B6_xfg/hqdefault.jpg'
-    },
-    {
-      videoId: 'B7dCneQ-IYU',
-      title: 'Leo Mattioli - Ángel (En Vivo Teatro Gran Rex)',
-      channel: 'Leo Mattioli',
-      duration: '4:15',
-      quote: '«¡Y dice el León Santafesino, con sentimiento!»',
-      thumbnail: 'https://i.ytimg.com/vi/B7dCneQ-IYU/hqdefault.jpg'
-    },
-    {
-      videoId: 'UtCdFv8xkgA',
-      title: 'Leo Mattioli - Para Qué Tomás',
-      channel: 'Cumbia Santafesina',
-      duration: '3:36',
-      quote: '«¿Para qué tomás si sabés cómo te ponés?»',
-      thumbnail: 'https://i.ytimg.com/vi/UtCdFv8xkgA/hqdefault.jpg'
-    },
-    {
-      videoId: 'RYREEpwPbu0',
-      title: 'Leo Mattioli - En Directo Piel con Piel (Los Secretos de Mi Almohada)',
-      channel: 'Leo Mattioli Vivo',
-      duration: '4:28',
-      quote: '«Los secretos de mi almohada saben cuánto te lloré...»',
-      thumbnail: 'https://i.ytimg.com/vi/RYREEpwPbu0/hqdefault.jpg'
-    },
-    {
-      videoId: 'lUUAEuR1E7Q',
-      title: 'Lo Mejor del León - Leo Mattioli Enganchados Vol. 1',
-      channel: 'Clásicos de la Cumbia',
-      duration: '28:14',
-      quote: '«Enganchados para que alcance para tres fernets seguidos...»',
-      thumbnail: 'https://i.ytimg.com/vi/lUUAEuR1E7Q/hqdefault.jpg'
-    }
-  ];
+  // ---------- Rockola Sincronizada de la Sala con Volumen Inicial al 20% ----------
+  const INITIAL_VOLUME = 20;
+  let userVolume = INITIAL_VOLUME;
+  let isMutedLocal = false;
 
-  let tracks = [];
-  let currentTrackIndex = 0;
+  volumeSlider.value = String(INITIAL_VOLUME);
+  volumeLabel.textContent = `${INITIAL_VOLUME}%`;
+
+  let jukebox = {
+    tracks: [],
+    currentIndex: 0,
+    isPlaying: false,
+    elapsedSec: 0,
+    lastActionBy: null
+  };
+
   let ytPlayer = null;
   let ytReady = false;
-  let pendingAutoplay = false;
-  const failedVideoIds = new Set();
+  let loadedVideoId = null;
 
-  function extractYouTubeId(input) {
-    const m = input.match(/(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-    if (m) return m[1];
-    if (/^[a-zA-Z0-9_-]{11}$/.test(input.trim())) return input.trim();
-    return null;
+  function applyLocalVolume() {
+    if (!ytReady || !ytPlayer) return;
+    if (isMutedLocal || userVolume === 0) {
+      if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+      btnMuteToggle.textContent = '🔇';
+    } else {
+      if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+      if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(userVolume);
+      btnMuteToggle.textContent = userVolume < 45 ? '🔉' : '🔊';
+    }
+    volumeLabel.textContent = isMutedLocal ? '0%' : `${userVolume}%`;
   }
 
+  volumeSlider.addEventListener('input', () => {
+    userVolume = Number(volumeSlider.value) || 0;
+    isMutedLocal = userVolume === 0;
+    applyLocalVolume();
+  });
+
+  btnMuteToggle.addEventListener('click', () => {
+    isMutedLocal = !isMutedLocal;
+    if (!isMutedLocal && userVolume === 0) {
+      userVolume = INITIAL_VOLUME;
+      volumeSlider.value = String(INITIAL_VOLUME);
+    }
+    applyLocalVolume();
+  });
+
   function renderPlaylist() {
-    if (!tracks.length) {
-      trackListEl.innerHTML = '<div class="loading-tracks">No se encontraron videos. Probá otra búsqueda.</div>';
+    if (!jukebox.tracks.length) {
+      trackListEl.innerHTML = '<div class="loading-tracks">No hay videos cargados. Buscá o pegá un enlace arriba.</div>';
       return;
     }
 
     trackListEl.innerHTML = '';
-    tracks.forEach((tr, idx) => {
+    jukebox.tracks.forEach((tr, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `track-item${idx === currentTrackIndex ? ' active' : ''}`;
+      btn.className = `track-item${idx === jukebox.currentIndex ? ' active' : ''}`;
       btn.innerHTML = `
-        <img class="track-thumb" src="${escapeHtml(tr.thumbnail || `https://i.ytimg.com/vi/${tr.videoId}/hqdefault.jpg`)}" alt="" loading="lazy" />
+        <img class="track-thumb" src="${escapeHtml(
+          tr.thumbnail || `https://i.ytimg.com/vi/${tr.videoId}/hqdefault.jpg`
+        )}" alt="" loading="lazy" />
         <div class="track-meta">
-          <div class="track-title">${idx === currentTrackIndex && state.musicPlaying ? '▶ ' : ''}${escapeHtml(tr.title)}</div>
-          <div class="track-sub">${escapeHtml(tr.channel || 'YouTube')}</div>
+          <div class="track-title">${idx === jukebox.currentIndex && jukebox.isPlaying ? '▶ ' : ''}${escapeHtml(
+            tr.title
+          )}</div>
+          <div class="track-sub">${escapeHtml(tr.channel || 'YouTube')}${
+            tr.addedBy ? ` · Puesto por ${escapeHtml(tr.addedBy)}` : ''
+          }</div>
         </div>
         <span class="track-duration">${escapeHtml(tr.duration || '')}</span>
       `;
       btn.addEventListener('click', () => {
-        selectAndPlayTrack(idx, true);
+        playerOverlayHint.classList.add('hidden');
+        socket.emit('jukebox:select', { index: idx });
       });
       trackListEl.appendChild(btn);
     });
   }
 
-  function updateNowPlayingUI() {
-    const tr = tracks[currentTrackIndex];
+  function updateJukeboxUI() {
+    const tr = jukebox.tracks[jukebox.currentIndex];
+    if (tr) {
+      nowPlayingTitle.textContent = tr.title;
+      const byInfo = tr.addedBy || jukebox.lastActionBy;
+      nowPlayingChannel.textContent = `${tr.channel || 'YouTube'}${byInfo ? ` · Elegido por ${byInfo}` : ''}`;
+      btnOpenYoutube.href = `https://www.youtube.com/watch?v=${encodeURIComponent(tr.videoId)}`;
+      if (tr.quote) floatingQuote.textContent = tr.quote;
+    }
+
+    state.musicPlaying = Boolean(jukebox.isPlaying);
+    eqBars.classList.toggle('paused', !jukebox.isPlaying);
+    nowPlayingLabel.textContent = jukebox.isPlaying ? 'SONANDO EN TODA LA SALA' : 'EN PAUSA';
+    btnPlayPause.textContent = jukebox.isPlaying ? '⏸ Pausa' : '▶ Play';
+    if (jukebox.isPlaying) playerOverlayHint.classList.add('hidden');
+    renderPlaylist();
+  }
+
+  function applyPlayerSync(forceSeek = false) {
+    if (!ytReady || !ytPlayer || !jukebox.tracks.length) return;
+    const tr = jukebox.tracks[jukebox.currentIndex];
     if (!tr) return;
-    nowPlayingTitle.textContent = tr.title;
-    nowPlayingChannel.textContent = `${tr.channel || 'YouTube'} · ID: ${tr.videoId}`;
-    btnOpenYoutube.href = `https://www.youtube.com/watch?v=${encodeURIComponent(tr.videoId)}`;
-    if (tr.quote) {
-      floatingQuote.textContent = tr.quote;
-    }
-    renderPlaylist();
-  }
 
-  function setPlayingUI(isPlaying) {
-    state.musicPlaying = isPlaying;
-    eqBars.classList.toggle('paused', !isPlaying);
-    nowPlayingLabel.textContent = isPlaying ? 'SONANDO AHORA EN LA BARRA' : 'EN PAUSA';
-    btnPlayPause.textContent = isPlaying ? '⏸ Pausa' : '▶ Play';
-    if (isPlaying) playerOverlayHint.classList.add('hidden');
-    renderPlaylist();
-  }
+    // Asegurar siempre el volumen del usuario (20% por defecto, nunca 100% al arrancar)
+    applyLocalVolume();
 
-  function selectAndPlayTrack(index, autoplay = true) {
-    if (!tracks.length) return;
-    currentTrackIndex = ((index % tracks.length) + tracks.length) % tracks.length;
-    const tr = tracks[currentTrackIndex];
-    updateNowPlayingUI();
-
-    if (ytReady && ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
-      playerOverlayHint.classList.add('hidden');
-      if (autoplay) {
-        ytPlayer.loadVideoById(tr.videoId);
+    const startSec = Math.max(0, Math.floor(jukebox.elapsedSec || 0));
+    if (loadedVideoId !== tr.videoId) {
+      loadedVideoId = tr.videoId;
+      if (jukebox.isPlaying) {
+        ytPlayer.loadVideoById({ videoId: tr.videoId, startSeconds: startSec });
       } else {
-        ytPlayer.cueVideoById(tr.videoId);
+        ytPlayer.cueVideoById({ videoId: tr.videoId, startSeconds: startSec });
       }
+      setTimeout(applyLocalVolume, 150);
     } else {
-      pendingAutoplay = autoplay;
+      if (forceSeek && typeof ytPlayer.getCurrentTime === 'function') {
+        const diff = Math.abs(ytPlayer.getCurrentTime() - startSec);
+        if (diff > 4) ytPlayer.seekTo(startSec, true);
+      }
+      const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+      if (jukebox.isPlaying && st !== window.YT.PlayerState.PLAYING) {
+        ytPlayer.playVideo();
+      } else if (!jukebox.isPlaying && st === window.YT.PlayerState.PLAYING) {
+        ytPlayer.pauseVideo();
+      }
     }
   }
 
-  async function recoverBlockedVideo(badTrack, idx) {
-    failedVideoIds.add(badTrack.videoId);
-    nowPlayingLabel.textContent = 'BUSCANDO VERSIÓN ALTERNATIVA EN YOUTUBE...';
-    try {
-      const cleanQuery = `${badTrack.title} letra en vivo`;
-      const excludeParam = Array.from(failedVideoIds).join(',');
-      const res = await fetch(
-        `/api/search?q=${encodeURIComponent(cleanQuery)}&exclude=${encodeURIComponent(excludeParam)}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        const replacement = (data.tracks || []).find((t) => !failedVideoIds.has(t.videoId));
-        if (replacement) {
-          tracks[idx] = { ...replacement, quote: badTrack.quote };
-          if (currentTrackIndex === idx) {
-            selectAndPlayTrack(idx, true);
-          }
-          return;
-        }
-      }
-    } catch {
-      // Siguiente pista si falla
+  function syncJukeboxFromServer(jbSnap, forceSeek = false) {
+    if (!jbSnap) return;
+    jukebox = jbSnap;
+    if (jbSnap.source) {
+      ytSourceBadge.textContent = `● Sincronizada con la sala (${jukebox.tracks.length} temas)`;
     }
-    if (tracks.length > 1) {
-      selectAndPlayTrack((idx + 1) % tracks.length, true);
-    }
+    updateJukeboxUI();
+    applyPlayerSync(forceSeek);
   }
+
+  socket.on('jukebox:sync', (jbSnap) => {
+    syncJukeboxFromServer(jbSnap, true);
+  });
 
   function initYouTubePlayer() {
     if (ytPlayer || !window.YT || !window.YT.Player) return;
-    const initialId = tracks[0] ? tracks[0].videoId : CLIENT_FALLBACK_TRACKS[0].videoId;
+    const initialId = (jukebox.tracks[0] && jukebox.tracks[0].videoId) || 'b_69rNlGYJQ';
 
     ytPlayer = new window.YT.Player('ytPlayerContainer', {
       videoId: initialId,
@@ -2425,130 +3284,90 @@
       events: {
         onReady: () => {
           ytReady = true;
-          if (tracks[currentTrackIndex]) {
-            if (pendingAutoplay) {
-              playerOverlayHint.classList.add('hidden');
-              ytPlayer.loadVideoById(tracks[currentTrackIndex].videoId);
-            } else {
-              ytPlayer.cueVideoById(tracks[currentTrackIndex].videoId);
-            }
-          }
+          loadedVideoId = initialId;
+          // Arrancar estrictamente al 20% de volumen
+          ytPlayer.setVolume(INITIAL_VOLUME);
+          applyPlayerSync(true);
         },
         onStateChange: (ev) => {
           if (ev.data === window.YT.PlayerState.PLAYING) {
-            setPlayingUI(true);
-          } else if (ev.data === window.YT.PlayerState.PAUSED) {
-            setPlayingUI(false);
+            applyLocalVolume();
+            playerOverlayHint.classList.add('hidden');
           } else if (ev.data === window.YT.PlayerState.ENDED) {
-            selectAndPlayTrack(currentTrackIndex + 1, true);
+            if (jukebox.tracks.length > 1) {
+              socket.emit('jukebox:select', { index: jukebox.currentIndex + 1 });
+            }
           }
         },
         onError: (ev) => {
-          const bad = tracks[currentTrackIndex];
+          const bad = jukebox.tracks[jukebox.currentIndex];
           if (bad && [100, 101, 150, 153].includes(Number(ev.data))) {
-            recoverBlockedVideo(bad, currentTrackIndex);
+            socket.emit('jukebox:replaceBlocked', { badVideoId: bad.videoId });
           }
         }
       }
     });
   }
 
-  window.onYouTubeIframeAPIReady = () => {
-    initYouTubePlayer();
-  };
+  window.onYouTubeIframeAPIReady = () => initYouTubePlayer();
+  if (window.YT && window.YT.Player) initYouTubePlayer();
 
-  if (window.YT && window.YT.Player) {
-    initYouTubePlayer();
-  }
-
-  async function loadInitialTracks() {
-    try {
-      const res = await fetch('/api/tracks');
-      if (!res.ok) throw new Error('HTTP error');
-      const data = await res.json();
-      tracks = data.tracks && data.tracks.length ? data.tracks : CLIENT_FALLBACK_TRACKS;
-      ytSourceBadge.textContent =
-        data.source && data.source.startsWith('youtube')
-          ? `● Extraído en vivo de YouTube (${tracks.length} temas)`
-          : `● Clásicos de YouTube (${tracks.length} temas)`;
-    } catch {
-      tracks = CLIENT_FALLBACK_TRACKS;
-      ytSourceBadge.textContent = `● Clásicos verificados de YouTube (${tracks.length} temas)`;
-    }
-
-    currentTrackIndex = 0;
-    updateNowPlayingUI();
-    if (ytReady && ytPlayer) {
-      ytPlayer.cueVideoById(tracks[0].videoId);
-    } else {
-      initYouTubePlayer();
-    }
-  }
-
-  loadInitialTracks();
+  // Precargar visualmente lista mientras conecta el socket
+  fetch('/api/tracks')
+    .then((r) => r.json())
+    .then((d) => {
+      if (!jukebox.tracks.length && d.tracks) {
+        jukebox.tracks = d.tracks;
+        updateJukeboxUI();
+      }
+    })
+    .catch(() => {});
 
   btnPlayPause.addEventListener('click', () => {
     playerOverlayHint.classList.add('hidden');
-    if (!ytReady || !ytPlayer) {
-      pendingAutoplay = true;
-      initYouTubePlayer();
-      return;
-    }
-    const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
-    if (st === window.YT.PlayerState.PLAYING) {
-      ytPlayer.pauseVideo();
-    } else if (st === window.YT.PlayerState.CUED || st === -1 || st === 5) {
-      ytPlayer.loadVideoById(tracks[currentTrackIndex].videoId);
-    } else {
+    applyLocalVolume();
+    socket.emit('jukebox:togglePlay');
+    if (ytReady && ytPlayer && !jukebox.isPlaying) {
       ytPlayer.playVideo();
     }
   });
 
-  btnPrevTrack.addEventListener('click', () => selectAndPlayTrack(currentTrackIndex - 1, true));
-  btnNextTrack.addEventListener('click', () => selectAndPlayTrack(currentTrackIndex + 1, true));
-  btnShuffle.addEventListener('click', () => {
-    if (tracks.length <= 1) return;
-    let rnd = currentTrackIndex;
-    while (rnd === currentTrackIndex) {
-      rnd = Math.floor(Math.random() * tracks.length);
-    }
-    selectAndPlayTrack(rnd, true);
+  btnPrevTrack.addEventListener('click', () => {
+    playerOverlayHint.classList.add('hidden');
+    socket.emit('jukebox:select', { index: jukebox.currentIndex - 1 });
   });
 
-  ytSearchForm.addEventListener('submit', async (e) => {
+  btnNextTrack.addEventListener('click', () => {
+    playerOverlayHint.classList.add('hidden');
+    socket.emit('jukebox:select', { index: jukebox.currentIndex + 1 });
+  });
+
+  btnShuffle.addEventListener('click', () => {
+    if (jukebox.tracks.length <= 1) return;
+    playerOverlayHint.classList.add('hidden');
+    let rnd = jukebox.currentIndex;
+    while (rnd === jukebox.currentIndex) {
+      rnd = Math.floor(Math.random() * jukebox.tracks.length);
+    }
+    socket.emit('jukebox:select', { index: rnd });
+  });
+
+  ytSearchForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const raw = ytSearchInput.value.trim();
     if (!raw) return;
 
-    const directId = extractYouTubeId(raw);
-    if (directId) {
-      const customTrack = {
-        videoId: directId,
-        title: `Video de YouTube (${directId})`,
-        channel: 'Agregado por link',
-        duration: 'YT',
-        quote: '«¡Subile el volumen que este tema pide otro fernet!»',
-        thumbnail: `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`
-      };
-      tracks.unshift(customTrack);
-      ytSearchInput.value = '';
-      selectAndPlayTrack(0, true);
-      return;
-    }
+    playerOverlayHint.classList.add('hidden');
+    applyLocalVolume();
+    ytSearchInput.value = '';
+    ytSourceBadge.textContent = '● Poniendo tema en la sala...';
 
-    ytSourceBadge.textContent = '● Buscando en YouTube...';
-    try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(raw)}`);
-      const data = await res.json();
-      if (data.tracks && data.tracks.length) {
-        tracks = data.tracks;
-        ytSourceBadge.textContent = `● Resultados de YouTube (${tracks.length} temas)`;
-        selectAndPlayTrack(0, true);
+    socket.emit('jukebox:addUrlOrSearch', { input: raw }, (res) => {
+      if (res && res.ok) {
+        ytSourceBadge.textContent = `● Sincronizada con la sala (${jukebox.tracks.length} temas)`;
       } else {
-        ytSourceBadge.textContent = '● Sin resultados nuevos en YouTube';
+        ytSourceBadge.textContent = (res && res.error) || '● No se encontró ese video';
       }
-    } catch {
-      ytSourceBadge.textContent = '● Error buscando en YouTube';
-    }
+    });
   });
 })();

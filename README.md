@@ -1,20 +1,11 @@
-# 🥂 Brindis — Fernet & Leo Mattioli (Salas Online)
+# 🥂 Brindis — Fernet, Tequila & Leo Mattioli (Salas Online)
 
-Animación interactiva para preparar un Fernet 70/30 (con hielos, física de espuma, modo viajero con encendedor y chistes del catador) escuchando clásicos de **Leo Mattioli** extraídos de **YouTube**.
+Barra interactiva multijugador en tiempo real (**Node.js + Socket.IO**) para preparar y brindar con **Fernet 70/30** o **Shot de Tequila** (con sal y limón en su vasito caballito) escuchando clásicos de **Leo Mattioli** o cualquier enlace de **YouTube** sincronizado en la sala.
 
-## ✨ Características (rama `fernet-salas`)
-- **Estética minimalista y físicas a 60fps:** Movimiento libre 2D de tu vaso por todo el escenario, olas reales, espuma que rebalsa por el borde de la barra, mezcla con el dedo y saludo sutil *«✨ Jay les desea felices fiestas»*.
-- **Cada uno sirve únicamente su propio vaso:** Nadie puede arruinarte tu 70/30; ves en tiempo real los vasos con nombre de las demás personas de tu sala (máx. **10 personas por sala**) y podés chocar vasos para brindar (`🥂`).
-- **Salas Comunitarias auto-escalables:** Al entrar ingresás directo a `comunitaria-1`; cuando llega a 10 personas se abre automáticamente `comunitaria-2`, `comunitaria-3`, etc.
-- **Filtro de nombres ofensivos:** Activo automáticamente en todas las salas comunitarias (detecta insultos, variantes con números/símbolos y letras repetidas).
-- **Salas nuevas o por nombre conocido:** Desde **`✏️ Nombre / Salas`** cualquiera puede abrir una sala nueva o ingresar escribiendo el nombre de una sala existente (o compartiendo `/?sala=nombre`).
-
-## 🚀 Correr en local
-```bash
-npm install
-npm start
-```
-Abrí `http://localhost:3000`.
-
-## 🌐 Subir a Internet gratis
-Listo para desplegar directo desde GitHub en **Render.com** (incluye `render.yaml`) o **Railway / Fly.io** (incluye `Dockerfile`).
+## ✨ Novedades (rama `tragos-y-mejoras`)
+- **Botellas visibles en toda la sala:** Cuando cualquier integrante levanta una botella (Fernet, Coca, Tequila, salero o encendedor), toda la sala la ve moverse en vivo y regresar suavemente a su lugar de origen al soltarla (cada uno sigue sirviendo únicamente su propio vaso).
+- **Hielos realistas:** Los hielos dentro del vaso se van derritiendo gradualmente y al tomar tragos, quedando en reposo silencioso cuando queda poco líquido.
+- **Cursor de dedo (`👇`):** Al acercar el mouse adentro del vaso de Fernet para revolver, el cursor pasa automáticamente a un dedo hacia abajo.
+- **Nuevo trago — Shot de Tequila:** Vasito caballito típico, salero para escarchar el borde, rodajas de limón y leyenda automática *«⚠️ Ten cuidado al mezclar bebidas»* al cambiar de bebida.
+- **Rockola sincronizada al 20% de volumen:** Toda la sala escucha el tema que ponga cualquier usuario, iniciando siempre a un **20% de volumen** con control deslizante propio.
+- **Diseño intuitivo y responsivo:** Botonera clara y cómoda para usar desde celular, tablet o computadora.

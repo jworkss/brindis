@@ -2,19 +2,19 @@
 <html lang="es-AR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>Barra Fernetera &amp; Leo Mattioli</title>
+  <title>Brindis — Fernet, Tequila &amp; Leo Mattioli</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <!-- Partículas ambiente nocturnas suaves -->
+  <!-- Partículas nocturnas suaves -->
   <canvas id="ambientCanvas" aria-hidden="true"></canvas>
 
-  <!-- Modal minimalista para cambiar nombre del vaso o crear/ingresar a una sala -->
+  <!-- Modal para cambiar el nombre del vaso o entrar/crear salas -->
   <div id="roomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="roomModalTitle">
     <div class="modal-card">
       <div class="modal-header-row">
@@ -22,9 +22,8 @@
         <button id="btnCloseModal" type="button" class="icon-close-btn" title="Cerrar">✕</button>
       </div>
 
-      <!-- Cambiar nombre del vaso -->
       <form id="nameForm" class="modal-block">
-        <label class="modal-label" for="inputGlassName">Nombre en tu vaso (opcional)</label>
+        <label class="modal-label" for="inputGlassName">Nombre escrito en tu vaso (opcional)</label>
         <div class="modal-inline-row">
           <input
             id="inputGlassName"
@@ -33,14 +32,13 @@
             placeholder="Ej: Jay, Tincho, Sofi..."
             autocomplete="off"
           />
-          <button type="submit" class="modal-btn primary-btn">Guardar nombre</button>
+          <button type="submit" class="modal-btn primary-btn">Guardar</button>
         </div>
         <span class="modal-hint">En salas comunitarias hay filtro automático de nombres ofensivos.</span>
       </form>
 
       <hr class="modal-sep" />
 
-      <!-- Ingresar a sala conocida o abrir una nueva (máx. 10 por sala) -->
       <div class="modal-block">
         <label class="modal-label" for="inputCustomRoom">Salas (máx. 10 personas por sala)</label>
         <input
@@ -67,103 +65,153 @@
     </div>
   </div>
 
-  <!-- Barra superior minimalista -->
+  <!-- Barra superior limpia y adaptable a celular/tablet -->
   <header class="topbar">
     <div class="topbar-left">
-      <span class="brand-name">Fernet &amp; Amigos</span>
+      <span class="brand-name">Brindis</span>
       <span id="roomPill" class="badge-room">🌐 Sala: comunitaria-1 (1/10)</span>
-      <button id="btnCopyRoom" type="button" class="pill-btn copy-pill" title="Copiar link de esta sala para compartir">
-        🔗 Compartir sala
-      </button>
     </div>
     <div class="topbar-right">
-      <button id="btnOpenRoomModal" class="pill-btn highlight-pill" type="button">
+      <button id="btnOpenRoomModal" class="nav-btn nav-btn-accent" type="button">
         ✏️ Nombre / Salas
       </button>
-      <button id="btnVesselMode" class="pill-btn" type="button" title="Cambiar entre vaso de vidrio y botella cortada">
-        🥃 Vaso de vidrio
+      <button id="btnCopyRoom" type="button" class="nav-btn" title="Copiar enlace de esta sala para invitar amigos">
+        🔗 Invitar
       </button>
-      <button id="btnTiltGlass" class="pill-btn" type="button" title="Inclinar tu vaso a 45° para que no rebalse la espuma (o clic derecho)">
-        📐 Inclinar 45°
-      </button>
-      <button id="btnSoundToggle" class="pill-btn active" type="button" title="Activar o silenciar efectos de hielo, líquido y gas">
-        🔊 Sonido barra
+      <button id="btnSoundToggle" class="nav-btn active" type="button" title="Activar o silenciar sonidos de barra">
+        🔊 Sonidos
       </button>
     </div>
   </header>
 
   <main class="workspace">
-    <!-- Escenario físico con estética minimalista de la v1 y sin referencias a IA -->
-    <section class="hero-stage" aria-label="Barra interactiva para preparar Fernet">
+    <section class="hero-stage" aria-label="Barra interactiva de tragos">
+      <!-- Saludo sutil + Título -->
       <div class="greeting-layer">
         <span class="jay-subtle-greeting">✨ Jay les desea felices fiestas</span>
         <h1 id="greetingTitle">Buenas, fiera</h1>
         <p id="statusSubtitle" class="greeting-sub">
-          Mové tu vaso libremente por donde quieras, arrastrá unos rolitos, serví el Fernet y tirale Coca mientras canta el León.
+          Arrastrá hielo, serví el Fernet y tirale Coca despacito mientras suena un buen tema en la sala.
         </p>
       </div>
 
-      <!-- Píldora flotante con la proporción en vivo y los chistes del catador -->
-      <div class="hud-bar">
-        <div id="ratioBadge" class="ratio-badge">
-          <span id="ratioNumbers">🧊 0 hielos · Vaso vacío</span>
-          <span class="dot-sep">·</span>
-          <span id="verdictText">Esperando esos rolitos...</span>
+      <!-- Selector claro de bebidas + Leyenda de precaución al cambiar -->
+      <div class="drink-selector-wrap">
+        <div class="drink-tabs" role="tablist" aria-label="Elegir bebida">
+          <button id="tabFernet" type="button" role="tab" aria-selected="true" class="drink-tab active">
+            🥃 Fernet con Coca
+          </button>
+          <button id="tabTequila" type="button" role="tab" aria-selected="false" class="drink-tab">
+            🍋‍🟩 Shot de Tequila
+          </button>
         </div>
-        <div class="hud-actions">
-          <button id="btnToast" class="action-chip" type="button" title="Levantar tu vaso para brindar con la sala">
-            🥂 Brindar
-          </button>
-          <button id="btnDrink" class="action-chip drink-chip" type="button" disabled>
-            🥃 Tomar trago
-          </button>
-          <button id="btnReset" class="action-chip" type="button" title="Volcar tu vaso y preparar otro">
-            🫗 Tirar y armar otro
-          </button>
+
+        <div id="mixWarningBanner" class="mix-warning hidden" role="status">
+          ⚠️ Ten cuidado al mezclar bebidas
         </div>
       </div>
 
-      <!-- Canvas interactivo acoplado sobre la mesada para que la espuma chorree por el borde -->
+      <!-- Escenario Canvas + Panel de botones grandes e intuitivos debajo -->
       <div class="stage-and-bar">
         <canvas id="fernetCanvas" width="840" height="340"></canvas>
 
         <div class="bar-ledge-card">
-          <div class="bar-ledge-row">
-            <span class="hint-inline">
-              Tip: arrastrá tu vaso libremente por toda la barra o pasá el cursor adentro para revolver con el dedo 👆
-            </span>
-            <span id="floatingQuote" class="leo-quote">«¡Ay amor! Qué lindo momento para un fernecito...»</span>
+          <!-- Medidor y veredicto actual bien visible -->
+          <div class="status-strip">
+            <div class="ratio-pill">
+              <span id="ratioNumbers">🧊 0 hielos · Vaso vacío</span>
+              <span class="dot-sep">·</span>
+              <span id="verdictText">Arrastrá unos rolitos de la hielera...</span>
+            </div>
+            <span id="floatingQuote" class="leo-quote">«¡Ay amor! Qué lindo momento para brindar...»</span>
           </div>
+
+          <!-- Botonera principal intuitiva y cómoda para dedo (móvil/tablet) y mouse -->
+          <div class="action-dock">
+            <button id="btnDrink" class="dock-btn dock-btn-primary" type="button" disabled>
+              🥃 Tomar trago
+            </button>
+
+            <button id="btnToast" class="dock-btn dock-btn-gold" type="button">
+              🥂 ¡Brindar!
+            </button>
+
+            <!-- Controles propios del Fernet -->
+            <button
+              id="btnTiltGlass"
+              class="dock-btn fernet-only-btn"
+              type="button"
+              title="Incliná tu vaso a 45° para que no rebalse la espuma al servir Coca"
+            >
+              📐 Inclinar 45°
+            </button>
+
+            <button
+              id="btnVesselMode"
+              class="dock-btn fernet-only-btn"
+              type="button"
+              title="Cambiar entre vaso de vidrio y botella cortada con encendedor"
+            >
+              🧴 Modo Viajero
+            </button>
+
+            <!-- Controles rápidos del ritual del Tequila (además de poder arrastrarlos en la barra) -->
+            <button
+              id="btnQuickSalt"
+              class="dock-btn tequila-only-btn hidden"
+              type="button"
+              title="Poner sal en el borde del vasito (o arrastrá el salero)"
+            >
+              🧂 Poner Sal
+            </button>
+
+            <button
+              id="btnQuickLime"
+              class="dock-btn tequila-only-btn hidden"
+              type="button"
+              title="Poner o morder el limón (o arrastrá una rodaja)"
+            >
+              🍋‍🟩 Limón
+            </button>
+
+            <button id="btnReset" class="dock-btn dock-btn-subtle" type="button">
+              🫗 Vaciar vaso
+            </button>
+          </div>
+
+          <p id="interactionHint" class="interaction-hint">
+            💡 Podés mover tu vaso libremente, levantar las botellas (toda la sala lo ve) y acercar el cursor adentro del Fernet para revolver con el dedo 👇
+          </p>
         </div>
       </div>
     </section>
 
-    <!-- Rockola de Leo Mattioli sacada de YouTube -->
-    <section class="jukebox-section" aria-label="Listado de temas de Leo Mattioli desde YouTube">
+    <!-- Rockola sincronizada para toda la sala con volumen inicial al 20% -->
+    <section class="jukebox-section" aria-label="Rockola compartida de la sala">
       <div class="jukebox-header">
         <div class="jukebox-title-group">
-          <h2>🦁 Rockola de Leo Mattioli · YouTube</h2>
-          <span id="ytSourceBadge" class="yt-source-badge">● Cargando temas desde YouTube...</span>
+          <h2>🦁 Rockola de la Sala · Leo Mattioli &amp; YouTube</h2>
+          <span id="ytSourceBadge" class="yt-source-badge">● Sincronizada con la sala</span>
         </div>
 
         <form id="ytSearchForm" class="yt-search-form" autocomplete="off">
           <input
             id="ytSearchInput"
             type="text"
-            placeholder="Buscar otro tema de Leo en YouTube o pegar link..."
-            aria-label="Buscar tema de Leo Mattioli o pegar link de YouTube"
+            placeholder="🔗 Pegá un link de YouTube o buscá un tema para la sala..."
+            aria-label="Pegar enlace de YouTube o buscar canción para la sala"
           />
-          <button type="submit" class="yt-search-btn">Buscar / Poner</button>
+          <button type="submit" class="yt-search-btn">▶ Poner en sala</button>
         </form>
       </div>
 
       <div class="jukebox-grid">
-        <!-- Reproductor embebido de YouTube + controles -->
+        <!-- Reproductor embebido de YouTube + controles + volumen inicial al 20% -->
         <div class="player-card">
           <div class="video-frame-wrap">
             <div id="ytPlayerContainer"></div>
             <div id="playerOverlayHint" class="player-overlay-hint">
-              Elegí un clásico de la lista o dale Play ▶
+              Tocá Play ▶ para escuchar la música de la sala (inicia suave al 20%)
             </div>
           </div>
 
@@ -172,7 +220,7 @@
               <div id="eqBars" class="eq-bars paused" aria-hidden="true">
                 <span></span><span></span><span></span><span></span>
               </div>
-              <span id="nowPlayingLabel" class="np-status">LISTO PARA SONAR</span>
+              <span id="nowPlayingLabel" class="np-status">LISTO EN LA SALA</span>
             </div>
             <h3 id="nowPlayingTitle" class="np-title">Seleccioná un tema del León</h3>
             <p id="nowPlayingChannel" class="np-channel">YouTube · Cumbia Santafesina</p>
@@ -180,26 +228,42 @@
 
           <div class="player-controls">
             <button id="btnPrevTrack" type="button" class="ctrl-btn" title="Tema anterior">⏮</button>
-            <button id="btnPlayPause" type="button" class="ctrl-btn ctrl-play" title="Reproducir / Pausar">▶ Play</button>
+            <button id="btnPlayPause" type="button" class="ctrl-btn ctrl-play" title="Reproducir o pausar en la sala">▶ Play</button>
             <button id="btnNextTrack" type="button" class="ctrl-btn" title="Siguiente tema">⏭</button>
-            <button id="btnShuffle" type="button" class="ctrl-btn" title="Tema al azar">🔀</button>
+            <button id="btnShuffle" type="button" class="ctrl-btn" title="Tema al azar para la sala">🔀</button>
             <a
               id="btnOpenYoutube"
               href="https://www.youtube.com/results?search_query=Leo+Mattioli"
               target="_blank"
               rel="noopener noreferrer"
               class="ctrl-btn yt-ext-link"
-              title="Abrir este video directo en YouTube"
+              title="Abrir en YouTube"
             >
               ↗ YT
             </a>
           </div>
+
+          <!-- Control de volumen explícito que arranca en 20% -->
+          <div class="volume-row">
+            <button id="btnMuteToggle" type="button" class="vol-icon-btn" title="Silenciar o activar música en mi dispositivo">
+              🔉
+            </button>
+            <input
+              id="volumeSlider"
+              type="range"
+              min="0"
+              max="100"
+              value="20"
+              aria-label="Volumen de la música"
+            />
+            <span id="volumeLabel" class="vol-pct">20%</span>
+          </div>
         </div>
 
-        <!-- Listado de temas sacados de YouTube -->
+        <!-- Listado de temas de la sala -->
         <div class="playlist-card">
           <div id="trackList" class="track-list" role="list">
-            <div class="loading-tracks">Buscando los mejores clásicos del León en YouTube...</div>
+            <div class="loading-tracks">Cargando clásicos de Leo Mattioli desde YouTube...</div>
           </div>
         </div>
       </div>

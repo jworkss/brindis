@@ -170,14 +170,11 @@ function normalizeForFilter(text) {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[013457@$!]/g, (ch) => leetMap[ch] || ch);
 
-  // Colapsar letras separadas por espacios o puntos (ej: "p.u.t.o" o "p u t o")
   const joinedSingleLetters = lowered.replace(/\b([a-z])(?:[\s._-]+([a-z])){2,}\b/g, (match) =>
     match.replace(/[\s._-]+/g, '')
   );
 
-  // Reducir letras repetidas exageradas (ej: "puuuutoooo" -> "puto")
-  const squashed = joinedSingleLetters.replace(/([a-z])\1{2,}/g, '$1');
-  return squashed;
+  return joinedSingleLetters.replace(/([a-z])\1{2,}/g, '$1');
 }
 
 function isOffensiveName(rawName) {
@@ -198,7 +195,6 @@ function isOffensiveName(rawName) {
     }
   }
 
-  // Si todo el nombre pegado sin espacios coincide con un insulto corto exacto
   const singleCompact = compact.replace(/([a-z])\1+/g, '$1');
   if (OFFENSIVE_EXACT_TOKENS.has(compact) || OFFENSIVE_EXACT_TOKENS.has(singleCompact)) {
     return true;
@@ -207,7 +203,7 @@ function isOffensiveName(rawName) {
   return false;
 }
 
-// ---------- Extracción de Temas de Leo Mattioli desde YouTube ----------
+// ---------- Extracción de Temas desde YouTube ----------
 async function checkEmbeddable(videoId) {
   try {
     const url = `https://www.youtube.com/oembed?url=${encodeURIComponent(
@@ -229,6 +225,15 @@ async function checkEmbeddable(videoId) {
   } catch {
     return null;
   }
+}
+
+function extractYouTubeId(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  const m = trimmed.match(/(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (m) return m[1];
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  return null;
 }
 
 function extractVideoRenderers(html) {
@@ -351,7 +356,7 @@ async function searchYouTube(query, limit = 8, excludeIds = new Set()) {
 
 async function buildCuratedLeoPlaylist() {
   if (cachedTracks && Date.now() - cacheTimestamp < CACHE_TTL_MS) {
-    return { source: 'youtube-live-cache', tracks: cachedTracks };
+    return { source: 'youtube-live-cache', tracks: cachedTracks.map((t) => ({ ...t })) };
   }
 
   const seenIds = new Set();
@@ -383,7 +388,7 @@ async function buildCuratedLeoPlaylist() {
     if (collected.length >= 4) {
       cachedTracks = collected;
       cacheTimestamp = Date.now();
-      return { source: 'youtube-live', tracks: collected };
+      return { source: 'youtube-live', tracks: collected.map((t) => ({ ...t })) };
     }
   } catch {
     // fallback
@@ -417,9 +422,6 @@ function isCommunityRoomId(roomId) {
   return roomId === 'comunitaria' || /^comunitaria-\d+$/.test(roomId);
 }
 
-/**
- * Devuelve la primera sala comunitaria (comunitaria-1, comunitaria-2, ...) con menos de 10 personas.
- */
 function findAvailableCommunityRoomId(excludeSocketId = null) {
   let idx = 1;
   while (idx < 500) {
@@ -469,29 +471,38 @@ function makeUniqueNameInRoom(room, desiredName, mySocketId = null) {
 }
 
 function pickInitialGlassPosition(room) {
-  // Posiciones cómodas sobre la barra (entre la hielera a la izq y las botellas a la der)
   const presets = [
     { nx: 0.45, ny: 0.855 },
     { nx: 0.34, ny: 0.855 },
     { nx: 0.56, ny: 0.855 },
-    { nx: 0.25, ny: 0.855 },
-    { nx: 0.65, ny: 0.855 },
-    { nx: 0.39, ny: 0.68 },
-    { nx: 0.51, ny: 0.68 },
-    { nx: 0.29, ny: 0.68 },
-    { nx: 0.61, ny: 0.68 },
-    { nx: 0.45, ny: 0.54 }
+    { nx: 0.26, ny: 0.855 },
+    { nx: 0.64, ny: 0.855 },
+    { nx: 0.39, ny: 0.69 },
+    { nx: 0.51, ny: 0.69 },
+    { nx: 0.30, ny: 0.69 },
+    { nx: 0.60, ny: 0.69 },
+    { nx: 0.45, ny: 0.56 }
   ];
   return presets[room.players.length % presets.length];
 }
 
-function getOrCreateRoom(roomId) {
+async function getOrCreateRoom(roomId) {
   if (rooms.has(roomId)) return rooms.get(roomId);
+  const playlistData = await buildCuratedLeoPlaylist();
   const room = {
     id: roomId,
     isCommunity: isCommunityRoomId(roomId),
     createdAt: Date.now(),
-    players: []
+    players: [],
+    jukebox: {
+      source: playlistData.source,
+      tracks: playlistData.tracks,
+      currentIndex: 0,
+      isPlaying: false,
+      startedAt: Date.now(),
+      pausedAtSec: 0,
+      lastActionBy: null
+    }
   };
   rooms.set(roomId, room);
   return room;
@@ -503,6 +514,7 @@ function serializePlayer(p) {
     name: p.name,
     nx: Number(p.nx.toFixed(4)),
     ny: Number(p.ny.toFixed(4)),
+    drinkType: p.drinkType || 'fernet',
     vesselMode: p.vesselMode,
     rimBurned: p.rimBurned,
     tilted: p.tilted,
@@ -511,7 +523,23 @@ function serializePlayer(p) {
     coca: Number(p.coca.toFixed(4)),
     foam: Number(p.foam.toFixed(4)),
     mix: Number(p.mix.toFixed(3)),
+    tequila: Number((p.tequila || 0).toFixed(4)),
+    hasSalt: Boolean(p.hasSalt),
+    hasLime: Boolean(p.hasLime),
     toastingUntil: p.toastingUntil
+  };
+}
+
+function serializeJukebox(room) {
+  return {
+    source: room.jukebox.source,
+    tracks: room.jukebox.tracks,
+    currentIndex: room.jukebox.currentIndex,
+    isPlaying: room.jukebox.isPlaying,
+    lastActionBy: room.jukebox.lastActionBy,
+    elapsedSec: room.jukebox.isPlaying
+      ? Math.max(0, (Date.now() - room.jukebox.startedAt) / 1000)
+      : room.jukebox.pausedAtSec
   };
 }
 
@@ -520,7 +548,8 @@ function serializeRoom(room) {
     id: room.id,
     isCommunity: room.isCommunity,
     maxPlayers: MAX_PLAYERS_PER_ROOM,
-    players: room.players.map(serializePlayer)
+    players: room.players.map(serializePlayer),
+    jukebox: serializeJukebox(room)
   };
 }
 
@@ -555,7 +584,7 @@ const server = http.createServer(async (req, res) => {
     if (!q) return sendJson(res, 400, { error: 'Falta parámetro q' });
 
     try {
-      const queryWithLeo = /mattioli|le[oó]n/i.test(q) ? q : `Leo Mattioli ${q}`;
+      const queryWithLeo = /mattioli|le[oó]n/i.test(q) ? q : q;
       const results = await searchYouTube(queryWithLeo, 6, new Set(exclude));
       return sendJson(res, 200, { source: 'youtube-search', tracks: results });
     } catch (err) {
@@ -614,6 +643,7 @@ io.on('connection', (socket) => {
     const idx = room.players.findIndex((p) => p.id === socket.id);
     if (idx !== -1) {
       room.players.splice(idx, 1);
+      socket.to(prevId).emit('bar:bottleGone', { actorId: socket.id });
       socket.leave(prevId);
       if (room.players.length === 0) {
         if (room.id !== 'comunitaria-1') rooms.delete(prevId);
@@ -653,141 +683,154 @@ io.on('connection', (socket) => {
   });
 
   // Unirse a sala comunitaria (con auto-apertura al llenarse 10/10) o crear/ingresar a una sala por su nombre
-  socket.on('room:join', (payload, ack) => {
-    const wantCommunity = Boolean(payload && payload.autoCommunity);
-    const createNew = Boolean(payload && payload.createNew);
-    const explicitOnly = Boolean(payload && payload.joinExistingOnly);
-    let rawRequestedId = sanitizeRoomId(payload && payload.roomId);
+  socket.on('room:join', async (payload, ack) => {
+    try {
+      const wantCommunity = Boolean(payload && payload.autoCommunity);
+      const createNew = Boolean(payload && payload.createNew);
+      const explicitOnly = Boolean(payload && payload.joinExistingOnly);
+      let rawRequestedId = sanitizeRoomId(payload && payload.roomId);
 
-    // Si pidió crear sala nueva sin escribir nombre, generar código corto amigable
-    if (createNew && (!payload.roomId || !String(payload.roomId).trim())) {
-      const code = Math.random().toString(36).slice(2, 6);
-      rawRequestedId = `sala-${code}`;
-    }
+      if (createNew && (!payload.roomId || !String(payload.roomId).trim())) {
+        const code = Math.random().toString(36).slice(2, 6);
+        rawRequestedId = `sala-${code}`;
+      }
 
-    let targetRoomId = rawRequestedId;
-    let overflowedCommunity = false;
+      let targetRoomId = rawRequestedId;
+      let overflowedCommunity = false;
 
-    if (wantCommunity || rawRequestedId === 'comunitaria') {
-      targetRoomId = findAvailableCommunityRoomId(socket.id);
-      overflowedCommunity = targetRoomId !== 'comunitaria-1';
-    } else if (isCommunityRoomId(rawRequestedId)) {
-      const existingComm = rooms.get(rawRequestedId);
-      const alreadyIn = existingComm && existingComm.players.some((p) => p.id === socket.id);
-      if (existingComm && !alreadyIn && existingComm.players.length >= MAX_PLAYERS_PER_ROOM) {
+      if (wantCommunity || rawRequestedId === 'comunitaria') {
         targetRoomId = findAvailableCommunityRoomId(socket.id);
-        overflowedCommunity = true;
-      }
-    } else {
-      // Sala personalizada (solo quien conoce el nombre puede ingresar, o alguien la abre nueva)
-      if (createNew && isCommunityRoomId(targetRoomId)) {
-        if (typeof ack === 'function') {
-          ack({ ok: false, error: 'Elegí otro nombre distinto de "comunitaria" para tu sala nueva.' });
+        overflowedCommunity = targetRoomId !== 'comunitaria-1';
+      } else if (isCommunityRoomId(rawRequestedId)) {
+        const existingComm = rooms.get(rawRequestedId);
+        const alreadyIn = existingComm && existingComm.players.some((p) => p.id === socket.id);
+        if (existingComm && !alreadyIn && existingComm.players.length >= MAX_PLAYERS_PER_ROOM) {
+          targetRoomId = findAvailableCommunityRoomId(socket.id);
+          overflowedCommunity = true;
         }
-        return;
-      }
-
-      const existsWithPlayers = rooms.has(targetRoomId) && rooms.get(targetRoomId).players.length > 0;
-      if (createNew && existsWithPlayers) {
-        const alreadyIn = rooms.get(targetRoomId).players.some((p) => p.id === socket.id);
-        if (!alreadyIn) {
+      } else {
+        if (createNew && isCommunityRoomId(targetRoomId)) {
           if (typeof ack === 'function') {
-            ack({ ok: false, error: `La sala "${targetRoomId}" ya está abierta. Usá "Ingresar a sala" si la conocés o elegí otro nombre.` });
+            ack({ ok: false, error: 'Elegí otro nombre distinto de "comunitaria" para tu sala nueva.' });
           }
           return;
         }
-      }
 
-      if (explicitOnly && !existsWithPlayers) {
-        if (typeof ack === 'function') {
-          ack({ ok: false, error: `No hay ninguna sala abierta con el nombre "${targetRoomId}". Podés crearla con "Abrir sala nueva".` });
+        const existsWithPlayers = rooms.has(targetRoomId) && rooms.get(targetRoomId).players.length > 0;
+        if (createNew && existsWithPlayers) {
+          const alreadyIn = rooms.get(targetRoomId).players.some((p) => p.id === socket.id);
+          if (!alreadyIn) {
+            if (typeof ack === 'function') {
+              ack({
+                ok: false,
+                error: `La sala "${targetRoomId}" ya está abierta. Usá "Ingresar a sala" si la conocés o elegí otro nombre.`
+              });
+            }
+            return;
+          }
         }
-        return;
-      }
 
-      if (existsWithPlayers) {
-        const existingRoom = rooms.get(targetRoomId);
-        const alreadyMember = existingRoom.players.some((p) => p.id === socket.id);
-        if (!alreadyMember && existingRoom.players.length >= MAX_PLAYERS_PER_ROOM) {
+        if (explicitOnly && !existsWithPlayers) {
           if (typeof ack === 'function') {
             ack({
               ok: false,
-              error: `¡La sala "${targetRoomId}" ya alcanzó el máximo de ${MAX_PLAYERS_PER_ROOM} personas!`
+              error: `No hay ninguna sala abierta con el nombre "${targetRoomId}". Podés crearla con "Abrir sala nueva".`
             });
           }
           return;
         }
-      }
-    }
 
-    const willBeCommunity = isCommunityRoomId(targetRoomId);
-    let desiredName = cleanOptionalName(payload && payload.playerName) || socket.data.customName;
-    let nameFiltered = false;
-
-    if (willBeCommunity && desiredName && isOffensiveName(desiredName)) {
-      if (payload && payload.explicitName) {
-        if (typeof ack === 'function') {
-          ack({
-            ok: false,
-            error: 'Ese nombre no está permitido en las salas comunitarias. Elegí otro.'
-          });
+        if (existsWithPlayers) {
+          const existingRoom = rooms.get(targetRoomId);
+          const alreadyMember = existingRoom.players.some((p) => p.id === socket.id);
+          if (!alreadyMember && existingRoom.players.length >= MAX_PLAYERS_PER_ROOM) {
+            if (typeof ack === 'function') {
+              ack({
+                ok: false,
+                error: `¡La sala "${targetRoomId}" ya alcanzó el máximo de ${MAX_PLAYERS_PER_ROOM} personas!`
+              });
+            }
+            return;
+          }
         }
-        return;
       }
-      // Si traía un nombre guardado en localStorage que es ofensivo, limpiarlo para que pueda entrar como Vaso N
-      desiredName = '';
-      socket.data.customName = '';
-      nameFiltered = true;
-    }
 
-    if (socket.data.roomId && socket.data.roomId !== targetRoomId) {
-      leaveCurrentRoom();
-    }
+      const willBeCommunity = isCommunityRoomId(targetRoomId);
+      let desiredName = cleanOptionalName(payload && payload.playerName) || socket.data.customName;
+      let nameFiltered = false;
 
-    const room = getOrCreateRoom(targetRoomId);
-    if (desiredName) socket.data.customName = desiredName;
-
-    let me = room.players.find((p) => p.id === socket.id);
-    if (me) {
-      if (desiredName) {
-        me.name = makeUniqueNameInRoom(room, desiredName, socket.id);
+      if (willBeCommunity && desiredName && isOffensiveName(desiredName)) {
+        if (payload && payload.explicitName) {
+          if (typeof ack === 'function') {
+            ack({
+              ok: false,
+              error: 'Ese nombre no está permitido en las salas comunitarias. Elegí otro.'
+            });
+          }
+          return;
+        }
+        desiredName = '';
+        socket.data.customName = '';
+        nameFiltered = true;
       }
-    } else {
-      const pos = pickInitialGlassPosition(room);
-      me = {
-        id: socket.id,
-        name: makeUniqueNameInRoom(room, desiredName, socket.id),
-        nx: pos.nx,
-        ny: pos.ny,
-        vesselMode: 'glass',
-        rimBurned: false,
-        tilted: false,
-        iceCount: 0,
-        fernet: 0,
-        coca: 0,
-        foam: 0,
-        mix: 0.25,
-        toastingUntil: 0
-      };
-      room.players.push(me);
+
+      if (socket.data.roomId && socket.data.roomId !== targetRoomId) {
+        leaveCurrentRoom();
+      }
+
+      const room = await getOrCreateRoom(targetRoomId);
+      if (desiredName) socket.data.customName = desiredName;
+
+      let me = room.players.find((p) => p.id === socket.id);
+      if (me) {
+        if (desiredName) {
+          me.name = makeUniqueNameInRoom(room, desiredName, socket.id);
+        }
+      } else {
+        const pos = pickInitialGlassPosition(room);
+        me = {
+          id: socket.id,
+          name: makeUniqueNameInRoom(room, desiredName, socket.id),
+          nx: pos.nx,
+          ny: pos.ny,
+          drinkType: 'fernet',
+          vesselMode: 'glass',
+          rimBurned: false,
+          tilted: false,
+          iceCount: 0,
+          fernet: 0,
+          coca: 0,
+          foam: 0,
+          mix: 0.25,
+          tequila: 0,
+          hasSalt: false,
+          hasLime: false,
+          toastingUntil: 0
+        };
+        room.players.push(me);
+      }
+
+      socket.join(targetRoomId);
+      socket.data.roomId = targetRoomId;
+
+      const snap = serializeRoom(room);
+      if (typeof ack === 'function') {
+        ack({
+          ok: true,
+          meId: socket.id,
+          myName: me.name,
+          overflowedCommunity,
+          nameFiltered,
+          room: snap
+        });
+      }
+
+      io.to(targetRoomId).emit('room:state', snap);
+    } catch {
+      if (typeof ack === 'function') {
+        ack({ ok: false, error: 'Error al conectar con la sala.' });
+      }
     }
-
-    socket.join(targetRoomId);
-    socket.data.roomId = targetRoomId;
-
-    const snap = serializeRoom(room);
-    if (typeof ack === 'function') {
-      ack({
-        ok: true,
-        meId: socket.id,
-        myName: me.name,
-        overflowedCommunity,
-        nameFiltered,
-        room: snap
-      });
-    }
-
-    io.to(targetRoomId).emit('room:state', snap);
   });
 
   function getRoomAndMe() {
@@ -798,6 +841,31 @@ io.on('connection', (socket) => {
     return { room, me };
   }
 
+  // Movimiento en vivo de botellas / accesorios para que toda la sala vea cuando levantás una botella y cuando vuelve a su lugar
+  socket.on('bar:bottleMove', (data) => {
+    const { room, me } = getRoomAndMe();
+    if (!room || !me || !data || !data.tool) return;
+
+    socket.to(room.id).emit('bar:bottleMoved', {
+      actorId: me.id,
+      actorName: me.name,
+      tool: String(data.tool),
+      nx: Number(data.nx) || 0,
+      ny: Number(data.ny) || 0,
+      angle: Number(data.angle) || 0,
+      pouring: Boolean(data.pouring)
+    });
+  });
+
+  socket.on('bar:bottleRelease', (data) => {
+    const { room, me } = getRoomAndMe();
+    if (!room || !me) return;
+    socket.to(room.id).emit('bar:bottleReleased', {
+      actorId: me.id,
+      tool: data && data.tool ? String(data.tool) : null
+    });
+  });
+
   // Cada jugador SOLO puede mover y servir SU propio vaso
   socket.on('glass:move', (data) => {
     const { room, me } = getRoomAndMe();
@@ -806,7 +874,7 @@ io.on('connection', (socket) => {
     me.nx = Math.max(0.06, Math.min(0.94, Number(data.nx) || me.nx));
     me.ny = Math.max(0.36, Math.min(0.96, Number(data.ny) || me.ny));
 
-    socket.volatile.to(room.id).emit('glass:moved', {
+    socket.to(room.id).emit('glass:moved', {
       id: me.id,
       nx: me.nx,
       ny: me.ny
@@ -817,6 +885,9 @@ io.on('connection', (socket) => {
     const { room, me } = getRoomAndMe();
     if (!room || !me || !data) return;
 
+    if (typeof data.drinkType === 'string' && ['fernet', 'tequila'].includes(data.drinkType)) {
+      me.drinkType = data.drinkType;
+    }
     if (typeof data.vesselMode === 'string' && ['glass', 'viajero'].includes(data.vesselMode)) {
       me.vesselMode = data.vesselMode;
     }
@@ -827,8 +898,11 @@ io.on('connection', (socket) => {
     if (typeof data.coca === 'number') me.coca = Math.max(0, Math.min(0.98, data.coca));
     if (typeof data.foam === 'number') me.foam = Math.max(0, Math.min(0.42, data.foam));
     if (typeof data.mix === 'number') me.mix = Math.max(0, Math.min(1, data.mix));
+    if (typeof data.tequila === 'number') me.tequila = Math.max(0, Math.min(0.98, data.tequila));
+    if (typeof data.hasSalt === 'boolean') me.hasSalt = data.hasSalt;
+    if (typeof data.hasLime === 'boolean') me.hasLime = data.hasLime;
 
-    socket.volatile.to(room.id).emit('glass:updated', serializePlayer(me));
+    socket.to(room.id).emit('glass:updated', serializePlayer(me));
   });
 
   socket.on('glass:toast', () => {
@@ -838,11 +912,135 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('glass:updated', serializePlayer(me));
   });
 
+  // ---------- Rockola Sincronizada de la Sala ----------
+  function emitRoomJukebox(room) {
+    io.to(room.id).emit('jukebox:sync', serializeJukebox(room));
+  }
+
+  socket.on('jukebox:select', ({ index }) => {
+    const { room, me } = getRoomAndMe();
+    if (!room || !me) return;
+    const len = room.jukebox.tracks.length;
+    if (!len) return;
+
+    const nextIdx = ((Number(index) % len) + len) % len;
+    room.jukebox.currentIndex = nextIdx;
+    room.jukebox.isPlaying = true;
+    room.jukebox.startedAt = Date.now();
+    room.jukebox.pausedAtSec = 0;
+    room.jukebox.lastActionBy = me.name;
+    emitRoomJukebox(room);
+  });
+
+  socket.on('jukebox:togglePlay', () => {
+    const { room, me } = getRoomAndMe();
+    if (!room || !me) return;
+    if (room.jukebox.isPlaying) {
+      room.jukebox.pausedAtSec = Math.max(0, (Date.now() - room.jukebox.startedAt) / 1000);
+      room.jukebox.isPlaying = false;
+    } else {
+      room.jukebox.startedAt = Date.now() - room.jukebox.pausedAtSec * 1000;
+      room.jukebox.isPlaying = true;
+    }
+    room.jukebox.lastActionBy = me.name;
+    emitRoomJukebox(room);
+  });
+
+  socket.on('jukebox:addUrlOrSearch', async ({ input }, ack) => {
+    const { room, me } = getRoomAndMe();
+    if (!room || !me || !input) return;
+
+    const raw = String(input).trim();
+    const directId = extractYouTubeId(raw);
+
+    if (directId) {
+      const meta = await checkEmbeddable(directId);
+      const track = {
+        videoId: directId,
+        title: (meta && meta.title) || `Video de YouTube (${directId})`,
+        channel: (meta && meta.author) || 'YouTube',
+        duration: 'YT',
+        quote: '«¡Subile un poquito al volumen que este tema pide brindis!»',
+        thumbnail: (meta && meta.thumbnail) || `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`,
+        addedBy: me.name
+      };
+
+      const existingIdx = room.jukebox.tracks.findIndex((t) => t.videoId === directId);
+      if (existingIdx !== -1) {
+        room.jukebox.tracks[existingIdx].addedBy = me.name;
+        room.jukebox.currentIndex = existingIdx;
+      } else {
+        room.jukebox.tracks.unshift(track);
+        room.jukebox.currentIndex = 0;
+      }
+      room.jukebox.isPlaying = true;
+      room.jukebox.startedAt = Date.now();
+      room.jukebox.pausedAtSec = 0;
+      room.jukebox.lastActionBy = me.name;
+
+      emitRoomJukebox(room);
+      if (typeof ack === 'function') ack({ ok: true, track });
+      return;
+    }
+
+    try {
+      const results = await searchYouTube(raw, 5);
+      if (results.length > 0) {
+        const chosen = {
+          ...results[0],
+          addedBy: me.name,
+          quote: `«Tema elegido por ${me.name} para toda la sala»`
+        };
+        const existingIdx = room.jukebox.tracks.findIndex((t) => t.videoId === chosen.videoId);
+        if (existingIdx !== -1) {
+          room.jukebox.tracks[existingIdx].addedBy = me.name;
+          room.jukebox.currentIndex = existingIdx;
+        } else {
+          room.jukebox.tracks.unshift(chosen);
+          room.jukebox.currentIndex = 0;
+        }
+        room.jukebox.isPlaying = true;
+        room.jukebox.startedAt = Date.now();
+        room.jukebox.pausedAtSec = 0;
+        room.jukebox.lastActionBy = me.name;
+
+        emitRoomJukebox(room);
+        if (typeof ack === 'function') ack({ ok: true, track: chosen });
+        return;
+      }
+    } catch {
+      // ignore
+    }
+
+    if (typeof ack === 'function') {
+      ack({ ok: false, error: 'No se encontró ese video en YouTube.' });
+    }
+  });
+
+  socket.on('jukebox:replaceBlocked', async ({ badVideoId }) => {
+    const { room } = getRoomAndMe();
+    if (!room) return;
+    const idx = room.jukebox.tracks.findIndex((t) => t.videoId === badVideoId);
+    if (idx === -1) return;
+    const bad = room.jukebox.tracks[idx];
+
+    try {
+      const alts = await searchYouTube(`${bad.title} letra en vivo`, 2, new Set([badVideoId]));
+      if (alts.length > 0) {
+        room.jukebox.tracks[idx] = { ...alts[0], addedBy: bad.addedBy, quote: bad.quote };
+        room.jukebox.startedAt = Date.now();
+        emitRoomJukebox(room);
+      }
+    } catch {
+      // ignore
+    }
+  });
+
   socket.on('disconnect', () => {
     leaveCurrentRoom();
   });
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`🦁 Barra de Fernet & Leo Mattioli corriendo en http://localhost:${PORT}`);
+  console.log(`🥂 Brindis (Fernet, Tequila & Leo Mattioli) corriendo en http://localhost:${PORT}`);
 });
