@@ -1,5 +1,5 @@
 {
-  "name": "fernet-mattioli-salas",
+  "name": "brindis",
   "version": "1.1.0",
   "description": "Armate un Fernet escuchando a Leo Mattioli desde YouTube, con salas comunitarias y privadas por nombre (máx. 10 personas).",
   "main": "server.js",

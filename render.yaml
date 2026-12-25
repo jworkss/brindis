@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: fernet-con-amigos-jay
+    name: brindis
     runtime: node
     plan: free
     buildCommand: npm install

@@ -1,4 +1,4 @@
-# 🥃 Fernet & Amigos · Leo Mattioli (Salas Online)
+# 🥂 Brindis — Fernet & Leo Mattioli (Salas Online)
 
 Animación interactiva para preparar un Fernet 70/30 (con hielos, física de espuma, modo viajero con encendedor y chistes del catador) escuchando clásicos de **Leo Mattioli** extraídos de **YouTube**.
 
