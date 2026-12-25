@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>Brindis — Fernet, Tequila &amp; Leo Mattioli</title>
+  <title>Brindis — Fernet, Tequila, Tragos VIP &amp; Leo Mattioli</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -65,6 +65,100 @@
     </div>
   </div>
 
+  <!-- Modal de Usuario + Compra Segura de Más Tragos (Pack Mecenas) -->
+  <div id="authVipModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authVipModalTitle">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header-row">
+        <h2 id="authVipModalTitle">Cuenta &amp; Tragos VIP</h2>
+        <button id="btnCloseAuthVip" type="button" class="icon-close-btn" title="Cerrar">✕</button>
+      </div>
+
+      <!-- Bloque 1: Ingresar / Crear Cuenta (o Perfil Activo) -->
+      <div id="authLoggedOutBox" class="modal-block">
+        <div class="auth-tabs" role="tablist">
+          <button id="tabBtnLogin" type="button" class="auth-tab active">🔑 Ingresar</button>
+          <button id="tabBtnRegister" type="button" class="auth-tab">✨ Crear usuario</button>
+        </div>
+
+        <form id="authForm" class="modal-block" autocomplete="on">
+          <div class="auth-inputs-grid">
+            <input
+              id="authUsername"
+              type="text"
+              maxlength="16"
+              placeholder="Usuario (ej: jay_ok)"
+              autocomplete="username"
+              required
+            />
+            <input
+              id="authPassword"
+              type="password"
+              maxlength="72"
+              placeholder="Contraseña (mín. 6)"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+          <button id="btnAuthSubmit" type="submit" class="modal-btn primary-btn">
+            Ingresar con mi usuario
+          </button>
+          <span class="modal-hint">
+            Tu usuario guarda tus tragos desbloqueados, tu insignia y tu alcoholímetro.
+          </span>
+        </form>
+      </div>
+
+      <div id="authLoggedInBox" class="auth-profile-strip hidden">
+        <div class="auth-profile-meta">
+          <span id="authProfileBadge" class="auth-user-pill">👤 Usuario</span>
+          <span id="authProfileStatus" class="modal-hint">Cuenta gratuita · 1 reset gratis</span>
+        </div>
+        <button id="btnLogout" type="button" class="modal-btn">Salir</button>
+      </div>
+
+      <hr class="modal-sep" />
+
+      <!-- Bloque 2: Desbloquear Más Tragos & Resets Ilimitados -->
+      <div class="vip-showcase-card">
+        <div class="vip-header-line">
+          <span class="vip-crown-tag">👑 PACK MECENAS</span>
+          <span id="vipPriceTag" class="vip-price-tag">$2.500 ARS / $2.99 USD</span>
+        </div>
+        <p class="vip-desc">
+          Sumá nuevos tragos a tu barra personal y ayudá a mantener las salas de Brindis en línea:
+        </p>
+        <ul class="vip-perks-list">
+          <li>🍸 <strong>Gin Tonic Botánico</strong> (copa ancha, Gin azul, Agua Tónica con burbujas y lima)</li>
+          <li>🍹 <strong>Campari con Naranja</strong> (vaso trago largo, hielo, Campari intenso y exprimido)</li>
+          <li>💧 <strong>Resets ilimitados</strong> del alcoholímetro para despejarte cuando quieras</li>
+          <li>👑 <strong>Insignia Mecenas</strong> dorada en la cinta de tu vaso visible para toda la sala</li>
+        </ul>
+
+        <div id="vipAlreadyUnlockedMsg" class="vip-unlocked-banner hidden">
+          ✅ ¡Ya tenés todos los tragos VIP y resets ilimitados activos en tu cuenta!
+        </div>
+
+        <div id="vipCheckoutActions" class="vip-checkout-actions">
+          <button id="btnPayMp" type="button" class="modal-btn mp-pay-btn">
+            💳 Pagar seguro con Mercado Pago
+          </button>
+          <button id="btnPayStripe" type="button" class="modal-btn stripe-pay-btn">
+            🌎 Pagar con Tarjeta (Stripe)
+          </button>
+          <button id="btnPayDevDemo" type="button" class="modal-btn dev-pay-btn hidden">
+            🧪 Simular compra aprobada (Solo Modo Local Dev)
+          </button>
+        </div>
+
+        <p class="security-footnote">
+          🔒 <strong>Compra protegida:</strong> el pago se procesa únicamente en el checkout oficial HTTPS de Mercado Pago o Stripe con verificación criptográfica de billetera. Brindis nunca pide ni guarda datos de tarjetas.
+        </p>
+      </div>
+
+      <div id="authVipMessage" class="modal-error hidden" role="alert"></div>
+    </div>
+  </div>
+
   <!-- Barra superior limpia y adaptable a celular/tablet -->
   <header class="topbar">
     <div class="topbar-left">
@@ -72,6 +166,12 @@
       <span id="roomPill" class="badge-room">🌐 Sala: comunitaria-1 (1/10)</span>
     </div>
     <div class="topbar-right">
+      <button id="btnOpenAuthModal" class="nav-btn" type="button" title="Ingresar o crear tu usuario">
+        👤 Ingresar
+      </button>
+      <button id="btnOpenVipModal" class="nav-btn nav-btn-vip" type="button" title="Comprar más tragos y apoyar el proyecto">
+        👑 Más Tragos
+      </button>
       <button id="btnOpenRoomModal" class="nav-btn nav-btn-accent" type="button">
         ✏️ Nombre / Salas
       </button>
@@ -95,21 +195,45 @@
         </p>
       </div>
 
-      <!-- Menú desplegable escalable de bebidas + Leyenda de precaución al cambiar -->
+      <!-- Menú desplegable escalable de bebidas + Alcoholímetro con 1 Reset Gratis -->
       <div class="drink-selector-wrap">
-        <div id="drinkDropdown" class="drink-dropdown">
-          <button
-            id="drinkDropdownBtn"
-            type="button"
-            class="drink-dropdown-btn"
-            aria-haspopup="listbox"
-            aria-expanded="false"
-          >
-            <span class="dd-prefix">Elegir bebida:</span>
-            <span id="currentDrinkLabel" class="dd-value">🥃 Fernet con Coca</span>
-            <span class="dd-arrow" aria-hidden="true">▾</span>
-          </button>
-          <div id="drinkDropdownMenu" class="drink-dropdown-menu hidden" role="listbox" aria-label="Bebidas disponibles"></div>
+        <div class="drink-and-bac-row">
+          <div id="drinkDropdown" class="drink-dropdown">
+            <button
+              id="drinkDropdownBtn"
+              type="button"
+              class="drink-dropdown-btn"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+            >
+              <span class="dd-prefix">Bebida:</span>
+              <span id="currentDrinkLabel" class="dd-value">🥃 Fernet con Coca</span>
+              <span class="dd-arrow" aria-hidden="true">▾</span>
+            </button>
+            <div id="drinkDropdownMenu" class="drink-dropdown-menu hidden" role="listbox" aria-label="Bebidas disponibles"></div>
+          </div>
+
+          <!-- Contador de Alcohol en Sangre (afecta el pulso al agarrar objetos y cómo escuchás la música) -->
+          <div id="bacCard" class="bac-card" aria-live="polite">
+            <div class="bac-main-col">
+              <div class="bac-top-line">
+                <span class="bac-label">🥴 Alcohol en sangre:</span>
+                <strong id="bacValueText" class="bac-value">0.00 g/L · Sobrio</strong>
+              </div>
+              <div class="bac-bar-track" aria-hidden="true">
+                <div id="bacMeterFill" class="bac-bar-fill"></div>
+              </div>
+              <span id="bacEffectHint" class="bac-hint">Pulso firme · Música nítida</span>
+            </div>
+            <button
+              id="btnBacReset"
+              type="button"
+              class="bac-reset-btn"
+              title="Bajar alcohol en sangre a 0.00 g/L (1 reset gratuito incluido)"
+            >
+              💧 1 Reset Gratis
+            </button>
+          </div>
         </div>
 
         <div id="mixWarningBanner" class="mix-warning hidden" role="status">
@@ -161,7 +285,7 @@
               🧴 Modo Viajero
             </button>
 
-            <!-- Controles rápidos del ritual del Tequila (además de poder arrastrarlos en la barra) -->
+            <!-- Controles rápidos del ritual del Tequila -->
             <button
               id="btnQuickSalt"
               class="dock-btn tequila-only-btn hidden"
@@ -188,7 +312,7 @@
       </div>
     </section>
 
-    <!-- Rockola sincronizada para toda la sala con volumen inicial al 20% -->
+    <!-- Rockola sincronizada para toda la sala con volumen inicial al 10% -->
     <section class="jukebox-section" aria-label="Rockola compartida de la sala">
       <div class="jukebox-header">
         <div class="jukebox-title-group">
@@ -208,7 +332,7 @@
       </div>
 
       <div class="jukebox-grid">
-        <!-- Reproductor embebido de YouTube + controles + volumen inicial al 20% -->
+        <!-- Reproductor embebido de YouTube + controles + volumen inicial al 10% -->
         <div class="player-card">
           <div class="video-frame-wrap">
             <div id="ytPlayerContainer"></div>

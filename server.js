@@ -1,13 +1,43 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { URL } = require('url');
 const { Server } = require('socket.io');
 
+const db = require('./db');
+const paySec = require('./payment-security');
+
 const PORT = process.env.PORT || 3000;
 const HOST = '0.0.0.0';
+const IS_PROD = process.env.NODE_ENV === 'production';
+const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_PLAYERS_PER_ROOM = 10;
+
+const FREE_DRINKS = new Set(db.DEFAULT_DRINKS); // ['fernet', 'tequila']
+const ALL_VALID_DRINKS = new Set(db.VIP_DRINKS); // ['fernet', 'tequila', 'gintonic', 'campari']
+const VIP_ONLY_TOOLS = new Set(['gin', 'tonic', 'campari', 'orange']);
+const ALLOWED_BAR_TOOLS = new Set([
+  'fernet',
+  'coca',
+  'tequila',
+  'gin',
+  'tonic',
+  'campari',
+  'orange',
+  'salt',
+  'lighter'
+]);
+
+// Rate limiters contra fuerza bruta y abuso de endpoints
+const authLimiter = new paySec.SlidingRateLimiter(15, 60 * 1000);
+const payLimiter = new paySec.SlidingRateLimiter(10, 60 * 1000);
+const resetLimiter = new paySec.SlidingRateLimiter(20, 60 * 1000);
+
+// Control de 1 reset gratuito para invitados sin cuenta (por cookie firmada + hash de IP)
+const guestResetsUsedByGid = new Set();
+const guestResetsUsedByIp = new Set();
 
 // ---------- Clásicos de Leo Mattioli (respaldo verificado) ----------
 const FALLBACK_TRACKS = [
@@ -84,7 +114,7 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
-// ---------- Filtro de Nombres Ofensivos (activo en salas comunitarias) ----------
+// ---------- Filtro de Nombres Ofensivos (activo en salas comunitarias y registro de usuarios) ----------
 const OFFENSIVE_SUBSTRINGS = [
   'pelotud',
   'bolud',
@@ -403,6 +433,79 @@ async function buildCuratedLeoPlaylist() {
   };
 }
 
+// ---------- Helpers de Autenticación, Cookies e IP ----------
+function getClientIp(req) {
+  if (process.env.TRUST_PROXY === '1' && req.headers['x-forwarded-for']) {
+    return String(req.headers['x-forwarded-for']).split(',')[0].trim();
+  }
+  return req.socket.remoteAddress || '0.0.0.0';
+}
+
+function hashIp(ip) {
+  return crypto.createHash('sha256').update(`brindis-ip:${ip}`).digest('hex').slice(0, 24);
+}
+
+function getAuthSession(cookieHeader) {
+  const cookies = paySec.parseCookies(cookieHeader);
+  const rawToken = paySec.unsignCookieValue(cookies.brindis_sid);
+  if (!rawToken) return { user: null, rawToken: null, guestId: cookies.brindis_gid || null };
+  const user = db.getUserBySessionToken(rawToken);
+  return { user, rawToken, guestId: cookies.brindis_gid || null };
+}
+
+function getOrIssueGuestId(req, res) {
+  const cookies = paySec.parseCookies(req.headers.cookie);
+  let gid = paySec.unsignCookieValue(cookies.brindis_gid);
+  if (!gid) {
+    gid = crypto.randomBytes(16).toString('hex');
+    // Reutilizamos firma HMAC mediante cookie HttpOnly para invitados
+    const signedCookie = paySec
+      .buildSessionSetCookie(gid, IS_PROD)
+      .replace(/^brindis_sid=/, 'brindis_gid=');
+    res.setHeader('Set-Cookie', signedCookie);
+  }
+  return gid;
+}
+
+function getPaymentCapabilities() {
+  const mpConfigured = Boolean(process.env.MP_ACCESS_TOKEN);
+  const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY);
+  const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
+  return {
+    mpConfigured,
+    stripeConfigured,
+    devDemoAllowed: !IS_PROD && !mpConfigured && !stripeConfigured,
+    sku: product.sku,
+    title: product.title,
+    priceArs: product.priceArs,
+    priceUsdCents: product.priceUsdCents
+  };
+}
+
+function readRawBody(req, maxBytes = 32768) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        req.destroy();
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+async function readJsonBody(req) {
+  const raw = await readRawBody(req, 16384);
+  if (!raw) return {};
+  return JSON.parse(raw);
+}
+
 // ---------- Gestión de Salas (Comunitarias auto-escalables + Salas por nombre, máx 10) ----------
 const rooms = new Map();
 
@@ -512,6 +615,8 @@ function serializePlayer(p) {
   return {
     id: p.id,
     name: p.name,
+    isVip: Boolean(p.isVip),
+    bac: Number((p.bac || 0).toFixed(2)),
     nx: Number(p.nx.toFixed(4)),
     ny: Number(p.ny.toFixed(4)),
     drinkType: p.drinkType || 'fernet',
@@ -526,6 +631,10 @@ function serializePlayer(p) {
     tequila: Number((p.tequila || 0).toFixed(4)),
     hasSalt: Boolean(p.hasSalt),
     hasLime: Boolean(p.hasLime),
+    gin: Number((p.gin || 0).toFixed(4)),
+    tonic: Number((p.tonic || 0).toFixed(4)),
+    campari: Number((p.campari || 0).toFixed(4)),
+    orange: Number((p.orange || 0).toFixed(4)),
     toastingUntil: p.toastingUntil
   };
 }
@@ -553,8 +662,9 @@ function serializeRoom(room) {
   };
 }
 
-// ---------- Servidor HTTP ----------
+// ---------- Servidor HTTP + Rutas de Usuarios, Alcoholímetro y Pagos Seguros ----------
 function sendJson(res, status, payload) {
+  paySec.applySecurityHeaders(res, IS_PROD);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
@@ -562,78 +672,400 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
+let io = null;
+
+function notifyUserVipUnlocked(userId, updatedUser) {
+  if (!io || !userId || !updatedUser) return;
+  for (const sock of io.sockets.sockets.values()) {
+    if (sock.data.userId === userId) {
+      sock.data.isVip = true;
+      sock.data.unlockedDrinks = new Set(updatedUser.unlockedDrinks);
+      sock.emit('auth:vipUnlocked', { user: updatedUser });
+
+      const rId = sock.data.roomId;
+      if (rId && rooms.has(rId)) {
+        const room = rooms.get(rId);
+        const me = room.players.find((p) => p.id === sock.id);
+        if (me) {
+          me.isVip = true;
+          io.to(rId).emit('room:state', serializeRoom(room));
+        }
+      }
+    }
+  }
+}
+
 const server = http.createServer(async (req, res) => {
+  paySec.applySecurityHeaders(res, IS_PROD);
   const parsedUrl = new URL(req.url, `http://${req.headers.host || `localhost:${PORT}`}`);
   const pathname = parsedUrl.pathname;
+  const ip = getClientIp(req);
 
-  if (pathname === '/api/health') {
-    return sendJson(res, 200, { ok: true, rooms: rooms.size });
-  }
+  try {
+    if (pathname === '/api/health') {
+      return sendJson(res, 200, { ok: true, rooms: rooms.size });
+    }
 
-  if (pathname === '/api/tracks') {
-    const data = await buildCuratedLeoPlaylist();
-    return sendJson(res, 200, data);
-  }
-
-  if (pathname === '/api/search') {
-    const q = (parsedUrl.searchParams.get('q') || '').trim();
-    const exclude = (parsedUrl.searchParams.get('exclude') || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (!q) return sendJson(res, 400, { error: 'Falta parámetro q' });
-
-    try {
-      const queryWithLeo = /mattioli|le[oó]n/i.test(q) ? q : q;
-      const results = await searchYouTube(queryWithLeo, 6, new Set(exclude));
-      return sendJson(res, 200, { source: 'youtube-search', tracks: results });
-    } catch (err) {
+    // ---------- Estado de Sesión, Reset Gratis y Medios de Pago ----------
+    if (pathname === '/api/auth/me' && req.method === 'GET') {
+      const { user } = getAuthSession(req.headers.cookie);
+      let guestFreeResetsLeft = 1;
+      if (!user) {
+        const gid = getOrIssueGuestId(req, res);
+        const used = guestResetsUsedByGid.has(gid) || guestResetsUsedByIp.has(hashIp(ip));
+        guestFreeResetsLeft = used ? 0 : 1;
+      }
       return sendJson(res, 200, {
-        source: 'fallback',
-        error: err.message,
-        tracks: FALLBACK_TRACKS.filter((t) => !exclude.includes(t.videoId)).map((t) => ({
-          ...t,
-          thumbnail: `https://i.ytimg.com/vi/${t.videoId}/hqdefault.jpg`
-        }))
+        ok: true,
+        user: user || null,
+        guestFreeResetsLeft,
+        payments: getPaymentCapabilities()
       });
     }
-  }
 
-  let safePath = pathname === '/' ? '/index.html' : pathname;
-  safePath = path.normalize(safePath).replace(/^(\.\.[/\\])+/, '');
-  const filePath = path.join(PUBLIC_DIR, safePath);
+    // ---------- Registro de Usuario ----------
+    if (pathname === '/api/auth/register' && req.method === 'POST') {
+      if (!paySec.verifyCsrfRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+      }
+      if (!authLimiter.allow(ip)) {
+        return sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Esperá un minuto.' });
+      }
 
-  if (!filePath.startsWith(PUBLIC_DIR)) {
-    res.writeHead(403);
-    return res.end('Forbidden');
-  }
+      const body = await readJsonBody(req);
+      const username = String(body.username || '').trim();
+      const password = String(body.password || '');
 
-  fs.readFile(filePath, (err, content) => {
-    if (err) {
-      res.writeHead(err.code === 'ENOENT' ? 404 : 500, { 'Content-Type': 'text/plain; charset=utf-8' });
-      return res.end(err.code === 'ENOENT' ? 'No encontrado' : 'Error interno');
+      if (!/^[a-zA-Z0-9_.-]{3,16}$/.test(username)) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'El usuario debe tener entre 3 y 16 caracteres (letras, números, guion o punto).'
+        });
+      }
+      if (isOffensiveName(username)) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Ese nombre de usuario no está permitido. Elegí otro.'
+        });
+      }
+      if (password.length < 6 || password.length > 72) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'La contraseña debe tener entre 6 y 72 caracteres.'
+        });
+      }
+
+      const created = db.createUser(username, password);
+      if (!created.ok) {
+        return sendJson(res, 409, created);
+      }
+
+      const sessionToken = db.createSession(created.user.id);
+      res.setHeader('Set-Cookie', paySec.buildSessionSetCookie(sessionToken, IS_PROD));
+      return sendJson(res, 201, {
+        ok: true,
+        user: created.user,
+        payments: getPaymentCapabilities()
+      });
     }
-    const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
-      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Referrer-Policy': 'strict-origin-when-cross-origin'
+
+    // ---------- Login de Usuario ----------
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+      if (!paySec.verifyCsrfRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+      }
+      if (!authLimiter.allow(ip)) {
+        return sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Esperá un minuto.' });
+      }
+
+      const body = await readJsonBody(req);
+      const auth = db.authenticateUser(body.username, body.password);
+      if (!auth.ok) {
+        return sendJson(res, 401, auth);
+      }
+
+      const sessionToken = db.createSession(auth.user.id);
+      res.setHeader('Set-Cookie', paySec.buildSessionSetCookie(sessionToken, IS_PROD));
+      return sendJson(res, 200, {
+        ok: true,
+        user: auth.user,
+        payments: getPaymentCapabilities()
+      });
+    }
+
+    // ---------- Cerrar Sesión ----------
+    if (pathname === '/api/auth/logout' && req.method === 'POST') {
+      if (!paySec.verifyCsrfRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+      }
+      const { rawToken } = getAuthSession(req.headers.cookie);
+      if (rawToken) db.deleteSession(rawToken);
+      res.setHeader('Set-Cookie', paySec.buildClearSessionCookie(IS_PROD));
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // ---------- Consumir 1 Reset Gratuito de Alcohol en Sangre (o ilimitado si es VIP) ----------
+    if (pathname === '/api/bac/reset' && req.method === 'POST') {
+      if (!paySec.verifyCsrfRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+      }
+      if (!resetLimiter.allow(ip)) {
+        return sendJson(res, 429, { ok: false, error: 'Esperá unos segundos antes de volver a resetear.' });
+      }
+
+      const { user } = getAuthSession(req.headers.cookie);
+      if (user) {
+        const result = db.consumeBacReset(user.id);
+        if (!result.ok) {
+          return sendJson(res, 402, result);
+        }
+        if (io) {
+          for (const sock of io.sockets.sockets.values()) {
+            if (sock.data.userId === user.id && sock.data.roomId && rooms.has(sock.data.roomId)) {
+              const room = rooms.get(sock.data.roomId);
+              const me = room.players.find((p) => p.id === sock.id);
+              if (me) me.bac = 0;
+            }
+          }
+        }
+        return sendJson(res, 200, result);
+      }
+
+      const gid = getOrIssueGuestId(req, res);
+      const ipHash = hashIp(ip);
+      if (guestResetsUsedByGid.has(gid) || guestResetsUsedByIp.has(ipHash)) {
+        return sendJson(res, 402, {
+          ok: false,
+          needsUpgrade: true,
+          error:
+            'Ya usaste tu 1 reset gratuito. Ingresá con un usuario y desbloqueá el Pack Mecenas para resets ilimitados y más tragos.'
+        });
+      }
+
+      guestResetsUsedByGid.add(gid);
+      guestResetsUsedByIp.add(ipHash);
+      return sendJson(res, 200, { ok: true, freeResetsLeft: 0, isVip: false });
+    }
+
+    // ---------- Crear Checkout Seguro (Mercado Pago / Stripe, sin tocar tarjetas ni permitir túneles) ----------
+    if (pathname === '/api/payments/create-checkout' && req.method === 'POST') {
+      if (!paySec.verifyCsrfRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+      }
+      if (!payLimiter.allow(ip)) {
+        return sendJson(res, 429, { ok: false, error: 'Demasiadas solicitudes de pago. Esperá un minuto.' });
+      }
+
+      const { user } = getAuthSession(req.headers.cookie);
+      if (!user) {
+        return sendJson(res, 401, {
+          ok: false,
+          needsLogin: true,
+          error: 'Ingresá o creá tu usuario primero para que tus tragos comprados queden guardados en tu cuenta.'
+        });
+      }
+      if (user.isVip) {
+        return sendJson(res, 200, { ok: true, alreadyVip: true, user });
+      }
+
+      const body = await readJsonBody(req);
+      const provider = String(body.provider || '');
+      // Precio, moneda y billetera salen EXCLUSIVAMENTE de PRODUCTS_CATALOG y variables del servidor
+      const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
+
+      if (provider === 'mercadopago') {
+        const orderId = db.createPendingTransaction({
+          userId: user.id,
+          sku: product.sku,
+          provider: 'mercadopago',
+          amountCents: Math.round(product.priceArs * 100),
+          currency: 'ARS'
+        });
+        const checkoutUrl = await paySec.createMercadoPagoCheckout({
+          orderId,
+          product,
+          publicBaseUrl: PUBLIC_BASE_URL
+        });
+        return sendJson(res, 200, { ok: true, checkoutUrl, orderId });
+      }
+
+      if (provider === 'stripe') {
+        const orderId = db.createPendingTransaction({
+          userId: user.id,
+          sku: product.sku,
+          provider: 'stripe',
+          amountCents: product.priceUsdCents,
+          currency: 'USD'
+        });
+        const checkoutUrl = await paySec.createStripeCheckout({
+          orderId,
+          product,
+          publicBaseUrl: PUBLIC_BASE_URL
+        });
+        return sendJson(res, 200, { ok: true, checkoutUrl, orderId });
+      }
+
+      return sendJson(res, 400, { ok: false, error: 'Proveedor de pago inválido.' });
+    }
+
+    // ---------- Simulación Local de Desarrollo (SOLO habilitada en localhost sin claves de producción) ----------
+    if (pathname === '/api/payments/dev-simulate' && req.method === 'POST') {
+      if (!paySec.verifyCsrfRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+      }
+      const caps = getPaymentCapabilities();
+      if (!caps.devDemoAllowed) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'La simulación de desarrollo está deshabilitada cuando hay pasarelas reales o entorno de producción.'
+        });
+      }
+
+      const { user } = getAuthSession(req.headers.cookie);
+      if (!user) {
+        return sendJson(res, 401, {
+          ok: false,
+          needsLogin: true,
+          error: 'Ingresá con tu usuario primero para probar el desbloqueo de tragos.'
+        });
+      }
+
+      const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
+      const orderId = db.createPendingTransaction({
+        userId: user.id,
+        sku: product.sku,
+        provider: 'dev-sandbox',
+        amountCents: Math.round(product.priceArs * 100),
+        currency: 'ARS'
+      });
+      const approved = db.approveTransactionAndGrantVip({
+        orderId,
+        providerPaymentId: `dev_${orderId}`,
+        collectorVerified: true
+      });
+      notifyUserVipUnlocked(user.id, approved.user);
+      return sendJson(res, 200, { ok: true, user: approved.user });
+    }
+
+    // ---------- Webhooks Criptográficos Oficiales (Mercado Pago y Stripe) ----------
+    if (pathname === '/api/webhooks/mercadopago' && req.method === 'POST') {
+      const raw = await readRawBody(req, 32768);
+      const bodyJson = raw ? JSON.parse(raw) : {};
+      const verified = await paySec.verifyMercadoPagoWebhook({
+        headers: req.headers,
+        queryParams: parsedUrl.searchParams,
+        bodyJson
+      });
+
+      if (verified.approved && verified.orderId) {
+        const approved = db.approveTransactionAndGrantVip(verified);
+        if (approved.ok && approved.userId && approved.user) {
+          notifyUserVipUnlocked(approved.userId, approved.user);
+        }
+      }
+      return sendJson(res, 200, { received: true });
+    }
+
+    if (pathname === '/api/webhooks/stripe' && req.method === 'POST') {
+      const rawBody = await readRawBody(req, 65536);
+      const verified = paySec.verifyStripeWebhook({
+        headers: req.headers,
+        rawBody
+      });
+
+      if (verified.approved && verified.orderId) {
+        const approved = db.approveTransactionAndGrantVip(verified);
+        if (approved.ok && approved.userId && approved.user) {
+          notifyUserVipUnlocked(approved.userId, approved.user);
+        }
+      }
+      return sendJson(res, 200, { received: true });
+    }
+
+    // ---------- Endpoints de Rockola ----------
+    if (pathname === '/api/tracks') {
+      const data = await buildCuratedLeoPlaylist();
+      return sendJson(res, 200, data);
+    }
+
+    if (pathname === '/api/search') {
+      const q = (parsedUrl.searchParams.get('q') || '').trim();
+      const exclude = (parsedUrl.searchParams.get('exclude') || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!q) return sendJson(res, 400, { error: 'Falta parámetro q' });
+
+      try {
+        const results = await searchYouTube(q, 6, new Set(exclude));
+        return sendJson(res, 200, { source: 'youtube-search', tracks: results });
+      } catch (err) {
+        return sendJson(res, 200, {
+          source: 'fallback',
+          error: err.message,
+          tracks: FALLBACK_TRACKS.filter((t) => !exclude.includes(t.videoId)).map((t) => ({
+            ...t,
+            thumbnail: `https://i.ytimg.com/vi/${t.videoId}/hqdefault.jpg`
+          }))
+        });
+      }
+    }
+
+    // ---------- Archivos Estáticos ----------
+    let safePath = pathname === '/' ? '/index.html' : pathname;
+    safePath = path.normalize(safePath).replace(/^(\.\.[/\\])+/, '');
+    const filePath = path.join(PUBLIC_DIR, safePath);
+
+    if (!filePath.startsWith(PUBLIC_DIR)) {
+      res.writeHead(403);
+      return res.end('Forbidden');
+    }
+
+    fs.readFile(filePath, (err, content) => {
+      if (err) {
+        res.writeHead(err.code === 'ENOENT' ? 404 : 500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end(err.code === 'ENOENT' ? 'No encontrado' : 'Error interno');
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream'
+      });
+      res.end(content);
     });
-    res.end(content);
-  });
+  } catch (err) {
+    if (err && err.message === 'PAYLOAD_TOO_LARGE') {
+      return sendJson(res, 413, { ok: false, error: 'Solicitud demasiado grande.' });
+    }
+    if (pathname.startsWith('/api/webhooks/')) {
+      return sendJson(res, 401, { ok: false, error: err.message || 'Firma de webhook rechazada.' });
+    }
+    return sendJson(res, 500, { ok: false, error: err.message || 'Error interno del servidor.' });
+  }
 });
 
 // ---------- Socket.IO ----------
-const io = new Server(server, {
+io = new Server(server, {
   cors: {
-    origin: '*'
+    origin: IS_PROD ? PUBLIC_BASE_URL : true,
+    credentials: true
   }
 });
 
 buildCuratedLeoPlaylist().catch(() => {});
 
 io.on('connection', (socket) => {
+  const { user } = getAuthSession(socket.request.headers.cookie);
+  socket.data.userId = user ? user.id : null;
+  socket.data.accountName = user ? user.displayName : '';
+  socket.data.isVip = Boolean(user && user.isVip);
+  socket.data.unlockedDrinks = new Set(user ? user.unlockedDrinks : db.DEFAULT_DRINKS);
+  socket.data.initialBac = user ? Number(user.bacLevel) || 0 : 0;
   socket.data.roomId = null;
-  socket.data.customName = '';
+  socket.data.customName = user ? user.displayName : '';
+
+  function canUseDrink(drinkId) {
+    return FREE_DRINKS.has(drinkId) || (socket.data.unlockedDrinks && socket.data.unlockedDrinks.has(drinkId));
+  }
 
   function leaveCurrentRoom() {
     const prevId = socket.data.roomId;
@@ -665,7 +1097,7 @@ io.on('connection', (socket) => {
     const me = room.players.find((p) => p.id === socket.id);
     if (!me) return;
 
-    const desired = cleanOptionalName(playerName);
+    const desired = cleanOptionalName(playerName) || socket.data.accountName;
     if (room.isCommunity && desired && isOffensiveName(desired)) {
       if (typeof ack === 'function') {
         ack({
@@ -685,6 +1117,16 @@ io.on('connection', (socket) => {
   // Unirse a sala comunitaria (con auto-apertura al llenarse 10/10) o crear/ingresar a una sala por su nombre
   socket.on('room:join', async (payload, ack) => {
     try {
+      // Refrescar permisos del usuario desde DB por si acaba de comprar VIP
+      if (socket.data.userId) {
+        const freshUser = db.getUserById(socket.data.userId);
+        if (freshUser) {
+          socket.data.isVip = freshUser.isVip;
+          socket.data.unlockedDrinks = new Set(freshUser.unlockedDrinks);
+          socket.data.initialBac = freshUser.bacLevel;
+        }
+      }
+
       const wantCommunity = Boolean(payload && payload.autoCommunity);
       const createNew = Boolean(payload && payload.createNew);
       const explicitOnly = Boolean(payload && payload.joinExistingOnly);
@@ -756,7 +1198,10 @@ io.on('connection', (socket) => {
       }
 
       const willBeCommunity = isCommunityRoomId(targetRoomId);
-      let desiredName = cleanOptionalName(payload && payload.playerName) || socket.data.customName;
+      let desiredName =
+        cleanOptionalName(payload && payload.playerName) ||
+        socket.data.customName ||
+        socket.data.accountName;
       let nameFiltered = false;
 
       if (willBeCommunity && desiredName && isOffensiveName(desiredName)) {
@@ -769,8 +1214,8 @@ io.on('connection', (socket) => {
           }
           return;
         }
-        desiredName = '';
-        socket.data.customName = '';
+        desiredName = socket.data.accountName || '';
+        socket.data.customName = desiredName;
         nameFiltered = true;
       }
 
@@ -783,6 +1228,7 @@ io.on('connection', (socket) => {
 
       let me = room.players.find((p) => p.id === socket.id);
       if (me) {
+        me.isVip = Boolean(socket.data.isVip);
         if (desiredName) {
           me.name = makeUniqueNameInRoom(room, desiredName, socket.id);
         }
@@ -791,6 +1237,8 @@ io.on('connection', (socket) => {
         me = {
           id: socket.id,
           name: makeUniqueNameInRoom(room, desiredName, socket.id),
+          isVip: Boolean(socket.data.isVip),
+          bac: socket.data.initialBac || 0,
           nx: pos.nx,
           ny: pos.ny,
           drinkType: 'fernet',
@@ -805,6 +1253,10 @@ io.on('connection', (socket) => {
           tequila: 0,
           hasSalt: false,
           hasLime: false,
+          gin: 0,
+          tonic: 0,
+          campari: 0,
+          orange: 0,
           toastingUntil: 0
         };
         room.players.push(me);
@@ -819,6 +1271,8 @@ io.on('connection', (socket) => {
           ok: true,
           meId: socket.id,
           myName: me.name,
+          isVip: me.isVip,
+          unlockedDrinks: Array.from(socket.data.unlockedDrinks),
           overflowedCommunity,
           nameFiltered,
           room: snap
@@ -841,15 +1295,18 @@ io.on('connection', (socket) => {
     return { room, me };
   }
 
-  // Movimiento en vivo de botellas / accesorios para que toda la sala vea cuando levantás una botella y cuando vuelve a su lugar
+  // Movimiento en vivo de botellas / accesorios (validando autorización VIP de botellas)
   socket.on('bar:bottleMove', (data) => {
     const { room, me } = getRoomAndMe();
     if (!room || !me || !data || !data.tool) return;
+    const tool = String(data.tool);
+    if (!ALLOWED_BAR_TOOLS.has(tool)) return;
+    if (VIP_ONLY_TOOLS.has(tool) && !socket.data.isVip) return;
 
     socket.to(room.id).emit('bar:bottleMoved', {
       actorId: me.id,
       actorName: me.name,
-      tool: String(data.tool),
+      tool,
       nx: Number(data.nx) || 0,
       ny: Number(data.ny) || 0,
       angle: Number(data.angle) || 0,
@@ -881,12 +1338,26 @@ io.on('connection', (socket) => {
     });
   });
 
+  // Sincronizar nivel de alcohol en sangre del jugador
+  socket.on('player:syncBac', (data) => {
+    const { room, me } = getRoomAndMe();
+    const clamped = Math.max(0, Math.min(3.5, Number(data && data.bac) || 0));
+    if (me) me.bac = clamped;
+    if (socket.data.userId) {
+      db.updateUserBac(socket.data.userId, clamped);
+    }
+    if (room && me) {
+      socket.to(room.id).emit('glass:updated', serializePlayer(me));
+    }
+  });
+
   socket.on('glass:syncSelf', (data) => {
     const { room, me } = getRoomAndMe();
     if (!room || !me || !data) return;
 
-    if (typeof data.drinkType === 'string' && ['fernet', 'tequila'].includes(data.drinkType)) {
-      me.drinkType = data.drinkType;
+    if (typeof data.drinkType === 'string' && ALL_VALID_DRINKS.has(data.drinkType)) {
+      // Validación estricta del lado del servidor: no se puede equipar un trago VIP sin haberlo desbloqueado
+      me.drinkType = canUseDrink(data.drinkType) ? data.drinkType : 'fernet';
     }
     if (typeof data.vesselMode === 'string' && ['glass', 'viajero'].includes(data.vesselMode)) {
       me.vesselMode = data.vesselMode;
@@ -901,6 +1372,14 @@ io.on('connection', (socket) => {
     if (typeof data.tequila === 'number') me.tequila = Math.max(0, Math.min(0.98, data.tequila));
     if (typeof data.hasSalt === 'boolean') me.hasSalt = data.hasSalt;
     if (typeof data.hasLime === 'boolean') me.hasLime = data.hasLime;
+    if (typeof data.gin === 'number') me.gin = Math.max(0, Math.min(0.98, data.gin));
+    if (typeof data.tonic === 'number') me.tonic = Math.max(0, Math.min(0.98, data.tonic));
+    if (typeof data.campari === 'number') me.campari = Math.max(0, Math.min(0.98, data.campari));
+    if (typeof data.orange === 'number') me.orange = Math.max(0, Math.min(0.98, data.orange));
+    if (typeof data.bac === 'number') {
+      me.bac = Math.max(0, Math.min(3.5, data.bac));
+      if (socket.data.userId) db.updateUserBac(socket.data.userId, me.bac);
+    }
 
     socket.to(room.id).emit('glass:updated', serializePlayer(me));
   });
@@ -1064,5 +1543,5 @@ setInterval(() => {
 }, 5000);
 
 server.listen(PORT, HOST, () => {
-  console.log(`🥂 Brindis (Fernet, Tequila & Leo Mattioli) corriendo en http://localhost:${PORT}`);
+  console.log(`🥂 Brindis corriendo en http://localhost:${PORT}`);
 });
