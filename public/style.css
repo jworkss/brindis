@@ -290,6 +290,174 @@ body {
   color: var(--text-muted);
 }
 
+.auth-donate-prompt {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(229, 83, 104, 0.16);
+  border: 1px solid rgba(235, 112, 126, 0.48);
+  color: #ffd8df;
+  font-size: 0.81rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.donate-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(116, 172, 223, 0.13);
+  border: 1px solid rgba(116, 172, 223, 0.3);
+  font-size: 0.78rem;
+  color: #cde6fc;
+}
+
+.donate-transfer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 250, 235, 0.12);
+}
+
+.donate-box-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fff1dc;
+}
+
+.wallet-details-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(20, 19, 17, 0.72);
+  border: 1px solid rgba(255, 250, 235, 0.14);
+}
+
+.wallet-detail-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.81rem;
+}
+
+.wd-label {
+  color: var(--text-secondary);
+  min-width: 82px;
+}
+
+.wd-val {
+  color: #fff5e4;
+}
+
+.wd-code {
+  flex: 1;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffe3a8;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.82rem;
+  user-select: all;
+}
+
+.copy-mini-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.copy-mini-btn:hover {
+  background: #3b3a32;
+  border-color: var(--border-hover);
+}
+
+.donation-report-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.donation-pending-banner {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(224, 177, 94, 0.16);
+  border: 1px solid rgba(224, 177, 94, 0.48);
+  color: #ffe7b8;
+  font-size: 0.79rem;
+  line-height: 1.35;
+}
+
+.external-don-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  background: #d95368;
+  border-color: #eb7082;
+  color: #ffffff;
+}
+
+.external-don-btn:hover {
+  background: #c74458;
+}
+
+.admin-donations-box {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(116, 172, 223, 0.1);
+  border: 1px solid rgba(116, 172, 223, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #d6ecff;
+}
+
+.admin-donations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-report-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(20, 19, 17, 0.65);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+}
+
+.admin-report-actions {
+  display: flex;
+  gap: 6px;
+}
+
 .modal-error.success-msg {
   background: rgba(76, 175, 80, 0.18);
   border-color: rgba(76, 175, 80, 0.48);
@@ -426,14 +594,22 @@ body {
   background: rgba(224, 177, 94, 0.28);
 }
 
-.nav-btn-vip {
-  background: linear-gradient(135deg, rgba(224, 177, 94, 0.26), rgba(217, 119, 87, 0.24));
-  border-color: rgba(224, 177, 94, 0.65);
-  color: #fff0cf;
+.nav-btn-vip,
+.nav-btn-donate {
+  background: linear-gradient(135deg, rgba(229, 83, 104, 0.28), rgba(217, 119, 87, 0.28));
+  border-color: rgba(235, 112, 126, 0.68);
+  color: #ffe8ec;
 }
 
-.nav-btn-vip:hover {
-  background: linear-gradient(135deg, rgba(224, 177, 94, 0.38), rgba(217, 119, 87, 0.34));
+.nav-btn-vip:hover,
+.nav-btn-donate:hover {
+  background: linear-gradient(135deg, rgba(229, 83, 104, 0.42), rgba(217, 119, 87, 0.38));
+}
+
+.nav-btn-donate.donor-active {
+  background: linear-gradient(135deg, rgba(224, 177, 94, 0.28), rgba(229, 83, 104, 0.26));
+  border-color: rgba(224, 177, 94, 0.68);
+  color: #fff2d6;
 }
 
 /* Contenedor Principal */

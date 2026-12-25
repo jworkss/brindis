@@ -30,7 +30,7 @@
     {
       id: 'gintonic',
       label: '🍸 Gin Tonic Botánico',
-      desc: 'Pack Mecenas · Copa ancha · Hielo, Gin azul, Tónica y lima',
+      desc: 'Donantes · Copa ancha · Hielo, Gin azul, Tónica y lima',
       vip: true,
       usesIce: true,
       metrics: { topW: 94, bottomW: 54, height: 144 }
@@ -38,20 +38,26 @@
     {
       id: 'campari',
       label: '🍹 Campari con Naranja',
-      desc: 'Pack Mecenas · Trago largo · Hielo, Campari rojo y exprimido',
+      desc: 'Donantes · Trago largo · Hielo, Campari rojo y exprimido',
       vip: true,
       usesIce: true,
       metrics: { topW: 86, bottomW: 64, height: 148 }
     }
   ];
 
-  // Lista blanca estricta en cliente antes de redirigir a pasarela de pago
+  // Lista blanca estricta en cliente antes de redirigir a enlaces oficiales de donación
   const ALLOWED_CHECKOUT_HOSTS = [
     'www.mercadopago.com.ar',
     'www.mercadopago.com',
     'mercadopago.com.ar',
     'mercadopago.com',
-    'checkout.stripe.com'
+    'checkout.stripe.com',
+    'www.matecito.co',
+    'matecito.co',
+    'checkout.ualabis.com.ar',
+    'ualabis.com.ar',
+    'pay.astropay.com',
+    'onetouch.astropay.com'
   ];
 
   function isSafeExternalCheckoutUrl(rawUrl) {
@@ -89,13 +95,15 @@
 
   const roomPill = document.getElementById('roomPill');
   const btnOpenAuthModal = document.getElementById('btnOpenAuthModal');
-  const btnOpenVipModal = document.getElementById('btnOpenVipModal');
+  const btnOpenDonateModal = document.getElementById('btnOpenDonateModal');
   const btnCopyRoom = document.getElementById('btnCopyRoom');
   const btnOpenRoomModal = document.getElementById('btnOpenRoomModal');
   const btnSoundToggle = document.getElementById('btnSoundToggle');
 
-  const authVipModal = document.getElementById('authVipModal');
-  const btnCloseAuthVip = document.getElementById('btnCloseAuthVip');
+  // Modal 1: Ingresar / Cuenta
+  const authModal = document.getElementById('authModal');
+  const btnCloseAuthModal = document.getElementById('btnCloseAuthModal');
+  const authDonatePromptBanner = document.getElementById('authDonatePromptBanner');
   const authLoggedOutBox = document.getElementById('authLoggedOutBox');
   const authLoggedInBox = document.getElementById('authLoggedInBox');
   const tabBtnLogin = document.getElementById('tabBtnLogin');
@@ -107,13 +115,34 @@
   const authProfileBadge = document.getElementById('authProfileBadge');
   const authProfileStatus = document.getElementById('authProfileStatus');
   const btnLogout = document.getElementById('btnLogout');
+  const authMessage = document.getElementById('authMessage');
+
+  // Modal 2: Enviar Donación
+  const donateModal = document.getElementById('donateModal');
+  const btnCloseDonateModal = document.getElementById('btnCloseDonateModal');
+  const donateActiveUserLabel = document.getElementById('donateActiveUserLabel');
   const vipPriceTag = document.getElementById('vipPriceTag');
   const vipAlreadyUnlockedMsg = document.getElementById('vipAlreadyUnlockedMsg');
-  const vipCheckoutActions = document.getElementById('vipCheckoutActions');
+  const donateSendOptionsBox = document.getElementById('donateSendOptionsBox');
+  const donWalletLabel = document.getElementById('donWalletLabel');
+  const donHolderValue = document.getElementById('donHolderValue');
+  const donAliasValue = document.getElementById('donAliasValue');
+  const btnCopyAlias = document.getElementById('btnCopyAlias');
+  const donCvuRow = document.getElementById('donCvuRow');
+  const donCvuValue = document.getElementById('donCvuValue');
+  const btnCopyCvu = document.getElementById('btnCopyCvu');
+  const donationPendingBanner = document.getElementById('donationPendingBanner');
+  const donationReportForm = document.getElementById('donationReportForm');
+  const inputDonationReceipt = document.getElementById('inputDonationReceipt');
+  const btnSubmitDonationReport = document.getElementById('btnSubmitDonationReport');
+  const btnDonateExternalLink = document.getElementById('btnDonateExternalLink');
   const btnPayMp = document.getElementById('btnPayMp');
   const btnPayStripe = document.getElementById('btnPayStripe');
   const btnPayDevDemo = document.getElementById('btnPayDevDemo');
-  const authVipMessage = document.getElementById('authVipMessage');
+  const adminDonationsBox = document.getElementById('adminDonationsBox');
+  const btnRefreshAdminDonations = document.getElementById('btnRefreshAdminDonations');
+  const adminDonationsList = document.getElementById('adminDonationsList');
+  const donateMessage = document.getElementById('donateMessage');
 
   const drinkDropdown = document.getElementById('drinkDropdown');
   const drinkDropdownBtn = document.getElementById('drinkDropdownBtn');
@@ -431,9 +460,12 @@
     isCommunity: true,
     roomMax: 10,
 
-    // Cuenta de usuario, desbloqueos VIP y medios de pago
+    // Cuenta de usuario, estado de donación y opciones de envío
     user: null,
+    isAdmin: false,
     isVip: false,
+    pendingDonationReport: null,
+    pendingOpenDonateAfterLogin: false,
     unlockedDrinks: new Set(['fernet', 'tequila']),
     freeResetsLeft: 1,
     authTabMode: 'login',
@@ -441,8 +473,16 @@
       mpConfigured: false,
       stripeConfigured: false,
       devDemoAllowed: false,
-      priceArs: 2500,
-      priceUsdCents: 299
+      priceArs: 2000,
+      priceUsdCents: 250,
+      donationDestination: {
+        walletLabel: 'Ualá / Prex / AstroPay',
+        alias: '',
+        cvu: '',
+        holder: 'Jay',
+        suggestedArs: 2000,
+        externalUrl: ''
+      }
     },
 
     // Contador de alcohol en sangre (g/L)
@@ -692,13 +732,13 @@
     bacEffectHint.textContent = info.hint;
 
     if (state.isVip) {
-      btnBacReset.textContent = '💧 Agua / Café (∞ VIP)';
+      btnBacReset.textContent = '💧 Agua / Café (∞)';
       btnBacReset.classList.remove('exhausted');
     } else if (state.freeResetsLeft > 0) {
       btnBacReset.textContent = `💧 ${state.freeResetsLeft} Reset Gratis`;
       btnBacReset.classList.remove('exhausted');
     } else {
-      btnBacReset.textContent = '🔒 Reset usado · VIP';
+      btnBacReset.textContent = '❤️ Donar · Reset ∞';
       btnBacReset.classList.add('exhausted');
     }
   }
@@ -727,23 +767,123 @@
     return { dx, dy, angleWobble };
   }
 
-  // ---------- Autenticación de Usuarios y Modal VIP ----------
-  function showAuthVipFeedback(msg, isSuccess = false) {
+  // ---------- Autenticación Separada (Modal Ingresar) y Flujo de Donación (Modal Donar) ----------
+  function showAuthFeedback(msg, isSuccess = false) {
     if (!msg) {
-      authVipMessage.classList.add('hidden');
+      authMessage.classList.add('hidden');
       return;
     }
-    authVipMessage.textContent = msg;
-    authVipMessage.classList.toggle('success-msg', isSuccess);
-    authVipMessage.classList.remove('hidden');
+    authMessage.textContent = msg;
+    authMessage.classList.toggle('success-msg', isSuccess);
+    authMessage.classList.remove('hidden');
   }
 
-  function applyAuthUserToState(userObj, guestFreeResets = null, paymentsCfg = null) {
+  function showDonateFeedback(msg, isSuccess = false) {
+    if (!msg) {
+      donateMessage.classList.add('hidden');
+      return;
+    }
+    donateMessage.textContent = msg;
+    donateMessage.classList.toggle('success-msg', isSuccess);
+    donateMessage.classList.remove('hidden');
+  }
+
+  function renderDonationDestinationUI() {
+    const dest = (state.payments && state.payments.donationDestination) || {};
+    const suggested = Number(dest.suggestedArs || state.payments.priceArs || 2000);
+    vipPriceTag.textContent = `Sugerido: $${suggested.toLocaleString('es-AR')} ARS (o a voluntad)`;
+    donWalletLabel.textContent = dest.walletLabel || 'Ualá / Prex / AstroPay';
+    donHolderValue.textContent = dest.holder || 'Jay';
+    donAliasValue.textContent = dest.alias || 'consultar.alias.oficial';
+
+    if (dest.cvu) {
+      donCvuValue.textContent = dest.cvu;
+      donCvuRow.classList.remove('hidden');
+    } else {
+      donCvuRow.classList.add('hidden');
+    }
+
+    if (dest.externalUrl && isSafeExternalCheckoutUrl(dest.externalUrl)) {
+      btnDonateExternalLink.href = dest.externalUrl;
+      btnDonateExternalLink.classList.remove('hidden');
+    } else {
+      btnDonateExternalLink.classList.add('hidden');
+    }
+
+    btnPayMp.classList.toggle('hidden', !state.payments.mpConfigured);
+    btnPayStripe.classList.toggle('hidden', !state.payments.stripeConfigured);
+    btnPayDevDemo.classList.toggle('hidden', !state.payments.devDemoAllowed || state.isVip);
+
+    if (state.pendingDonationReport && !state.isVip) {
+      donationPendingBanner.textContent = `⏳ Ya registramos tu aviso de donación (${state.pendingDonationReport.receiptRef}). En cuanto se confirme en la billetera se activan tus tragos automáticamente.`;
+      donationPendingBanner.classList.remove('hidden');
+    } else {
+      donationPendingBanner.classList.add('hidden');
+    }
+  }
+
+  async function loadAdminPendingDonations() {
+    if (!state.isAdmin) {
+      adminDonationsBox.classList.add('hidden');
+      return;
+    }
+    adminDonationsBox.classList.remove('hidden');
+    const { ok, data } = await csrfFetch('/api/donations/admin/pending');
+    if (!ok || !data.ok) return;
+
+    const list = data.reports || [];
+    if (list.length === 0) {
+      adminDonationsList.innerHTML = '<span class="modal-hint">No hay avisos pendientes de acreditar.</span>';
+      return;
+    }
+
+    adminDonationsList.innerHTML = '';
+    list.forEach((rep) => {
+      const row = document.createElement('div');
+      row.className = 'admin-report-item';
+      row.innerHTML = `
+        <div>
+          <strong>@${escapeHtml(rep.displayName)}</strong>
+          <span class="modal-hint"> · Ref: ${escapeHtml(rep.receiptRef)}</span>
+        </div>
+        <div class="admin-report-actions">
+          <button type="button" class="copy-mini-btn btn-approve">✅ Acreditar</button>
+          <button type="button" class="copy-mini-btn btn-reject">✕</button>
+        </div>
+      `;
+      row.querySelector('.btn-approve').addEventListener('click', async () => {
+        const res = await csrfFetch('/api/donations/admin/decide', {
+          method: 'POST',
+          body: JSON.stringify({ orderId: rep.orderId, action: 'approve' })
+        });
+        if (res.ok && res.data.ok) {
+          showDonateFeedback(`✅ Donación acreditada para @${rep.displayName}.`, true);
+          loadAdminPendingDonations();
+          refreshAuthStatus();
+        }
+      });
+      row.querySelector('.btn-reject').addEventListener('click', async () => {
+        const res = await csrfFetch('/api/donations/admin/decide', {
+          method: 'POST',
+          body: JSON.stringify({ orderId: rep.orderId, action: 'reject' })
+        });
+        if (res.ok && res.data.ok) {
+          loadAdminPendingDonations();
+        }
+      });
+      adminDonationsList.appendChild(row);
+    });
+  }
+
+  function applyAuthUserToState(userObj, guestFreeResets = null, paymentsCfg = null, extraMeta = {}) {
     if (paymentsCfg) {
       state.payments = { ...state.payments, ...paymentsCfg };
-      const usdFormatted = (state.payments.priceUsdCents / 100).toFixed(2);
-      vipPriceTag.textContent = `$${state.payments.priceArs.toLocaleString('es-AR')} ARS / $${usdFormatted} USD`;
-      btnPayDevDemo.classList.toggle('hidden', !state.payments.devDemoAllowed);
+    }
+    if (typeof extraMeta.isAdmin === 'boolean') {
+      state.isAdmin = extraMeta.isAdmin;
+    }
+    if (extraMeta.pendingDonationReport !== undefined) {
+      state.pendingDonationReport = extraMeta.pendingDonationReport;
     }
 
     state.user = userObj || null;
@@ -755,36 +895,41 @@
         state.bac = userObj.bacLevel;
       }
 
-      btnOpenAuthModal.textContent = `${state.isVip ? '👑' : '👤'} ${userObj.displayName}`;
-      btnOpenVipModal.textContent = state.isVip ? '👑 VIP Activo' : '👑 Más Tragos';
+      btnOpenAuthModal.textContent = `👤 ${userObj.displayName}`;
+      btnOpenDonateModal.textContent = state.isVip ? '❤️ Donante' : '❤️ Donar';
+      btnOpenDonateModal.classList.toggle('donor-active', state.isVip);
+      donateActiveUserLabel.textContent = `@${userObj.displayName}`;
 
       authLoggedOutBox.classList.add('hidden');
       authLoggedInBox.classList.remove('hidden');
-      authProfileBadge.textContent = `${state.isVip ? '👑' : '👤'} @${userObj.displayName}`;
+      authProfileBadge.textContent = `${state.isVip ? '❤️' : '👤'} @${userObj.displayName}`;
       authProfileStatus.textContent = state.isVip
-        ? 'Pack Mecenas activo · Todos los tragos y resets ilimitados'
-        : `Cuenta activa · ${state.freeResetsLeft} reset gratis disponible`;
+        ? 'Donación activa · Todos los tragos y resets ilimitados'
+        : `Sesión iniciada · ${state.freeResetsLeft} reset gratis disponible`;
     } else {
+      state.isAdmin = false;
       state.isVip = false;
+      state.pendingDonationReport = null;
       state.unlockedDrinks = new Set(['fernet', 'tequila']);
       if (typeof guestFreeResets === 'number') {
         state.freeResetsLeft = guestFreeResets;
       }
 
       btnOpenAuthModal.textContent = '👤 Ingresar';
-      btnOpenVipModal.textContent = '👑 Más Tragos';
+      btnOpenDonateModal.textContent = '❤️ Donar';
+      btnOpenDonateModal.classList.remove('donor-active');
 
       authLoggedOutBox.classList.remove('hidden');
       authLoggedInBox.classList.add('hidden');
 
-      // Si tenía puesto un trago VIP y cerró sesión, volver a Fernet
       if (!state.unlockedDrinks.has(state.drinkType)) {
         switchDrinkType('fernet');
       }
     }
 
     vipAlreadyUnlockedMsg.classList.toggle('hidden', !state.isVip);
-    vipCheckoutActions.classList.toggle('hidden', state.isVip);
+    donationReportForm.classList.toggle('hidden', state.isVip);
+    renderDonationDestinationUI();
     renderDrinkDropdownOptions();
     updateBacUI();
   }
@@ -793,7 +938,10 @@
     try {
       const { ok, data } = await csrfFetch('/api/auth/me');
       if (ok && data.ok) {
-        applyAuthUserToState(data.user, data.guestFreeResetsLeft, data.payments);
+        applyAuthUserToState(data.user, data.guestFreeResetsLeft, data.payments, {
+          isAdmin: data.isAdmin,
+          pendingDonationReport: data.pendingDonationReport
+        });
       }
     } catch {
       // continuar en modo invitado
@@ -805,26 +953,57 @@
     const isLogin = mode === 'login';
     tabBtnLogin.classList.toggle('active', isLogin);
     tabBtnRegister.classList.toggle('active', !isLogin);
-    btnAuthSubmit.textContent = isLogin ? 'Ingresar con mi usuario' : 'Crear usuario e ingresar';
+    btnAuthSubmit.textContent = isLogin ? 'Iniciar sesión' : 'Crear usuario e ingresar';
     authPassword.autocomplete = isLogin ? 'current-password' : 'new-password';
-    showAuthVipFeedback('');
+    showAuthFeedback('');
   }
 
   tabBtnLogin.addEventListener('click', () => setAuthTab('login'));
   tabBtnRegister.addEventListener('click', () => setAuthTab('register'));
 
-  function openAuthVipModal(defaultTab = 'login', promptMsg = '') {
+  // Abrir modal EXCLUSIVO de Ingreso / Cuenta
+  function openAuthOnlyModal(defaultTab = 'login', forDonation = false, customMsg = '') {
+    state.pendingOpenDonateAfterLogin = Boolean(forDonation);
+    authDonatePromptBanner.classList.toggle('hidden', !forDonation);
     setAuthTab(defaultTab);
-    showAuthVipFeedback(promptMsg, false);
-    authVipModal.classList.remove('hidden');
+    showAuthFeedback(customMsg, false);
+    donateModal.classList.add('hidden');
+    authModal.classList.remove('hidden');
     if (!state.user) authUsername.focus();
   }
 
-  btnOpenAuthModal.addEventListener('click', () => openAuthVipModal('login'));
-  btnOpenVipModal.addEventListener('click', () => openAuthVipModal('register'));
-  btnCloseAuthVip.addEventListener('click', () => authVipModal.classList.add('hidden'));
-  authVipModal.addEventListener('click', (e) => {
-    if (e.target === authVipModal) authVipModal.classList.add('hidden');
+  // Abrir modal INDEPENDIENTE de Donación (si no inició sesión antes, pide iniciar sesión primero y luego abre Donar)
+  function requestOpenDonateFlow(promptMsg = '') {
+    if (!state.user) {
+      openAuthOnlyModal('login', true, promptMsg);
+      return;
+    }
+    authModal.classList.add('hidden');
+    renderDonationDestinationUI();
+    showDonateFeedback(promptMsg, false);
+    donateModal.classList.remove('hidden');
+    if (state.isAdmin) {
+      loadAdminPendingDonations();
+    }
+  }
+
+  btnOpenAuthModal.addEventListener('click', () => openAuthOnlyModal('login', false));
+  btnOpenDonateModal.addEventListener('click', () => requestOpenDonateFlow(''));
+
+  btnCloseAuthModal.addEventListener('click', () => {
+    state.pendingOpenDonateAfterLogin = false;
+    authModal.classList.add('hidden');
+  });
+  authModal.addEventListener('click', (e) => {
+    if (e.target === authModal) {
+      state.pendingOpenDonateAfterLogin = false;
+      authModal.classList.add('hidden');
+    }
+  });
+
+  btnCloseDonateModal.addEventListener('click', () => donateModal.classList.add('hidden'));
+  donateModal.addEventListener('click', (e) => {
+    if (e.target === donateModal) donateModal.classList.add('hidden');
   });
 
   authForm.addEventListener('submit', async (e) => {
@@ -841,20 +1020,33 @@
         body: JSON.stringify({ username, password })
       });
       if (!ok || !data.ok) {
-        showAuthVipFeedback(data.error || 'No se pudo iniciar sesión.');
+        showAuthFeedback(data.error || 'No se pudo iniciar sesión.');
         return;
       }
 
       authPassword.value = '';
       localStorage.setItem('fernet_glass_name', data.user.displayName);
-      applyAuthUserToState(data.user, null, data.payments);
-      showAuthVipFeedback(`¡Bienvenido, ${data.user.displayName}! Tu sesión está activa.`, true);
+      applyAuthUserToState(data.user, null, data.payments, {
+        isAdmin: data.isAdmin,
+        pendingDonationReport: data.pendingDonationReport
+      });
 
-      // Reconectar Socket.IO para que el handshake tome de inmediato la cookie HttpOnly firmada
+      // Reconectar Socket.IO para que tome de inmediato la cookie HttpOnly firmada
       socket.disconnect();
       socket.connect();
+
+      // Si había tocado "❤️ Donar" antes de iniciar sesión, pasamos directo a la ventana de enviar donación
+      if (state.pendingOpenDonateAfterLogin) {
+        state.pendingOpenDonateAfterLogin = false;
+        authModal.classList.add('hidden');
+        requestOpenDonateFlow('');
+        showDonateFeedback(`¡Sesión iniciada como @${data.user.displayName}! Ya podés enviar tu donación abajo.`, true);
+      } else {
+        showAuthFeedback(`¡Hola, ${data.user.displayName}! Tu sesión está activa.`, true);
+        setTimeout(() => authModal.classList.add('hidden'), 650);
+      }
     } catch {
-      showAuthVipFeedback('Error de conexión con el servidor.');
+      showAuthFeedback('Error de conexión con el servidor.');
     } finally {
       btnAuthSubmit.disabled = false;
     }
@@ -864,25 +1056,85 @@
     await csrfFetch('/api/auth/logout', { method: 'POST' });
     applyAuthUserToState(null, 0, null);
     await refreshAuthStatus();
-    showAuthVipFeedback('Cerraste tu sesión.', true);
+    showAuthFeedback('Cerraste tu sesión.', true);
+    donateModal.classList.add('hidden');
     socket.disconnect();
     socket.connect();
   });
 
-  async function startSecureCheckout(provider) {
+  btnCopyAlias.addEventListener('click', async () => {
+    const aliasTxt = donAliasValue.textContent.trim();
+    try {
+      await navigator.clipboard.writeText(aliasTxt);
+      btnCopyAlias.textContent = '✅ Copiado';
+      setTimeout(() => {
+        btnCopyAlias.textContent = '📋 Copiar';
+      }, 2000);
+    } catch {
+      window.prompt('Copiá el Alias oficial para enviar tu donación:', aliasTxt);
+    }
+  });
+
+  btnCopyCvu.addEventListener('click', async () => {
+    const cvuTxt = donCvuValue.textContent.trim();
+    try {
+      await navigator.clipboard.writeText(cvuTxt);
+      btnCopyCvu.textContent = '✅ Copiado';
+      setTimeout(() => {
+        btnCopyCvu.textContent = '📋 Copiar';
+      }, 2000);
+    } catch {
+      window.prompt('Copiá el CVU oficial para enviar tu donación:', cvuTxt);
+    }
+  });
+
+  donationReportForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
     if (!state.user) {
-      showAuthVipFeedback('Primero ingresá o creá tu usuario arriba para vincular los tragos a tu cuenta.');
-      authUsername.focus();
+      requestOpenDonateFlow('');
       return;
     }
-    showAuthVipFeedback('Generando enlace de pago cifrado en pasarela oficial...', true);
+    const receiptRef = inputDonationReceipt.value.trim();
+    if (!receiptRef) return;
+
+    btnSubmitDonationReport.disabled = true;
+    try {
+      const { ok, data } = await csrfFetch('/api/donations/report', {
+        method: 'POST',
+        body: JSON.stringify({ receiptRef })
+      });
+      if (!ok || !data.ok) {
+        showDonateFeedback(data.error || 'No se pudo registrar el aviso.');
+        return;
+      }
+      inputDonationReceipt.value = '';
+      state.pendingDonationReport = data.report;
+      renderDonationDestinationUI();
+      showDonateFeedback(
+        '❤️ ¡Gracias! Registramos tu aviso de transferencia. Apenas se verifique en la billetera se activan tus beneficios.',
+        true
+      );
+      if (state.isAdmin) loadAdminPendingDonations();
+    } finally {
+      btnSubmitDonationReport.disabled = false;
+    }
+  });
+
+  btnRefreshAdminDonations.addEventListener('click', () => loadAdminPendingDonations());
+
+  async function startSecureCheckout(provider) {
+    if (!state.user) {
+      requestOpenDonateFlow('');
+      return;
+    }
+    showDonateFeedback('Generando enlace cifrado en pasarela oficial...', true);
     const { ok, data } = await csrfFetch('/api/payments/create-checkout', {
       method: 'POST',
       body: JSON.stringify({ provider, sku: 'pack_mecenas' })
     });
 
     if (!ok || !data.ok) {
-      showAuthVipFeedback(data.error || 'Esa pasarela aún no tiene credenciales configuradas en el servidor.');
+      showDonateFeedback(data.error || 'Esa pasarela no está habilitada en el servidor.');
       return;
     }
 
@@ -892,7 +1144,7 @@
     }
 
     if (!isSafeExternalCheckoutUrl(data.checkoutUrl)) {
-      showAuthVipFeedback('Alerta de seguridad: se bloqueó una URL de pago no oficial.');
+      showDonateFeedback('Alerta de seguridad: se bloqueó una URL externa no oficial.');
       return;
     }
 
@@ -904,27 +1156,25 @@
 
   btnPayDevDemo.addEventListener('click', async () => {
     if (!state.user) {
-      showAuthVipFeedback('Primero creá o ingresá con un usuario arriba para probar el desbloqueo.');
-      authUsername.focus();
+      requestOpenDonateFlow('');
       return;
     }
     const { ok, data } = await csrfFetch('/api/payments/dev-simulate', { method: 'POST' });
     if (!ok || !data.ok) {
-      showAuthVipFeedback(data.error || 'No se pudo simular el pago.');
+      showDonateFeedback(data.error || 'No se pudo simular la donación.');
       return;
     }
     applyAuthUserToState(data.user);
     sfx.playToastCheer();
-    showAuthVipFeedback('👑 ¡Pack Mecenas activado! Ya podés elegir Gin Tonic, Campari y resets ilimitados.', true);
-    setSubtitle('👑 ¡Nuevos tragos desbloqueados en tu menú desplegable: Gin Tonic Botánico y Campari con Naranja!');
+    showDonateFeedback('❤️ ¡Donación acreditada! Ya tenés desbloqueados Gin Tonic, Campari y resets ilimitados.', true);
+    setSubtitle('❤️ ¡Gracias por tu donación! Nuevos tragos desbloqueados: Gin Tonic Botánico y Campari con Naranja.');
   });
 
   // Botón de 1 Reset Gratuito del Alcoholímetro
   btnBacReset.addEventListener('click', async () => {
     if (!state.isVip && state.freeResetsLeft <= 0) {
-      openAuthVipModal(
-        state.user ? 'login' : 'register',
-        'Ya usaste tu 1 reset gratuito. Desbloqueá el Pack Mecenas para tener resets ilimitados y más tragos.'
+      requestOpenDonateFlow(
+        'Ya usaste tu 1 reset gratuito. Con una donación desbloqueás resets ilimitados y más tragos.'
       );
       return;
     }
@@ -939,10 +1189,7 @@
       if (data && data.needsUpgrade) {
         state.freeResetsLeft = 0;
         updateBacUI();
-        openAuthVipModal(
-          state.user ? 'login' : 'register',
-          data.error || 'Ya usaste tu 1 reset gratuito.'
-        );
+        requestOpenDonateFlow(data.error || 'Ya usaste tu 1 reset gratuito.');
       }
       return;
     }
@@ -1007,8 +1254,8 @@
       let badgeHtml = '';
       if (drink.vip) {
         badgeHtml = unlocked
-          ? '<span class="vip-open-pill">👑 VIP</span>'
-          : '<span class="vip-lock-pill">🔒 Desbloquear</span>';
+          ? '<span class="vip-open-pill">❤️ Donante</span>'
+          : '<span class="vip-lock-pill">❤️ Con donación</span>';
       }
 
       btn.innerHTML = `
@@ -1018,9 +1265,8 @@
       btn.addEventListener('click', () => {
         closeDrinkDropdown();
         if (!unlocked) {
-          openAuthVipModal(
-            state.user ? 'login' : 'register',
-            `Desbloqueá "${drink.label}" y resets ilimitados con el Pack Mecenas.`
+          requestOpenDonateFlow(
+            `Desbloqueá "${drink.label}" y resets ilimitados haciendo una donación.`
           );
           return;
         }
@@ -1063,7 +1309,7 @@
   function switchDrinkType(nextType) {
     if (state.drinkType === nextType) return;
     if (!isDrinkUnlocked(nextType)) {
-      openAuthVipModal(state.user ? 'login' : 'register');
+      requestOpenDonateFlow('');
       return;
     }
 
@@ -1248,7 +1494,7 @@
     if (user) {
       applyAuthUserToState(user);
       sfx.playToastCheer();
-      setSubtitle('👑 ¡Pago verificado! Ya tenés desbloqueados Gin Tonic, Campari con Naranja y resets ilimitados.');
+      setSubtitle('❤️ ¡Donación acreditada! Ya tenés desbloqueados Gin Tonic, Campari con Naranja y resets ilimitados.');
     }
   });
 
@@ -2998,7 +3244,7 @@
   }
 
   function drawMaskingTapeLabel(name, isMine, isSmallShot = false, isVip = false) {
-    const labelText = `${isVip ? '👑 ' : ''}${String(name || 'Vaso').slice(0, isSmallShot ? 9 : 11)}`;
+    const labelText = `${isVip ? '❤️ ' : ''}${String(name || 'Vaso').slice(0, isSmallShot ? 9 : 11)}`;
 
     if (isSmallShot) {
       ctx.save();

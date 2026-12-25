@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>Brindis — Fernet, Tequila, Tragos VIP &amp; Leo Mattioli</title>
+  <title>Brindis — Fernet, Tequila, Tragos &amp; Leo Mattioli</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -65,18 +65,21 @@
     </div>
   </div>
 
-  <!-- Modal de Usuario + Compra Segura de Más Tragos (Pack Mecenas) -->
-  <div id="authVipModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authVipModalTitle">
-    <div class="modal-card modal-card-wide">
+  <!-- Modal 1 (Exclusivo): Ingresar / Crear Usuario -->
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card">
       <div class="modal-header-row">
-        <h2 id="authVipModalTitle">Cuenta &amp; Tragos VIP</h2>
-        <button id="btnCloseAuthVip" type="button" class="icon-close-btn" title="Cerrar">✕</button>
+        <h2 id="authModalTitle">Tu cuenta en Brindis</h2>
+        <button id="btnCloseAuthModal" type="button" class="icon-close-btn" title="Cerrar">✕</button>
       </div>
 
-      <!-- Bloque 1: Ingresar / Crear Cuenta (o Perfil Activo) -->
+      <div id="authDonatePromptBanner" class="auth-donate-prompt hidden">
+        ❤️ Iniciá sesión o creá tu usuario primero para poder enviar tu donación y activar los beneficios en tu cuenta.
+      </div>
+
       <div id="authLoggedOutBox" class="modal-block">
         <div class="auth-tabs" role="tablist">
-          <button id="tabBtnLogin" type="button" class="auth-tab active">🔑 Ingresar</button>
+          <button id="tabBtnLogin" type="button" class="auth-tab active">🔑 Iniciar sesión</button>
           <button id="tabBtnRegister" type="button" class="auth-tab">✨ Crear usuario</button>
         </div>
 
@@ -100,77 +103,162 @@
             />
           </div>
           <button id="btnAuthSubmit" type="submit" class="modal-btn primary-btn">
-            Ingresar con mi usuario
+            Iniciar sesión
           </button>
           <span class="modal-hint">
-            Tu usuario guarda tus tragos desbloqueados, tu insignia y tu alcoholímetro.
+            Es opcional para entrar a las salas, y necesario si querés donar para desbloquear más tragos.
           </span>
         </form>
       </div>
 
-      <div id="authLoggedInBox" class="auth-profile-strip hidden">
-        <div class="auth-profile-meta">
-          <span id="authProfileBadge" class="auth-user-pill">👤 Usuario</span>
-          <span id="authProfileStatus" class="modal-hint">Cuenta gratuita · 1 reset gratis</span>
+      <div id="authLoggedInBox" class="modal-block hidden">
+        <div class="auth-profile-strip">
+          <div class="auth-profile-meta">
+            <span id="authProfileBadge" class="auth-user-pill">👤 Usuario</span>
+            <span id="authProfileStatus" class="modal-hint">Cuenta gratuita · 1 reset gratis</span>
+          </div>
+          <button id="btnLogout" type="button" class="modal-btn">Cerrar sesión</button>
         </div>
-        <button id="btnLogout" type="button" class="modal-btn">Salir</button>
       </div>
 
-      <hr class="modal-sep" />
-
-      <!-- Bloque 2: Desbloquear Más Tragos & Resets Ilimitados -->
-      <div class="vip-showcase-card">
-        <div class="vip-header-line">
-          <span class="vip-crown-tag">👑 PACK MECENAS</span>
-          <span id="vipPriceTag" class="vip-price-tag">$2.500 ARS / $2.99 USD</span>
-        </div>
-        <p class="vip-desc">
-          Sumá nuevos tragos a tu barra personal y ayudá a mantener las salas de Brindis en línea:
-        </p>
-        <ul class="vip-perks-list">
-          <li>🍸 <strong>Gin Tonic Botánico</strong> (copa ancha, Gin azul, Agua Tónica con burbujas y lima)</li>
-          <li>🍹 <strong>Campari con Naranja</strong> (vaso trago largo, hielo, Campari intenso y exprimido)</li>
-          <li>💧 <strong>Resets ilimitados</strong> del alcoholímetro para despejarte cuando quieras</li>
-          <li>👑 <strong>Insignia Mecenas</strong> dorada en la cinta de tu vaso visible para toda la sala</li>
-        </ul>
-
-        <div id="vipAlreadyUnlockedMsg" class="vip-unlocked-banner hidden">
-          ✅ ¡Ya tenés todos los tragos VIP y resets ilimitados activos en tu cuenta!
-        </div>
-
-        <div id="vipCheckoutActions" class="vip-checkout-actions">
-          <button id="btnPayMp" type="button" class="modal-btn mp-pay-btn">
-            💳 Pagar seguro con Mercado Pago
-          </button>
-          <button id="btnPayStripe" type="button" class="modal-btn stripe-pay-btn">
-            🌎 Pagar con Tarjeta (Stripe)
-          </button>
-          <button id="btnPayDevDemo" type="button" class="modal-btn dev-pay-btn hidden">
-            🧪 Simular compra aprobada (Solo Modo Local Dev)
-          </button>
-        </div>
-
-        <p class="security-footnote">
-          🔒 <strong>Compra protegida:</strong> el pago se procesa únicamente en el checkout oficial HTTPS de Mercado Pago o Stripe con verificación criptográfica de billetera. Brindis nunca pide ni guarda datos de tarjetas.
-        </p>
-      </div>
-
-      <div id="authVipMessage" class="modal-error hidden" role="alert"></div>
+      <div id="authMessage" class="modal-error hidden" role="alert"></div>
     </div>
   </div>
 
-  <!-- Barra superior limpia y adaptable a celular/tablet -->
+  <!-- Modal 2 (Independiente): Enviar Donación (solo abre con sesión iniciada) -->
+  <div id="donateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="donateModalTitle">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header-row">
+        <h2 id="donateModalTitle">❤️ Enviar una Donación</h2>
+        <button id="btnCloseDonateModal" type="button" class="icon-close-btn" title="Cerrar">✕</button>
+      </div>
+
+      <div class="donate-account-pill">
+        <span>Sesión activa:</span>
+        <strong id="donateActiveUserLabel">@usuario</strong>
+      </div>
+
+      <div class="vip-showcase-card">
+        <div class="vip-header-line">
+          <span class="vip-crown-tag">❤️ BENEFICIOS DE DONANTE</span>
+          <span id="vipPriceTag" class="vip-price-tag">Sugerido: $2.000 ARS (a voluntad)</span>
+        </div>
+        <p class="vip-desc">
+          Con tu donación ayudás a mantener las salas en línea y desbloqueás en tu usuario:
+        </p>
+        <ul class="vip-perks-list">
+          <li>🍸 <strong>Gin Tonic Botánico</strong> (copa ancha, Gin azul, Agua Tónica con burbujas y lima)</li>
+          <li>🍹 <strong>Campari con Naranja</strong> (vaso largo, hielo, Campari rojo intenso y exprimido)</li>
+          <li>💧 <strong>Resets ilimitados</strong> del alcoholímetro para despejarte cuando quieras</li>
+          <li>❤️ <strong>Insignia Donante</strong> destacada en la cinta de tu vaso en toda la sala</li>
+        </ul>
+
+        <div id="vipAlreadyUnlockedMsg" class="vip-unlocked-banner hidden">
+          ✅ ¡Ya tenés tu donación activa! Todos los tragos y resets ilimitados están habilitados en tu cuenta.
+        </div>
+
+        <!-- Opciones para enviar el pago de la donación -->
+        <div id="donateSendOptionsBox" class="donate-transfer-box">
+          <div class="donate-box-title">
+            <span>📲 Enviar donación por transferencia (<span id="donWalletLabel">Ualá / Prex / AstroPay</span>)</span>
+          </div>
+          <p class="modal-hint">
+            Podés transferir desde <strong>Ualá, Prex, AstroPay, MODO o cualquier banco/billetera</strong> en pesos sin comisiones:
+          </p>
+
+          <div class="wallet-details-card">
+            <div class="wallet-detail-row">
+              <span class="wd-label">Titular:</span>
+              <strong id="donHolderValue" class="wd-val">Jay</strong>
+            </div>
+            <div class="wallet-detail-row">
+              <span class="wd-label">Alias oficial:</span>
+              <code id="donAliasValue" class="wd-code">configurar.en.env</code>
+              <button id="btnCopyAlias" type="button" class="copy-mini-btn">📋 Copiar</button>
+            </div>
+            <div id="donCvuRow" class="wallet-detail-row hidden">
+              <span class="wd-label">CVU / CBU:</span>
+              <code id="donCvuValue" class="wd-code"></code>
+              <button id="btnCopyCvu" type="button" class="copy-mini-btn">📋 Copiar</button>
+            </div>
+          </div>
+
+          <div id="donationPendingBanner" class="donation-pending-banner hidden"></div>
+
+          <form id="donationReportForm" class="donation-report-form">
+            <label class="modal-label" for="inputDonationReceipt">
+              ¿Ya enviaste la donación? Informá tu comprobante o nombre para activarla:
+            </label>
+            <div class="modal-inline-row">
+              <input
+                id="inputDonationReceipt"
+                type="text"
+                maxlength="64"
+                placeholder="Ej: Comprobante #84920 o mi nombre en Ualá/Prex"
+                autocomplete="off"
+                required
+              />
+              <button id="btnSubmitDonationReport" type="submit" class="modal-btn primary-btn">
+                📨 Avisar envío
+              </button>
+            </div>
+          </form>
+
+          <!-- Botones opcionales si en el servidor se configura un link externo o pasarela automática -->
+          <div id="vipCheckoutActions" class="vip-checkout-actions">
+            <a
+              id="btnDonateExternalLink"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="modal-btn external-don-btn hidden"
+            >
+              💝 Ir al enlace directo de donación
+            </a>
+            <button id="btnPayMp" type="button" class="modal-btn mp-pay-btn hidden">
+              💳 Donar con Mercado Pago
+            </button>
+            <button id="btnPayStripe" type="button" class="modal-btn stripe-pay-btn hidden">
+              🌎 Donar desde el exterior (Tarjeta / Stripe)
+            </button>
+            <button id="btnPayDevDemo" type="button" class="modal-btn dev-pay-btn hidden">
+              🧪 Simular donación acreditada (Solo Modo Local Dev)
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel exclusivo para el Administrador (Jay) para acreditar transferencias recibidas en su Ualá/Prex/AstroPay -->
+        <div id="adminDonationsBox" class="admin-donations-box hidden">
+          <div class="admin-box-header">
+            <strong>🛡️ Avisos de donación pendientes de acreditar</strong>
+            <button id="btnRefreshAdminDonations" type="button" class="copy-mini-btn">↻ Actualizar</button>
+          </div>
+          <div id="adminDonationsList" class="admin-donations-list">
+            <span class="modal-hint">No hay avisos pendientes.</span>
+          </div>
+        </div>
+
+        <p class="security-footnote">
+          🔒 <strong>Donación segura:</strong> el Alias/CVU se sirve firmado desde el servidor para impedir desvíos a otras billeteras, y Brindis nunca te pide datos de tarjetas ni claves.
+        </p>
+      </div>
+
+      <div id="donateMessage" class="modal-error hidden" role="alert"></div>
+    </div>
+  </div>
+
+  <!-- Barra superior limpia con botón de Ingresar y botón independiente de Donar -->
   <header class="topbar">
     <div class="topbar-left">
       <span class="brand-name">Brindis</span>
       <span id="roomPill" class="badge-room">🌐 Sala: comunitaria-1 (1/10)</span>
     </div>
     <div class="topbar-right">
-      <button id="btnOpenAuthModal" class="nav-btn" type="button" title="Ingresar o crear tu usuario">
+      <button id="btnOpenAuthModal" class="nav-btn" type="button" title="Iniciar sesión o crear tu usuario">
         👤 Ingresar
       </button>
-      <button id="btnOpenVipModal" class="nav-btn nav-btn-vip" type="button" title="Comprar más tragos y apoyar el proyecto">
-        👑 Más Tragos
+      <button id="btnOpenDonateModal" class="nav-btn nav-btn-donate" type="button" title="Hacer una donación para desbloquear más tragos">
+        ❤️ Donar
       </button>
       <button id="btnOpenRoomModal" class="nav-btn nav-btn-accent" type="button">
         ✏️ Nombre / Salas

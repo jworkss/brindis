@@ -467,10 +467,19 @@ function getOrIssueGuestId(req, res) {
   return gid;
 }
 
+function isUserAdmin(user) {
+  if (!user || !user.username) return false;
+  const rawAdmin = process.env.ADMIN_USERNAME;
+  if (IS_PROD && !rawAdmin) return false;
+  const expected = String(rawAdmin || 'jay').trim().toLowerCase();
+  return Boolean(expected) && user.username.toLowerCase() === expected;
+}
+
 function getPaymentCapabilities() {
   const mpConfigured = Boolean(process.env.MP_ACCESS_TOKEN);
   const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY);
   const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
+  const donationDestination = paySec.getPinnedDonationDestination();
   return {
     mpConfigured,
     stripeConfigured,
@@ -478,7 +487,8 @@ function getPaymentCapabilities() {
     sku: product.sku,
     title: product.title,
     priceArs: product.priceArs,
-    priceUsdCents: product.priceUsdCents
+    priceUsdCents: product.priceUsdCents,
+    donationDestination
   };
 }
 
@@ -706,7 +716,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, rooms: rooms.size });
     }
 
-    // ---------- Estado de Sesión, Reset Gratis y Medios de Pago ----------
+    // ---------- Estado de Sesión, Reset Gratis y Configuración de Donación ----------
     if (pathname === '/api/auth/me' && req.method === 'GET') {
       const { user } = getAuthSession(req.headers.cookie);
       let guestFreeResetsLeft = 1;
@@ -718,6 +728,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         user: user || null,
+        isAdmin: isUserAdmin(user),
+        pendingDonationReport: user ? db.getUserPendingDonationReport(user.id) : null,
         guestFreeResetsLeft,
         payments: getPaymentCapabilities()
       });
@@ -765,6 +777,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, {
         ok: true,
         user: created.user,
+        isAdmin: isUserAdmin(created.user),
+        pendingDonationReport: null,
         payments: getPaymentCapabilities()
       });
     }
@@ -789,6 +803,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         user: auth.user,
+        isAdmin: isUserAdmin(auth.user),
+        pendingDonationReport: db.getUserPendingDonationReport(auth.user.id),
         payments: getPaymentCapabilities()
       });
     }
@@ -838,13 +854,85 @@ const server = http.createServer(async (req, res) => {
           ok: false,
           needsUpgrade: true,
           error:
-            'Ya usaste tu 1 reset gratuito. Ingresá con un usuario y desbloqueá el Pack Mecenas para resets ilimitados y más tragos.'
+            'Ya usaste tu 1 reset gratuito. Iniciá sesión y hacé una donación para desbloquear resets ilimitados y más tragos.'
         });
       }
 
       guestResetsUsedByGid.add(gid);
       guestResetsUsedByIp.add(ipHash);
       return sendJson(res, 200, { ok: true, freeResetsLeft: 0, isVip: false });
+    }
+
+    // ---------- Informar Donación Enviada por Transferencia (Ualá / Prex / AstroPay) ----------
+    if (pathname === '/api/donations/report' && req.method === 'POST') {
+      if (!paySec.verifyCsrfRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+      }
+      if (!payLimiter.allow(ip)) {
+        return sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Esperá un minuto.' });
+      }
+
+      const { user } = getAuthSession(req.headers.cookie);
+      if (!user) {
+        return sendJson(res, 401, {
+          ok: false,
+          needsLogin: true,
+          error: 'Iniciá sesión primero para registrar tu donación.'
+        });
+      }
+      if (user.isVip) {
+        return sendJson(res, 200, { ok: true, alreadyVip: true, user });
+      }
+
+      const body = await readJsonBody(req);
+      const reported = db.reportManualDonation({
+        userId: user.id,
+        receiptRef: body.receiptRef,
+        amountArs: body.amountArs
+      });
+      if (!reported.ok) {
+        return sendJson(res, 400, reported);
+      }
+
+      return sendJson(res, 200, reported);
+    }
+
+    // ---------- Panel Admin: Listar y Acreditar Donaciones Recibidas ----------
+    if (pathname === '/api/donations/admin/pending' && req.method === 'GET') {
+      const { user } = getAuthSession(req.headers.cookie);
+      if (!isUserAdmin(user)) {
+        return sendJson(res, 403, { ok: false, error: 'Acceso reservado al administrador.' });
+      }
+      return sendJson(res, 200, { ok: true, reports: db.listReportedDonations() });
+    }
+
+    if (pathname === '/api/donations/admin/decide' && req.method === 'POST') {
+      if (!paySec.verifyCsrfRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+      }
+      const { user } = getAuthSession(req.headers.cookie);
+      if (!isUserAdmin(user)) {
+        return sendJson(res, 403, { ok: false, error: 'Acceso reservado al administrador.' });
+      }
+
+      const body = await readJsonBody(req);
+      const orderId = String(body.orderId || '');
+      const action = String(body.action || '');
+      if (!orderId) return sendJson(res, 400, { ok: false, error: 'Falta orderId.' });
+
+      if (action === 'approve') {
+        const approved = db.approveReportedDonationByOrderId(orderId);
+        if (!approved.ok) return sendJson(res, 404, approved);
+        notifyUserVipUnlocked(approved.userId, approved.user);
+        return sendJson(res, 200, { ok: true, reports: db.listReportedDonations() });
+      }
+
+      if (action === 'reject') {
+        db.rejectReportedDonationByOrderId(orderId);
+        return sendJson(res, 200, { ok: true, reports: db.listReportedDonations() });
+      }
+
+      return sendJson(res, 400, { ok: false, error: 'Acción inválida.' });
     }
 
     // ---------- Crear Checkout Seguro (Mercado Pago / Stripe, sin tocar tarjetas ni permitir túneles) ----------

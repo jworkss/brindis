@@ -8,21 +8,27 @@ const { URL } = require('url');
 const PRODUCTS_CATALOG = Object.freeze({
   pack_mecenas: Object.freeze({
     sku: 'pack_mecenas',
-    title: 'Pack Mecenas Brindis (Tragos VIP + Resets Ilimitados + Insignia)',
-    priceArs: Number(process.env.PACK_PRICE_ARS) || 2500,
-    priceUsdCents: Number(process.env.PACK_PRICE_USD_CENTS) || 299
+    title: 'Donación Brindis (Tragos Desbloqueados + Resets Ilimitados + Insignia)',
+    priceArs: Number(process.env.SUGGESTED_DONATION_ARS || process.env.PACK_PRICE_ARS) || 2000,
+    priceUsdCents: Number(process.env.PACK_PRICE_USD_CENTS) || 250
   })
 });
 
 /**
- * Lista blanca estricta de dominios oficiales de pago para impedir redirecciones o túneles a billeteras falsas.
+ * Lista blanca estricta de dominios oficiales para impedir redirecciones o túneles a billeteras falsas.
  */
 const OFFICIAL_CHECKOUT_HOSTS = [
   'www.mercadopago.com.ar',
   'www.mercadopago.com',
   'mercadopago.com.ar',
   'mercadopago.com',
-  'checkout.stripe.com'
+  'checkout.stripe.com',
+  'www.matecito.co',
+  'matecito.co',
+  'checkout.ualabis.com.ar',
+  'ualabis.com.ar',
+  'pay.astropay.com',
+  'onetouch.astropay.com'
 ];
 
 function isAllowedCheckoutUrl(rawUrl) {
@@ -35,6 +41,30 @@ function isAllowedCheckoutUrl(rawUrl) {
   } catch {
     return false;
   }
+}
+
+/**
+ * Datos oficiales de la billetera personal de donaciones (Ualá / Prex / AstroPay) fijados en el servidor.
+ * Nunca se leen ni modifican desde parámetros del cliente, evitando túneles o suplantación de Alias/CVU.
+ */
+function getPinnedDonationDestination() {
+  const walletLabel = String(process.env.DONATION_WALLET_LABEL || 'Ualá / Prex / AstroPay').trim();
+  const alias = String(process.env.DONATION_ALIAS || '').trim();
+  const cvu = String(process.env.DONATION_CVU || '').replace(/\s+/g, '');
+  const holder = String(process.env.DONATION_HOLDER || 'Jay').trim();
+  const suggestedArs = PRODUCTS_CATALOG.pack_mecenas.priceArs;
+  const rawExtUrl = String(process.env.DONATION_EXTERNAL_URL || '').trim();
+  const externalUrl = rawExtUrl && isAllowedCheckoutUrl(rawExtUrl) ? rawExtUrl : '';
+
+  return Object.freeze({
+    walletLabel,
+    alias,
+    cvu,
+    holder,
+    suggestedArs,
+    externalUrl,
+    hasDirectTransfer: Boolean(alias || cvu)
+  });
 }
 
 // ---------- Cabeceras de Seguridad HTTP (CSP, Anti-Clickjacking, HSTS) ----------
@@ -400,6 +430,7 @@ function verifyStripeWebhook({ headers, rawBody }) {
 module.exports = {
   PRODUCTS_CATALOG,
   isAllowedCheckoutUrl,
+  getPinnedDonationDestination,
   applySecurityHeaders,
   verifyCsrfRequest,
   SlidingRateLimiter,

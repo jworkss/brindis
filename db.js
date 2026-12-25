@@ -261,7 +261,7 @@ function consumeBacReset(userId) {
     return {
       ok: false,
       needsUpgrade: true,
-      error: 'Ya usaste tu 1 reset gratuito. Desbloqueá el Pack Mecenas para resets ilimitados y tragos VIP.'
+      error: 'Ya usaste tu 1 reset gratuito. Con una donación desbloqueás resets ilimitados y todos los tragos.'
     };
   }
 
@@ -372,6 +372,197 @@ function approveTransactionAndGrantVip({ orderId, providerPaymentId, collectorVe
   return { ok: true, userId: tx.user_id, user: formatPublicUser(u) };
 }
 
+function extractReceiptLabel(providerPaymentId) {
+  const raw = String(providerPaymentId || '');
+  const parts = raw.split(':');
+  return parts.length >= 3 ? parts.slice(2).join(':') : raw;
+}
+
+function getUserPendingDonationReport(userId) {
+  if (!userId) return null;
+  if (db) {
+    const row = db
+      .prepare(
+        `SELECT id, provider_payment_id, amount_cents, created_at
+         FROM transactions
+         WHERE user_id = ? AND status = 'reported'
+         ORDER BY created_at DESC LIMIT 1`
+      )
+      .get(userId);
+    if (!row) return null;
+    return {
+      orderId: row.id,
+      receiptRef: extractReceiptLabel(row.provider_payment_id),
+      amountArs: Math.round((row.amount_cents || 0) / 100),
+      createdAt: row.created_at
+    };
+  }
+
+  const store = readJsonStore();
+  const row = store.transactions
+    .filter((t) => t.user_id === userId && t.status === 'reported')
+    .sort((a, b) => b.created_at - a.created_at)[0];
+  if (!row) return null;
+  return {
+    orderId: row.id,
+    receiptRef: extractReceiptLabel(row.provider_payment_id),
+    amountArs: Math.round((row.amount_cents || 0) / 100),
+    createdAt: row.created_at
+  };
+}
+
+function reportManualDonation({ userId, receiptRef, amountArs }) {
+  const cleanRef = String(receiptRef || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim()
+    .slice(0, 64);
+  if (cleanRef.length < 3) {
+    return {
+      ok: false,
+      error: 'Ingresá el número de comprobante o el nombre de quien envió la transferencia.'
+    };
+  }
+
+  const existing = getUserPendingDonationReport(userId);
+  if (existing) {
+    return {
+      ok: true,
+      alreadyReported: true,
+      report: existing
+    };
+  }
+
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const storedPaymentRef = `ref:${id.slice(0, 8)}:${cleanRef}`;
+  const amountCents = Math.max(100, Math.round((Number(amountArs) || 2000) * 100));
+
+  if (db) {
+    db.prepare(
+      `INSERT INTO transactions (id, user_id, sku, provider, provider_payment_id, amount_cents, currency, collector_verified, status, created_at)
+       VALUES (?, ?, 'donacion_brindis', 'transferencia_directa', ?, ?, 'ARS', 0, 'reported', ?)`
+    ).run(id, userId, storedPaymentRef, amountCents, now);
+  } else {
+    const store = readJsonStore();
+    store.transactions.push({
+      id,
+      user_id: userId,
+      sku: 'donacion_brindis',
+      provider: 'transferencia_directa',
+      provider_payment_id: storedPaymentRef,
+      amount_cents: amountCents,
+      currency: 'ARS',
+      collector_verified: 0,
+      status: 'reported',
+      created_at: now,
+      approved_at: null
+    });
+    writeJsonStore(store);
+  }
+
+  return {
+    ok: true,
+    report: {
+      orderId: id,
+      receiptRef: cleanRef,
+      amountArs: Math.round(amountCents / 100),
+      createdAt: now
+    }
+  };
+}
+
+function listReportedDonations() {
+  if (db) {
+    const rows = db
+      .prepare(
+        `SELECT t.id, t.user_id, t.provider_payment_id, t.amount_cents, t.created_at, u.username, u.display_name
+         FROM transactions t
+         JOIN users u ON u.id = t.user_id
+         WHERE t.status = 'reported'
+         ORDER BY t.created_at ASC`
+      )
+      .all();
+    return rows.map((r) => ({
+      orderId: r.id,
+      userId: r.user_id,
+      username: r.username,
+      displayName: r.display_name,
+      receiptRef: extractReceiptLabel(r.provider_payment_id),
+      amountArs: Math.round((r.amount_cents || 0) / 100),
+      createdAt: r.created_at
+    }));
+  }
+
+  const store = readJsonStore();
+  return store.transactions
+    .filter((t) => t.status === 'reported')
+    .map((t) => {
+      const u = store.users.find((x) => x.id === t.user_id);
+      return {
+        orderId: t.id,
+        userId: t.user_id,
+        username: u ? u.username : 'usuario',
+        displayName: u ? u.display_name : 'Usuario',
+        receiptRef: extractReceiptLabel(t.provider_payment_id),
+        amountArs: Math.round((t.amount_cents || 0) / 100),
+        createdAt: t.created_at
+      };
+    });
+}
+
+function approveReportedDonationByOrderId(orderId) {
+  if (db) {
+    const tx = db.prepare("SELECT * FROM transactions WHERE id = ? AND status = 'reported'").get(orderId);
+    if (!tx) return { ok: false, error: 'Aviso de donación no encontrado o ya procesado.' };
+    const now = Date.now();
+    db.exec('BEGIN');
+    try {
+      db.prepare(
+        `UPDATE transactions
+         SET status = 'approved', collector_verified = 1, approved_at = ?
+         WHERE id = ?`
+      ).run(now, orderId);
+      db.prepare('UPDATE users SET is_vip = 1, unlocked_drinks = ? WHERE id = ?').run(
+        JSON.stringify(VIP_DRINKS),
+        tx.user_id
+      );
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+    return { ok: true, userId: tx.user_id, user: getUserById(tx.user_id) };
+  }
+
+  const store = readJsonStore();
+  const tx = store.transactions.find((t) => t.id === orderId && t.status === 'reported');
+  if (!tx) return { ok: false, error: 'Aviso de donación no encontrado o ya procesado.' };
+  tx.status = 'approved';
+  tx.collector_verified = 1;
+  tx.approved_at = Date.now();
+  const u = store.users.find((x) => x.id === tx.user_id);
+  if (u) {
+    u.is_vip = 1;
+    u.unlocked_drinks = JSON.stringify(VIP_DRINKS);
+  }
+  writeJsonStore(store);
+  return { ok: true, userId: tx.user_id, user: formatPublicUser(u) };
+}
+
+function rejectReportedDonationByOrderId(orderId) {
+  if (db) {
+    db.prepare("UPDATE transactions SET status = 'rejected' WHERE id = ? AND status = 'reported'").run(orderId);
+    return { ok: true };
+  }
+  const store = readJsonStore();
+  const tx = store.transactions.find((t) => t.id === orderId && t.status === 'reported');
+  if (tx) {
+    tx.status = 'rejected';
+    writeJsonStore(store);
+  }
+  return { ok: true };
+}
+
 module.exports = {
   DEFAULT_DRINKS,
   VIP_DRINKS,
@@ -384,5 +575,10 @@ module.exports = {
   updateUserBac,
   consumeBacReset,
   createPendingTransaction,
-  approveTransactionAndGrantVip
+  approveTransactionAndGrantVip,
+  getUserPendingDonationReport,
+  reportManualDonation,
+  listReportedDonations,
+  approveReportedDonationByOrderId,
+  rejectReportedDonationByOrderId
 };
