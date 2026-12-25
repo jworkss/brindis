@@ -1,0 +1,15 @@
+{
+  "name": "barra-fernet-felices-fiestas",
+  "version": "2.0.0",
+  "description": "Barra fernetera multijugador en tiempo real con salas de hasta 15 personas, vasos con nombre y música de Leo Mattioli / YouTube. Jay les desea felices fiestas.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.4"
+  }
+}

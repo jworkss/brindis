@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Barra Fernetera — Jay les desea felices fiestas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Fondo nocturno de patio con lucecitas festivas -->
+  <canvas id="ambientCanvas" aria-hidden="true"></canvas>
+
+  <!-- Modal opcional (oculto al inicio) para cambiar nombre, entrar a otra sala o poner contraseña -->
+  <div id="joinModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-top-row">
+        <h2 id="modalTitle" class="modal-greeting">Nombre y Salas</h2>
+        <button id="btnCloseModal" type="button" class="btn-close-modal" title="Cerrar">✕</button>
+      </div>
+      <p id="modalSubtitle" class="modal-subtitle">
+        El nombre es opcional (si lo dejás vacío se asigna uno automático). Podés quedarte en tu sala, pasar a otra o crear una privada con contraseña.
+      </p>
+
+      <form id="joinForm" class="join-form" autocomplete="off">
+        <!-- Nombre opcional + guardado rápido sin cambiar de sala -->
+        <label class="field-label" for="inputPlayerName">Tu nombre en el vaso (opcional)</label>
+        <div class="inline-name-row">
+          <input
+            id="inputPlayerName"
+            type="text"
+            maxlength="16"
+            placeholder="Opcional (ej: Jay, Sofi...)"
+          />
+          <button id="btnSaveNameOnly" type="button" class="btn-secondary-inline" title="Cambiar solo mi nombre en la sala actual">
+            ✏️ Solo nombre
+          </button>
+        </div>
+
+        <hr class="modal-divider" />
+
+        <!-- Salas abiertas + botón rápido a Sala General -->
+        <div class="active-rooms-wrap">
+          <div class="rooms-header-row">
+            <span class="rooms-caption">Salas activas (clic para elegir):</span>
+            <button id="btnQuickGeneral" type="button" class="btn-link-general">
+              🌐 Ir a Sala General libre
+            </button>
+          </div>
+          <div id="activeRoomsList" class="rooms-chips"></div>
+        </div>
+
+        <!-- Nombre de sala a unirse o crear -->
+        <label class="field-label" for="inputRoomId">Unirse o crear sala</label>
+        <input
+          id="inputRoomId"
+          type="text"
+          maxlength="28"
+          placeholder="Ej: general-1, amigos-jay, previa..."
+        />
+
+        <!-- Opción de sala privada con contraseña -->
+        <label id="privateToggleWrap" class="private-checkbox-row" for="chkPrivateRoom">
+          <input id="chkPrivateRoom" type="checkbox" />
+          <span>🔒 Sala privada (requiere contraseña para entrar)</span>
+        </label>
+
+        <div id="passwordFieldWrap" class="password-field-wrap hidden">
+          <label id="passwordFieldLabel" class="field-label" for="inputRoomPassword">
+            🔑 Contraseña de la sala
+          </label>
+          <input
+            id="inputRoomPassword"
+            type="password"
+            maxlength="32"
+            placeholder="Escribí la contraseña..."
+          />
+        </div>
+
+        <div id="joinError" class="join-error hidden"></div>
+
+        <div class="modal-actions-row">
+          <button id="btnCancelModal" type="button" class="btn-cancel-modal">Cancelar</button>
+          <button type="submit" class="btn-enter-bar">🥂 Entrar a la sala</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Barra superior de la sala -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="room-pill" id="roomBadge">🌐 Sala: #general-1 (1/15)</span>
+      <span class="servers-pill" id="serversBadge">🍾 Sirve: —</span>
+      <button id="btnInviteLink" type="button" class="pill-btn invite-btn" title="Copiar enlace directo a esta sala">
+        🔗 Copiar link de sala
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btnChangeRoom" type="button" class="pill-btn highlight-room-btn">
+        ✏️ Cambiar nombre / Unirse a sala
+      </button>
+      <button id="btnSoundToggle" type="button" class="pill-btn active" title="Activar o silenciar sonidos de hielos y bebida">
+        🔊 Sonidos barra
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Cartel principal festivo -->
+    <section class="festive-banner" aria-label="Saludo de fiestas">
+      <div class="festive-lights" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <h1>✨ Jay les desea felices fiestas ✨</h1>
+      <p id="roleInstruction" class="role-instruction">
+        Entrando a la sala general...
+      </p>
+    </section>
+
+    <!-- Notificación flotante de brindis / acciones en vivo -->
+    <div id="liveToastFeed" class="live-toast-feed" aria-live="polite">
+      🥂 ¡Bienvenidos a la barra fernetera!
+    </div>
+
+    <!-- Barra de madera compartida con todos los vasos con nombre (hasta 15) -->
+    <section class="bar-stage-card" aria-label="Barra de Fernet multijugador">
+      <canvas id="fernetCanvas" width="980" height="400"></canvas>
+
+      <!-- Controles personales de TU vaso y de encargado -->
+      <div class="my-glass-controls">
+        <div class="my-glass-status">
+          <span id="myRoleTag" class="role-tag">🥃 Tu vaso</span>
+          <span id="myRatioText" class="ratio-text">🧊 0 hielos · Vacío</span>
+          <span class="sep">·</span>
+          <span id="myVerdictText" class="verdict-text">Esperando un buen 70/30...</span>
+        </div>
+
+        <div class="controls-buttons">
+          <button id="btnDrink" type="button" class="action-btn primary-drink" disabled>
+            🥃 Tomar trago
+          </button>
+          <button id="btnToast" type="button" class="action-btn toast-btn">
+            🥂 ¡Brindar!
+          </button>
+          <button id="btnTiltMyGlass" type="button" class="action-btn" title="Incliná tu vaso a 45° para que no rebalse la espuma cuando te sirvan Coca">
+            📐 Inclinar 45°
+          </button>
+          <button id="btnToggleVessel" type="button" class="action-btn" title="Cambiar tu vaso entre vidrio y botella cortada">
+            🧴 Modo Viajero
+          </button>
+          <button id="btnAskServe" type="button" class="action-btn ask-btn">
+            🙋 ¡Servime!
+          </button>
+          <button id="btnPassServer" type="button" class="action-btn hidden" title="Pasarle las botellas a otro integrante de tu grupo de 3">
+            🔄 Pasar posta
+          </button>
+          <button id="btnEmptyGlass" type="button" class="action-btn subtle-btn" title="Vaciar mi vaso">
+            🫗 Vaciar
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Rockola compartida de la sala: Enlace de YouTube + Clásicos de Leo Mattioli -->
+    <section class="jukebox-section" aria-label="Rockola compartida de YouTube y Leo Mattioli">
+      <div class="jukebox-header">
+        <div class="jukebox-title-wrap">
+          <h2>📻 Rockola de la Sala · Leo Mattioli &amp; YouTube</h2>
+          <span class="sync-badge">● Sincronizada con la sala</span>
+        </div>
+
+        <form id="ytAddForm" class="yt-url-form" autocomplete="off">
+          <input
+            id="ytUrlInput"
+            type="text"
+            placeholder="🔗 Pegá un enlace de YouTube (https://youtu.be/...) o buscá un tema de Leo Mattioli..."
+            aria-label="Pegar enlace de YouTube o buscar canción"
+          />
+          <button type="submit" class="yt-add-btn">▶ Poner tema</button>
+        </form>
+      </div>
+
+      <div class="jukebox-grid">
+        <!-- Reproductor de YouTube -->
+        <div class="player-card">
+          <div class="video-frame-wrap">
+            <div id="ytPlayerContainer"></div>
+            <div id="playerOverlayHint" class="player-overlay-hint">
+              Hacé clic en Play ▶ para activar el audio de la sala en tu navegador
+            </div>
+          </div>
+
+          <div class="now-playing-info">
+            <div class="eq-and-label">
+              <div id="eqBars" class="eq-bars paused" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+              </div>
+              <span id="nowPlayingLabel" class="np-status">LISTO EN LA ROCKOLA</span>
+            </div>
+            <h3 id="nowPlayingTitle" class="np-title">Cargando clásicos de Leo Mattioli...</h3>
+            <p id="nowPlayingMeta" class="np-channel">YouTube</p>
+          </div>
+
+          <div class="player-controls">
+            <button id="btnPrevTrack" type="button" class="ctrl-btn" title="Tema anterior en la sala">⏮</button>
+            <button id="btnPlayPause" type="button" class="ctrl-btn ctrl-play">▶ Play / Sincronizar</button>
+            <button id="btnNextTrack" type="button" class="ctrl-btn" title="Siguiente tema en la sala">⏭</button>
+            <button id="btnMuteLocal" type="button" class="ctrl-btn" title="Silenciar música solo para mí">🔊</button>
+            <a
+              id="btnOpenYoutube"
+              href="https://www.youtube.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ctrl-btn yt-ext-link"
+              title="Abrir en YouTube"
+            >
+              ↗ YT
+            </a>
+          </div>
+        </div>
+
+        <!-- Lista de temas de Leo Mattioli + enlaces agregados por la sala -->
+        <div class="playlist-card">
+          <div id="trackList" class="track-list" role="list">
+            <div class="loading-tracks">Cargando lista de Leo Mattioli desde YouTube...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://www.youtube.com/iframe_api" async></script>
+  <script src="/app.js"></script>
+</body>
+</html>
