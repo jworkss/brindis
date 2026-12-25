@@ -2,17 +2,15 @@
   --bg-main: #21201c;
   --bg-elevated: #2b2a25;
   --bg-card: #272622;
-  --bg-input: #302f2a;
+  --bg-bar: #302f2a;
   --border-subtle: rgba(255, 250, 235, 0.11);
   --border-hover: rgba(255, 250, 235, 0.22);
   --text-primary: #ece9e0;
   --text-secondary: #a8a499;
   --text-muted: #7c786e;
-  --claude-coral: #d97757;
-  --claude-coral-soft: rgba(217, 119, 87, 0.16);
+  --accent-warm: #d97757;
+  --accent-warm-soft: rgba(217, 119, 87, 0.16);
   --fernet-gold: #d6a85a;
-  --fernet-green: #2c4a2e;
-  --coca-red: #d93829;
   --sky-arg: #74acdf;
 }
 
@@ -41,6 +39,162 @@ body {
   z-index: 0;
 }
 
+/* Modal minimalista de Nombre / Salas */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(18, 17, 15, 0.78);
+  backdrop-filter: blur(7px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.modal-backdrop.hidden {
+  display: none;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 430px;
+  background: var(--bg-card);
+  border: 1px solid rgba(255, 250, 235, 0.16);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+}
+
+.modal-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.modal-header-row h2 {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-weight: 400;
+  font-size: 1.65rem;
+  color: var(--text-primary);
+}
+
+.icon-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.icon-close-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.modal-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.modal-inline-row {
+  display: flex;
+  gap: 8px;
+}
+
+.modal-card input[type='text'] {
+  flex: 1;
+  width: 100%;
+  background: var(--bg-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  outline: none;
+  user-select: text;
+}
+
+.modal-card input[type='text']:focus {
+  border-color: rgba(217, 119, 87, 0.6);
+}
+
+.modal-hint {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.modal-sep {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 14px 0;
+}
+
+.modal-room-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.modal-btn {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.81rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.modal-btn:hover {
+  border-color: var(--border-hover);
+  background: #36352e;
+}
+
+.modal-btn.primary-btn {
+  background: var(--accent-warm);
+  border-color: var(--accent-warm);
+  color: #fff;
+  font-weight: 600;
+}
+
+.modal-btn.primary-btn:hover {
+  filter: brightness(1.08);
+}
+
+.subtle-full-btn {
+  width: 100%;
+  color: #b7d7f4;
+  background: rgba(116, 172, 223, 0.1);
+  border-color: rgba(116, 172, 223, 0.28);
+}
+
+.modal-error {
+  margin-top: 12px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(217, 56, 41, 0.16);
+  border: 1px solid rgba(217, 56, 41, 0.45);
+  color: #ffb8b0;
+  font-size: 0.8rem;
+}
+
+.modal-error.hidden {
+  display: none;
+}
+
 /* Barra superior */
 .topbar {
   position: relative;
@@ -59,26 +213,21 @@ body {
   display: flex;
   align-items: center;
   gap: 9px;
-}
-
-.claude-spark {
-  color: var(--claude-coral);
-  font-size: 1.35rem;
-  line-height: 1;
+  flex-wrap: wrap;
 }
 
 .brand-name {
   font-family: 'Instrument Serif', Georgia, serif;
-  font-size: 1.5rem;
+  font-size: 1.48rem;
   letter-spacing: 0.01em;
   color: var(--text-primary);
 }
 
-.badge-arg {
+.badge-room {
   font-size: 0.75rem;
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(116, 172, 223, 0.13);
+  background: rgba(116, 172, 223, 0.12);
   border: 1px solid rgba(116, 172, 223, 0.3);
   color: #b7d7f4;
   font-weight: 500;
@@ -112,7 +261,18 @@ body {
 .pill-btn.active {
   color: #f6dfd5;
   border-color: rgba(217, 119, 87, 0.55);
-  background: var(--claude-coral-soft);
+  background: var(--accent-warm-soft);
+}
+
+.highlight-pill {
+  color: #f3dfc1;
+  border-color: rgba(214, 168, 90, 0.42);
+  background: rgba(214, 168, 90, 0.12);
+}
+
+.copy-pill {
+  font-size: 0.76rem;
+  padding: 5px 10px;
 }
 
 /* Contenedor principal */
@@ -124,7 +284,6 @@ body {
   padding: 4px 16px 36px;
 }
 
-/* Saludo serif al estilo Claude */
 .hero-stage {
   position: relative;
 }
@@ -135,37 +294,26 @@ body {
   pointer-events: none;
 }
 
-.greeting-row {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.claude-asterisk {
-  animation: slowSpin 26s linear infinite;
-}
-
-@keyframes slowSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.jay-subtle-greeting {
+  display: inline-block;
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  color: #d6b98c;
+  opacity: 0.88;
+  margin-bottom: 2px;
 }
 
 .greeting-layer h1 {
   font-family: 'Instrument Serif', Georgia, serif;
   font-weight: 400;
-  font-size: clamp(2.1rem, 4vw, 2.85rem);
+  font-size: clamp(2.05rem, 4vw, 2.75rem);
   color: #efeae0;
   letter-spacing: -0.01em;
 }
 
 .greeting-sub {
   margin-top: 3px;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   color: var(--text-secondary);
 }
 
@@ -244,8 +392,8 @@ body {
   background: rgba(217, 119, 87, 0.35);
 }
 
-/* Escenario Canvas + Prompt Box acoplados */
-.stage-and-prompt {
+/* Escenario Canvas + Mesada minimalista acoplados */
+.stage-and-bar {
   position: relative;
   width: 100%;
 }
@@ -254,6 +402,7 @@ body {
   display: block;
   width: 100%;
   height: auto;
+  /* Se superpone 48px sobre la mesada para que la espuma chorree por el borde igual que en la v1 */
   margin-bottom: -48px;
   position: relative;
   z-index: 5;
@@ -265,144 +414,38 @@ body {
   cursor: grabbing;
 }
 
-.prompt-box {
+.bar-ledge-card {
   position: relative;
   z-index: 3;
-  background: var(--bg-input);
+  background: var(--bg-bar);
   border: 1px solid rgba(255, 250, 240, 0.15);
   border-radius: 18px;
-  padding: 16px 16px 12px;
+  padding: 20px 18px 16px;
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.36);
-  transition: border-color 0.2s ease;
 }
 
-.prompt-box:focus-within {
-  border-color: rgba(217, 119, 87, 0.5);
-}
-
-#promptInput {
-  width: 100%;
-  background: transparent;
-  border: none;
-  outline: none;
-  resize: none;
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 0.96rem;
-  line-height: 1.45;
-  user-select: text;
-}
-
-#promptInput::placeholder {
-  color: #8c887e;
-}
-
-.prompt-toolbar {
+.bar-ledge-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 8px;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.prompt-tools-left,
-.prompt-tools-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.icon-plus-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  border: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--text-secondary);
-  font-size: 1.15rem;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: all 0.15s ease;
-}
-
-.icon-plus-btn:hover {
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.model-pill {
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  padding: 4px 9px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.18);
-}
-
-.hint-inline {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.send-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  border: none;
-  background: var(--claude-coral);
-  color: #fff;
-  font-weight: 700;
-  font-size: 1rem;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: transform 0.14s ease, filter 0.14s ease;
-}
-
-.send-btn:hover {
-  filter: brightness(1.1);
-  transform: translateY(-1px);
-}
-
-.claudio-reply {
-  margin-top: 10px;
-  padding: 11px 15px;
-  border-radius: 13px;
-  background: rgba(217, 119, 87, 0.11);
-  border: 1px solid rgba(217, 119, 87, 0.3);
-  font-size: 0.87rem;
-  line-height: 1.45;
-  color: #f2e7df;
-}
-
-.claudio-reply.hidden {
-  display: none;
-}
-
-.below-prompt-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 6px 0;
-  font-size: 0.81rem;
-  color: var(--text-secondary);
   gap: 12px;
   flex-wrap: wrap;
 }
 
-.meta-dropdown {
-  color: var(--text-secondary);
+.hint-inline {
+  font-size: 0.77rem;
+  color: var(--text-muted);
 }
 
 .leo-quote {
+  font-size: 0.81rem;
   font-style: italic;
   color: #d6b694;
 }
 
-/* Rockola / Artefactos de Leo Mattioli */
-.artifacts-section {
-  margin-top: 22px;
+/* Rockola de Leo Mattioli */
+.jukebox-section {
+  margin-top: 20px;
   background: rgba(39, 38, 34, 0.78);
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
@@ -410,7 +453,7 @@ body {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 
-.artifacts-header {
+.jukebox-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -419,14 +462,14 @@ body {
   flex-wrap: wrap;
 }
 
-.artifacts-title-group {
+.jukebox-title-group {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
 }
 
-.artifacts-title-group h2 {
+.jukebox-title-group h2 {
   font-size: 0.96rem;
   font-weight: 600;
   color: var(--text-primary);
@@ -446,7 +489,7 @@ body {
   align-items: center;
   gap: 6px;
   flex: 1;
-  max-width: 360px;
+  max-width: 380px;
 }
 
 #ytSearchInput {
@@ -474,6 +517,7 @@ body {
   font-size: 0.8rem;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .yt-search-btn:hover {
@@ -564,7 +608,7 @@ body {
 .eq-bars span {
   width: 3px;
   height: 10px;
-  background: var(--claude-coral);
+  background: var(--accent-warm);
   border-radius: 2px;
   animation: eqBounce 0.7s ease-in-out infinite alternate;
 }
@@ -598,7 +642,7 @@ body {
   font-size: 0.68rem;
   letter-spacing: 0.08em;
   font-weight: 700;
-  color: var(--claude-coral);
+  color: var(--accent-warm);
 }
 
 .np-title {
@@ -645,8 +689,8 @@ body {
 
 .ctrl-play {
   flex: 1;
-  background: var(--claude-coral);
-  border-color: var(--claude-coral);
+  background: var(--accent-warm);
+  border-color: var(--accent-warm);
   color: #fff;
   font-weight: 600;
 }

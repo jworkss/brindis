@@ -1,13 +1,13 @@
-# 🥂 Barra Fernetera Multijugador — Jay les desea felices fiestas
+# 🥃 Fernet & Amigos · Leo Mattioli (Salas Online)
 
-Barra interactiva multijugador en tiempo real (**Node.js + Socket.IO**) para preparar y tomar Fernet con amigos escuchando clásicos de **Leo Mattioli** o pegando cualquier enlace de **YouTube**.
+Animación interactiva para preparar un Fernet 70/30 (con hielos, física de espuma, modo viajero con encendedor y chistes del catador) escuchando clásicos de **Leo Mattioli** extraídos de **YouTube**.
 
-## ✨ Características
-- **Ingreso directo sin nombre obligatorio:** Al abrir la página entrás automáticamente con un vaso asignado (`Invitado 1`, `Invitado 2`...) y podés cambiar tu nombre cuando quieras sin perder el fernet servido.
-- **Salas Generales con salto automático:** Todos ingresan primero a `#general-1` (máx. **15 personas**); al llenarse, los siguientes pasan automáticamente a `#general-2`, `#general-3`, etc.
-- **Salas personalizadas y Salas Privadas con contraseña:** Desde **`✏️ Cambiar nombre / Unirse a sala`** podés crear salas públicas o salas privadas protegidas con contraseña.
-- **Libertad total en la barra (60fps):** Podés mover tu vaso con tu nombre libremente en 2D por toda la pantalla, chocar vasos para brindar (`🥂`), servirte hielo, Fernet y Coca con física de espuma, inclinar a 45°, usar modo viajero con encendedor y revolver con el dedo. Además, 1 de cada 3 jugadores tiene rol de Barman y también puede servirle a los vasos de sus amigos.
-- **Rockola compartida:** Lista de clásicos de Leo Mattioli extraída de YouTube + campo para **pegar cualquier link de YouTube** (`youtube.com/watch?v=...` o `youtu.be/...`) sincronizado con toda la sala.
+## ✨ Características (rama `fernet-salas`)
+- **Estética minimalista y físicas a 60fps:** Movimiento libre 2D de tu vaso por todo el escenario, olas reales, espuma que rebalsa por el borde de la barra, mezcla con el dedo y saludo sutil *«✨ Jay les desea felices fiestas»*.
+- **Cada uno sirve únicamente su propio vaso:** Nadie puede arruinarte tu 70/30; ves en tiempo real los vasos con nombre de las demás personas de tu sala (máx. **10 personas por sala**) y podés chocar vasos para brindar (`🥂`).
+- **Salas Comunitarias auto-escalables:** Al entrar ingresás directo a `comunitaria-1`; cuando llega a 10 personas se abre automáticamente `comunitaria-2`, `comunitaria-3`, etc.
+- **Filtro de nombres ofensivos:** Activo automáticamente en todas las salas comunitarias (detecta insultos, variantes con números/símbolos y letras repetidas).
+- **Salas nuevas o por nombre conocido:** Desde **`✏️ Nombre / Salas`** cualquiera puede abrir una sala nueva o ingresar escribiendo el nombre de una sala existente (o compartiendo `/?sala=nombre`).
 
 ## 🚀 Correr en local
 ```bash
@@ -16,13 +16,5 @@ npm start
 ```
 Abrí `http://localhost:3000`.
 
-## 🌐 Cómo subirlo gratis a Internet (2 minutos)
-
-### Opción A: Render.com (Gratis y soporta Socket.IO directo)
-1. Subí esta carpeta a un repositorio de **GitHub**.
-2. Entrá a [render.com](https://render.com) → **New +** → **Web Service** y conectá tu repo.
-3. Render detecta automáticamente el archivo `render.yaml` (o poné **Build Command:** `npm install` y **Start Command:** `node server.js`).
-4. Dale **Deploy** y compartí el enlace con tus amigos.
-
-### Opción B: Railway.app / Fly.io / Koyeb
-- Incluye `Dockerfile` y escucha en `0.0.0.0` usando `process.env.PORT`, listo para desplegar sin cambios adicionales.
+## 🌐 Subir a Internet gratis
+Listo para desplegar directo desde GitHub en **Render.com** (incluye `render.yaml`) o **Railway / Fly.io** (incluye `Dockerfile`).

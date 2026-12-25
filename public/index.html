@@ -4,28 +4,86 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>Claudio IA — Armate un Fernet con Leo Mattioli</title>
+  <title>Barra Fernetera &amp; Leo Mattioli</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <!-- Partículas ambiente estilo nieve/brasitas de Claude -->
+  <!-- Partículas ambiente nocturnas suaves -->
   <canvas id="ambientCanvas" aria-hidden="true"></canvas>
 
-  <!-- Barra superior minimalista al estilo Claude -->
+  <!-- Modal minimalista para cambiar nombre del vaso o crear/ingresar a una sala -->
+  <div id="roomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="roomModalTitle">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h2 id="roomModalTitle">Tu vaso y salas</h2>
+        <button id="btnCloseModal" type="button" class="icon-close-btn" title="Cerrar">✕</button>
+      </div>
+
+      <!-- Cambiar nombre del vaso -->
+      <form id="nameForm" class="modal-block">
+        <label class="modal-label" for="inputGlassName">Nombre en tu vaso (opcional)</label>
+        <div class="modal-inline-row">
+          <input
+            id="inputGlassName"
+            type="text"
+            maxlength="16"
+            placeholder="Ej: Jay, Tincho, Sofi..."
+            autocomplete="off"
+          />
+          <button type="submit" class="modal-btn primary-btn">Guardar nombre</button>
+        </div>
+        <span class="modal-hint">En salas comunitarias hay filtro automático de nombres ofensivos.</span>
+      </form>
+
+      <hr class="modal-sep" />
+
+      <!-- Ingresar a sala conocida o abrir una nueva (máx. 10 por sala) -->
+      <div class="modal-block">
+        <label class="modal-label" for="inputCustomRoom">Salas (máx. 10 personas por sala)</label>
+        <input
+          id="inputCustomRoom"
+          type="text"
+          maxlength="28"
+          placeholder="Nombre de la sala (ej: previa-amigos)"
+          autocomplete="off"
+        />
+        <div class="modal-room-actions">
+          <button id="btnJoinKnownRoom" type="button" class="modal-btn">
+            🔑 Ingresar a sala
+          </button>
+          <button id="btnCreateNewRoom" type="button" class="modal-btn primary-btn">
+            ➕ Abrir sala nueva
+          </button>
+        </div>
+        <button id="btnGoCommunity" type="button" class="modal-btn subtle-full-btn">
+          🌐 Volver a Sala Comunitaria automática
+        </button>
+      </div>
+
+      <div id="modalError" class="modal-error hidden" role="alert"></div>
+    </div>
+  </div>
+
+  <!-- Barra superior minimalista -->
   <header class="topbar">
     <div class="topbar-left">
-      <span class="claude-spark" aria-hidden="true">✳</span>
-      <span class="brand-name">Claudio</span>
-      <span class="badge-arg">🇦🇷 Edición Procrastinación</span>
+      <span class="brand-name">Fernet &amp; Amigos</span>
+      <span id="roomPill" class="badge-room">🌐 Sala: comunitaria-1 (1/10)</span>
+      <button id="btnCopyRoom" type="button" class="pill-btn copy-pill" title="Copiar link de esta sala para compartir">
+        🔗 Compartir sala
+      </button>
     </div>
     <div class="topbar-right">
+      <button id="btnOpenRoomModal" class="pill-btn highlight-pill" type="button">
+        ✏️ Nombre / Salas
+      </button>
       <button id="btnVesselMode" class="pill-btn" type="button" title="Cambiar entre vaso de vidrio y botella cortada">
         🥃 Vaso de vidrio
       </button>
-      <button id="btnTiltGlass" class="pill-btn" type="button" title="Inclinar el vaso a 45° para que no rebalse la espuma (o clic derecho)">
+      <button id="btnTiltGlass" class="pill-btn" type="button" title="Inclinar tu vaso a 45° para que no rebalse la espuma (o clic derecho)">
         📐 Inclinar 45°
       </button>
       <button id="btnSoundToggle" class="pill-btn active" type="button" title="Activar o silenciar efectos de hielo, líquido y gas">
@@ -35,29 +93,17 @@
   </header>
 
   <main class="workspace">
-    <!-- Escenario físico apoyado exactamente sobre el borde superior del chat (como el muñeco de nieve de Anthropic) -->
+    <!-- Escenario físico con estética minimalista de la v1 y sin referencias a IA -->
     <section class="hero-stage" aria-label="Barra interactiva para preparar Fernet">
-      <!-- Saludo serif clásico de Claude detrás del escenario -->
       <div class="greeting-layer">
-        <div class="greeting-row">
-          <svg class="claude-asterisk" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
-            <g stroke="#d97757" stroke-width="3.2" stroke-linecap="round">
-              <line x1="18" y1="3" x2="18" y2="33" />
-              <line x1="3" y1="18" x2="33" y2="18" />
-              <line x1="7.4" y1="7.4" x2="28.6" y2="28.6" />
-              <line x1="28.6" y1="7.4" x2="7.4" y2="28.6" />
-              <line x1="11" y1="4.5" x2="25" y2="31.5" opacity="0.65" />
-              <line x1="4.5" y1="25" x2="31.5" y2="11" opacity="0.65" />
-            </g>
-          </svg>
-          <h1 id="greetingTitle">Buenas, fiera</h1>
-        </div>
+        <span class="jay-subtle-greeting">✨ Jay les desea felices fiestas</span>
+        <h1 id="greetingTitle">Buenas, fiera</h1>
         <p id="statusSubtitle" class="greeting-sub">
-          Arrastrá unos rolitos de hielo al vaso, serví el Fernet y tirale Coca despacito mientras canta el León.
+          Mové tu vaso libremente por donde quieras, arrastrá unos rolitos, serví el Fernet y tirale Coca mientras canta el León.
         </p>
       </div>
 
-      <!-- Píldora flotante con la proporción en vivo y veredicto -->
+      <!-- Píldora flotante con la proporción en vivo y los chistes del catador -->
       <div class="hud-bar">
         <div id="ratioBadge" class="ratio-badge">
           <span id="ratioNumbers">🧊 0 hielos · Vaso vacío</span>
@@ -65,75 +111,49 @@
           <span id="verdictText">Esperando esos rolitos...</span>
         </div>
         <div class="hud-actions">
+          <button id="btnToast" class="action-chip" type="button" title="Levantar tu vaso para brindar con la sala">
+            🥂 Brindar
+          </button>
           <button id="btnDrink" class="action-chip drink-chip" type="button" disabled>
             🥃 Tomar trago
           </button>
-          <button id="btnReset" class="action-chip" type="button" title="Volcar el vaso y preparar otro">
+          <button id="btnReset" class="action-chip" type="button" title="Volcar tu vaso y preparar otro">
             🫗 Tirar y armar otro
           </button>
         </div>
       </div>
 
-      <!-- Contenedor donde el Canvas interactivo se apoya y chorrea espuma sobre la caja del prompt -->
-      <div class="stage-and-prompt">
-        <canvas id="fernetCanvas" width="840" height="330"></canvas>
+      <!-- Canvas interactivo acoplado sobre la mesada para que la espuma chorree por el borde -->
+      <div class="stage-and-bar">
+        <canvas id="fernetCanvas" width="840" height="340"></canvas>
 
-        <!-- Caja de prompt idéntica a la de Claude -->
-        <form id="promptForm" class="prompt-box" autocomplete="off">
-          <textarea
-            id="promptInput"
-            rows="2"
-            placeholder="¿En qué te puedo ayudar hoy, campeón? (Bah, primero terminá de armar ese 70/30...)"
-          ></textarea>
-
-          <div class="prompt-toolbar">
-            <div class="prompt-tools-left">
-              <button
-                id="btnExcuse"
-                type="button"
-                class="icon-plus-btn"
-                title="Generar excusa laboral argentina"
-              >
-                +
-              </button>
-              <span class="model-pill">Claudio 4.5 Santafesino ▾</span>
-            </div>
-            <div class="prompt-tools-right">
-              <span id="fingerHint" class="hint-inline">Tip: pasá el cursor adentro del vaso para revolver con el dedo 👆</span>
-              <button type="submit" class="send-btn" title="Preguntarle a Claudio">
-                ↑
-              </button>
-            </div>
+        <div class="bar-ledge-card">
+          <div class="bar-ledge-row">
+            <span class="hint-inline">
+              Tip: arrastrá tu vaso libremente por toda la barra o pasá el cursor adentro para revolver con el dedo 👆
+            </span>
+            <span id="floatingQuote" class="leo-quote">«¡Ay amor! Qué lindo momento para un fernecito...»</span>
           </div>
-        </form>
-
-        <!-- Respuesta de Claudio si el usuario escribe en el chat -->
-        <div id="claudioReply" class="claudio-reply hidden" role="status"></div>
-
-        <!-- Fila inferior estilo "Project or folder v" de Claude -->
-        <div class="below-prompt-meta">
-          <span class="meta-dropdown">Proyectos o asados pendientes ▾</span>
-          <span id="floatingQuote" class="leo-quote">«¡Ay amor! Qué lindo día para no laburar...»</span>
         </div>
       </div>
     </section>
 
-    <!-- Sección estilo "Recent artifacts" de Claude convertida en la Rockola de Leo Mattioli sacada de YouTube -->
-    <section class="artifacts-section" aria-label="Listado de temas de Leo Mattioli desde YouTube">
-      <div class="artifacts-header">
-        <div class="artifacts-title-group">
-          <h2>🦁 Artefactos recientes · Rockola de Leo Mattioli</h2>
+    <!-- Rockola de Leo Mattioli sacada de YouTube -->
+    <section class="jukebox-section" aria-label="Listado de temas de Leo Mattioli desde YouTube">
+      <div class="jukebox-header">
+        <div class="jukebox-title-group">
+          <h2>🦁 Rockola de Leo Mattioli · YouTube</h2>
           <span id="ytSourceBadge" class="yt-source-badge">● Cargando temas desde YouTube...</span>
         </div>
 
-        <form id="ytSearchForm" class="yt-search-form">
+        <form id="ytSearchForm" class="yt-search-form" autocomplete="off">
           <input
             id="ytSearchInput"
             type="text"
             placeholder="Buscar otro tema de Leo en YouTube o pegar link..."
-            aria-label="Buscar tema de Leo Mattioli en YouTube"
+            aria-label="Buscar tema de Leo Mattioli o pegar link de YouTube"
           />
-          <button type="submit" class="yt-search-btn">Buscar</button>
+          <button type="submit" class="yt-search-btn">Buscar / Poner</button>
         </form>
       </div>
 
@@ -186,6 +206,7 @@
     </section>
   </main>
 
+  <script src="/socket.io/socket.io.js"></script>
   <script src="https://www.youtube.com/iframe_api" async></script>
   <script src="/app.js"></script>
 </body>

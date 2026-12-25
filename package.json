@@ -1,9 +1,15 @@
 {
-  "name": "claudio-fernet-mattioli",
-  "version": "1.0.0",
-  "description": "Animación interactiva estilo Claude/Anthropic versión Argentina: preparate un Fernet escuchando a Leo Mattioli desde YouTube",
+  "name": "fernet-mattioli-salas",
+  "version": "1.1.0",
+  "description": "Armate un Fernet escuchando a Leo Mattioli desde YouTube, con salas comunitarias y privadas por nombre (máx. 10 personas).",
   "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "start": "node server.js"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.4"
   }
 }
