@@ -302,17 +302,69 @@ body {
   line-height: 1.35;
 }
 
+.donate-meta-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
 .donate-account-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 10px;
   padding: 5px 11px;
   border-radius: 999px;
   background: rgba(116, 172, 223, 0.13);
   border: 1px solid rgba(116, 172, 223, 0.3);
   font-size: 0.78rem;
   color: #cde6fc;
+}
+
+.integrity-seal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(76, 175, 80, 0.14);
+  border: 1px solid rgba(76, 175, 80, 0.42);
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #b9f3bc;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.wd-concept {
+  color: #9be0ff;
+}
+
+.donor-receipt-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(20, 19, 17, 0.78);
+  border: 1px solid rgba(224, 177, 94, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.donor-receipt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #ffe7b8;
+}
+
+.donor-receipt-body {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 .donate-transfer-box {

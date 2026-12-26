@@ -475,14 +475,22 @@ function isUserAdmin(user) {
   return Boolean(expected) && user.username.toLowerCase() === expected;
 }
 
+function isReservedAdminUsername(rawUsername) {
+  const rawAdmin = process.env.ADMIN_USERNAME;
+  if (!rawAdmin) return false;
+  return String(rawUsername || '').trim().toLowerCase() === String(rawAdmin).trim().toLowerCase();
+}
+
 function getPaymentCapabilities() {
   const mpConfigured = Boolean(process.env.MP_ACCESS_TOKEN);
   const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY);
+  const adminPinRequired = Boolean(String(process.env.ADMIN_SECRET_PIN || '').trim());
   const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
   const donationDestination = paySec.getPinnedDonationDestination();
   return {
     mpConfigured,
     stripeConfigured,
+    adminPinRequired,
     devDemoAllowed: !IS_PROD && !mpConfigured && !stripeConfigured,
     sku: product.sku,
     title: product.title,
@@ -684,13 +692,33 @@ function sendJson(res, status, payload) {
 
 let io = null;
 
+function notifyUserDonationUpdate(userId) {
+  if (!io || !userId) return;
+  const freshUser = db.getUserById(userId);
+  const latestReceipt = db.getUserLatestDonationReceipt(userId, paySec.signReceiptData);
+  const pendingReport = db.getUserPendingDonationReport(userId);
+  for (const sock of io.sockets.sockets.values()) {
+    if (sock.data.userId === userId) {
+      sock.emit('donation:statusChanged', {
+        user: freshUser,
+        pendingDonationReport: pendingReport,
+        latestDonationReceipt: latestReceipt
+      });
+    }
+  }
+}
+
 function notifyUserVipUnlocked(userId, updatedUser) {
   if (!io || !userId || !updatedUser) return;
+  const latestReceipt = db.getUserLatestDonationReceipt(userId, paySec.signReceiptData);
   for (const sock of io.sockets.sockets.values()) {
     if (sock.data.userId === userId) {
       sock.data.isVip = true;
       sock.data.unlockedDrinks = new Set(updatedUser.unlockedDrinks);
-      sock.emit('auth:vipUnlocked', { user: updatedUser });
+      sock.emit('auth:vipUnlocked', {
+        user: updatedUser,
+        latestDonationReceipt: latestReceipt
+      });
 
       const rId = sock.data.roomId;
       if (rId && rooms.has(rId)) {
@@ -730,6 +758,7 @@ const server = http.createServer(async (req, res) => {
         user: user || null,
         isAdmin: isUserAdmin(user),
         pendingDonationReport: user ? db.getUserPendingDonationReport(user.id) : null,
+        latestDonationReceipt: user ? db.getUserLatestDonationReceipt(user.id, paySec.signReceiptData) : null,
         guestFreeResetsLeft,
         payments: getPaymentCapabilities()
       });
@@ -767,10 +796,22 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      // Impedir que terceros registren el nombre de usuario reservado al administrador si hay ADMIN_SECRET_PIN configurado
+      if (isReservedAdminUsername(username) && !paySec.verifyAdminSecretPin(body.adminPin)) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'Ese nombre de usuario está reservado al administrador del sitio.'
+        });
+      }
+
       const created = db.createUser(username, password);
       if (!created.ok) {
         return sendJson(res, 409, created);
       }
+
+      // Rotación de sesión (anti-session-fixation)
+      const prevSess = getAuthSession(req.headers.cookie);
+      if (prevSess.rawToken) db.deleteSession(prevSess.rawToken);
 
       const sessionToken = db.createSession(created.user.id);
       res.setHeader('Set-Cookie', paySec.buildSessionSetCookie(sessionToken, IS_PROD));
@@ -779,6 +820,7 @@ const server = http.createServer(async (req, res) => {
         user: created.user,
         isAdmin: isUserAdmin(created.user),
         pendingDonationReport: null,
+        latestDonationReceipt: null,
         payments: getPaymentCapabilities()
       });
     }
@@ -798,6 +840,10 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 401, auth);
       }
 
+      // Rotación de sesión (anti-session-fixation)
+      const prevSess = getAuthSession(req.headers.cookie);
+      if (prevSess.rawToken) db.deleteSession(prevSess.rawToken);
+
       const sessionToken = db.createSession(auth.user.id);
       res.setHeader('Set-Cookie', paySec.buildSessionSetCookie(sessionToken, IS_PROD));
       return sendJson(res, 200, {
@@ -805,6 +851,7 @@ const server = http.createServer(async (req, res) => {
         user: auth.user,
         isAdmin: isUserAdmin(auth.user),
         pendingDonationReport: db.getUserPendingDonationReport(auth.user.id),
+        latestDonationReceipt: db.getUserLatestDonationReceipt(auth.user.id, paySec.signReceiptData),
         payments: getPaymentCapabilities()
       });
     }
@@ -885,6 +932,15 @@ const server = http.createServer(async (req, res) => {
       }
 
       const body = await readJsonBody(req);
+      // Verificación bilateral anti-suplantación: comprobar que el Alias y sello que vio el donante coinciden con el servidor
+      const destCheck = paySec.verifyDisplayedDestination({
+        displayedAlias: body.displayedAlias,
+        displayedSeal: body.displayedSeal
+      });
+      if (!destCheck.ok) {
+        return sendJson(res, 409, destCheck);
+      }
+
       const reported = db.reportManualDonation({
         userId: user.id,
         receiptRef: body.receiptRef,
@@ -894,7 +950,70 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, reported);
       }
 
-      return sendJson(res, 200, reported);
+      return sendJson(res, 200, {
+        ...reported,
+        latestDonationReceipt: db.getUserLatestDonationReceipt(user.id, paySec.signReceiptData)
+      });
+    }
+
+    // ---------- Preparar Enlace Oficial de Stripe con Orden Vinculada al Usuario (client_reference_id) ----------
+    if (pathname === '/api/payments/prepare-stripe-link' && req.method === 'POST') {
+      if (!paySec.verifyCsrfRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+      }
+      if (!payLimiter.allow(ip)) {
+        return sendJson(res, 429, { ok: false, error: 'Demasiadas solicitudes. Esperá un minuto.' });
+      }
+
+      const { user } = getAuthSession(req.headers.cookie);
+      if (!user) {
+        return sendJson(res, 401, {
+          ok: false,
+          needsLogin: true,
+          error: 'Iniciá sesión primero para vincular la donación de Stripe a tu cuenta.'
+        });
+      }
+
+      const dest = paySec.getPinnedDonationDestination();
+      const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
+
+      if (dest.stripePaymentLink) {
+        const orderId = db.createPendingTransaction({
+          userId: user.id,
+          sku: product.sku,
+          provider: 'stripe_link',
+          amountCents: product.priceUsdCents,
+          currency: 'USD'
+        });
+        const u = new URL(dest.stripePaymentLink);
+        u.searchParams.set('client_reference_id', orderId);
+        const trackedUrl = u.toString();
+        if (!paySec.isAllowedCheckoutUrl(trackedUrl)) {
+          return sendJson(res, 400, { ok: false, error: 'Enlace de Stripe rechazado por lista blanca.' });
+        }
+        return sendJson(res, 200, { ok: true, checkoutUrl: trackedUrl, orderId });
+      }
+
+      if (process.env.STRIPE_SECRET_KEY) {
+        const orderId = db.createPendingTransaction({
+          userId: user.id,
+          sku: product.sku,
+          provider: 'stripe',
+          amountCents: product.priceUsdCents,
+          currency: 'USD'
+        });
+        const checkoutUrl = await paySec.createStripeCheckout({
+          orderId,
+          product,
+          publicBaseUrl: PUBLIC_BASE_URL
+        });
+        return sendJson(res, 200, { ok: true, checkoutUrl, orderId });
+      }
+
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'Stripe aún no está configurado en el archivo .env del servidor.'
+      });
     }
 
     // ---------- Panel Admin: Listar y Acreditar Donaciones Recibidas ----------
@@ -916,19 +1035,28 @@ const server = http.createServer(async (req, res) => {
       }
 
       const body = await readJsonBody(req);
+      if (!paySec.verifyAdminSecretPin(body.adminPin)) {
+        return sendJson(res, 403, { ok: false, error: 'PIN de seguridad de administrador incorrecto.' });
+      }
+
       const orderId = String(body.orderId || '');
       const action = String(body.action || '');
       if (!orderId) return sendJson(res, 400, { ok: false, error: 'Falta orderId.' });
 
       if (action === 'approve') {
-        const approved = db.approveReportedDonationByOrderId(orderId);
+        const approved = db.approveReportedDonationByOrderId(orderId, user.id);
         if (!approved.ok) return sendJson(res, 404, approved);
         notifyUserVipUnlocked(approved.userId, approved.user);
         return sendJson(res, 200, { ok: true, reports: db.listReportedDonations() });
       }
 
       if (action === 'reject') {
-        db.rejectReportedDonationByOrderId(orderId);
+        const rej = db.rejectReportedDonationByOrderId(
+          orderId,
+          user.id,
+          body.reason || 'No se encontró la transferencia con ese comprobante; verificá el número e intentá de nuevo.'
+        );
+        if (rej.userId) notifyUserDonationUpdate(rej.userId);
         return sendJson(res, 200, { ok: true, reports: db.listReportedDonations() });
       }
 

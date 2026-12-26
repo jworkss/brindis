@@ -133,9 +133,14 @@
         <button id="btnCloseDonateModal" type="button" class="icon-close-btn" title="Cerrar">✕</button>
       </div>
 
-      <div class="donate-account-pill">
-        <span>Sesión activa:</span>
-        <strong id="donateActiveUserLabel">@usuario</strong>
+      <div class="donate-meta-top-row">
+        <div class="donate-account-pill">
+          <span>Sesión activa:</span>
+          <strong id="donateActiveUserLabel">@usuario</strong>
+        </div>
+        <span id="donIntegritySealBadge" class="integrity-seal-pill" title="Huella criptográfica SHA-256 verificada contra el servidor oficial">
+          🛡️ Destino verificado
+        </span>
       </div>
 
       <div class="vip-showcase-card">
@@ -183,7 +188,15 @@
                 <code id="donCvuValue" class="wd-code"></code>
                 <button id="btnCopyCvu" type="button" class="copy-mini-btn">📋 Copiar</button>
               </div>
+              <div class="wallet-detail-row">
+                <span class="wd-label">Concepto único:</span>
+                <code id="donConceptValue" class="wd-code wd-concept">BRINDIS-000000</code>
+                <button id="btnCopyConcept" type="button" class="copy-mini-btn">📋 Copiar</button>
+              </div>
             </div>
+            <span class="modal-hint">
+              💡 Incluí tu <strong>Concepto único</strong> en el mensaje/motivo de la transferencia: protege tu envío para que nadie más pueda adjudicárselo.
+            </span>
 
             <div class="donate-quick-grid">
               <button id="btnCopyAndGoMp" type="button" class="modal-btn mp-pay-btn">
@@ -265,11 +278,29 @@
           </div>
         </div>
 
+        <!-- Comprobante Digital Firmado para el Donante (Garantía y trazabilidad para quien envía) -->
+        <div id="donorReceiptCard" class="donor-receipt-card hidden">
+          <div class="donor-receipt-header">
+            <strong id="donorReceiptTitle">📜 Tu comprobante digital en Brindis</strong>
+            <button id="btnCopyDonorReceipt" type="button" class="copy-mini-btn">📋 Copiar recibo</button>
+          </div>
+          <div id="donorReceiptBody" class="donor-receipt-body"></div>
+        </div>
+
         <!-- Panel exclusivo para el Administrador (Jay) para acreditar transferencias recibidas en su Ualá/Prex/AstroPay -->
         <div id="adminDonationsBox" class="admin-donations-box hidden">
           <div class="admin-box-header">
             <strong>🛡️ Avisos de donación pendientes de acreditar</strong>
             <button id="btnRefreshAdminDonations" type="button" class="copy-mini-btn">↻ Actualizar</button>
+          </div>
+          <div id="adminPinRow" class="modal-inline-row hidden">
+            <input
+              id="inputAdminPin"
+              type="password"
+              maxlength="48"
+              placeholder="PIN secreto de administrador (ADMIN_SECRET_PIN)"
+              autocomplete="off"
+            />
           </div>
           <div id="adminDonationsList" class="admin-donations-list">
             <span class="modal-hint">No hay avisos pendientes.</span>
@@ -277,7 +308,7 @@
         </div>
 
         <p class="security-footnote">
-          🔒 <strong>Donación segura:</strong> el Alias/CVU se sirve firmado desde el servidor para impedir desvíos a otras billeteras, y Brindis nunca te pide datos de tarjetas ni claves.
+          🔒 <strong>Protección bilateral:</strong> la billetera destino lleva sello SHA-256 contra desvíos, cada comprobante tiene huella única anti-duplicado y recibís un recibo digital firmado con HMAC-SHA256 en tu cuenta.
         </p>
       </div>
 

@@ -68,9 +68,14 @@ function getSafeStripePaymentLink() {
   }
 }
 
+function computeDestinationSeal({ walletLabel, alias, cvu, holder, stripePaymentLink, qrImagePath, qrText }) {
+  const canonical = [walletLabel, alias, cvu, holder, stripePaymentLink, qrImagePath, qrText].join('|');
+  return crypto.createHash('sha256').update(`brindis-wallet-pin:${canonical}`).digest('hex').slice(0, 12).toUpperCase();
+}
+
 /**
  * Datos oficiales de la billetera personal de donaciones (Ualá / Prex / AstroPay + Stripe) fijados en el servidor.
- * Nunca se leen ni modifican desde parámetros del cliente, evitando túneles o suplantación de Alias/CVU/QR.
+ * Incluye un sello SHA-256 verificable por ambas partes para detectar cualquier intento de alteración en navegador o red.
  */
 function getPinnedDonationDestination() {
   const walletLabel = String(process.env.DONATION_WALLET_LABEL || 'Ualá / Prex / AstroPay').trim();
@@ -84,6 +89,16 @@ function getPinnedDonationDestination() {
   const qrText = String(process.env.DONATION_QR_TEXT || '').trim().slice(0, 260);
   const stripePaymentLink = getSafeStripePaymentLink();
 
+  const integritySeal = computeDestinationSeal({
+    walletLabel,
+    alias,
+    cvu,
+    holder,
+    stripePaymentLink,
+    qrImagePath,
+    qrText
+  });
+
   return Object.freeze({
     walletLabel,
     alias,
@@ -95,8 +110,37 @@ function getPinnedDonationDestination() {
     qrText,
     stripePaymentLink,
     mpTransferUrl: 'https://www.mercadopago.com.ar/money-out/transfer',
-    hasDirectTransfer: Boolean(alias || cvu)
+    hasDirectTransfer: Boolean(alias || cvu),
+    integritySeal
   });
+}
+
+function verifyDisplayedDestination({ displayedAlias, displayedSeal }) {
+  const official = getPinnedDonationDestination();
+  if (displayedSeal && String(displayedSeal).trim() !== official.integritySeal) {
+    return {
+      ok: false,
+      error:
+        'Alerta de seguridad: el sello de la billetera en tu navegador no coincide con el servidor oficial. No envíes dinero y recargá la página.'
+    };
+  }
+  if (official.alias && displayedAlias && String(displayedAlias).trim() !== official.alias) {
+    return {
+      ok: false,
+      error:
+        'Alerta de seguridad: el Alias mostrado en pantalla fue alterado respecto al Alias oficial del servidor.'
+    };
+  }
+  return { ok: true };
+}
+
+function verifyAdminSecretPin(candidatePin) {
+  const configuredPin = String(process.env.ADMIN_SECRET_PIN || '').trim();
+  if (!configuredPin) return true;
+  const candBuf = Buffer.from(String(candidatePin || '').trim(), 'utf8');
+  const expBuf = Buffer.from(configuredPin, 'utf8');
+  if (candBuf.length !== expBuf.length) return false;
+  return crypto.timingSafeEqual(candBuf, expBuf);
 }
 
 // ---------- Cabeceras de Seguridad HTTP (CSP, Anti-Clickjacking, HSTS) ----------
@@ -118,6 +162,8 @@ function applySecurityHeaders(res, isProd = false) {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   res.setHeader('Permissions-Policy', 'payment=(), camera=(), microphone=(), geolocation=()');
   if (isProd) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -459,10 +505,17 @@ function verifyStripeWebhook({ headers, rawBody }) {
   };
 }
 
+function signReceiptData(payload) {
+  return crypto.createHmac('sha256', SESSION_SECRET).update(String(payload)).digest('hex');
+}
+
 module.exports = {
   PRODUCTS_CATALOG,
   isAllowedCheckoutUrl,
   getPinnedDonationDestination,
+  verifyDisplayedDestination,
+  verifyAdminSecretPin,
+  signReceiptData,
   applySecurityHeaders,
   verifyCsrfRequest,
   SlidingRateLimiter,

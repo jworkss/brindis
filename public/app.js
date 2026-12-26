@@ -123,6 +123,7 @@
   const donateModal = document.getElementById('donateModal');
   const btnCloseDonateModal = document.getElementById('btnCloseDonateModal');
   const donateActiveUserLabel = document.getElementById('donateActiveUserLabel');
+  const donIntegritySealBadge = document.getElementById('donIntegritySealBadge');
   const vipPriceTag = document.getElementById('vipPriceTag');
   const vipAlreadyUnlockedMsg = document.getElementById('vipAlreadyUnlockedMsg');
   const donateSendOptionsBox = document.getElementById('donateSendOptionsBox');
@@ -133,6 +134,8 @@
   const donCvuRow = document.getElementById('donCvuRow');
   const donCvuValue = document.getElementById('donCvuValue');
   const btnCopyCvu = document.getElementById('btnCopyCvu');
+  const donConceptValue = document.getElementById('donConceptValue');
+  const btnCopyConcept = document.getElementById('btnCopyConcept');
   const btnCopyAndGoMp = document.getElementById('btnCopyAndGoMp');
   const btnToggleArgQr = document.getElementById('btnToggleArgQr');
   const argQrPanel = document.getElementById('argQrPanel');
@@ -151,7 +154,12 @@
   const btnPayMp = document.getElementById('btnPayMp');
   const btnPayStripe = document.getElementById('btnPayStripe');
   const btnPayDevDemo = document.getElementById('btnPayDevDemo');
+  const donorReceiptCard = document.getElementById('donorReceiptCard');
+  const donorReceiptBody = document.getElementById('donorReceiptBody');
+  const btnCopyDonorReceipt = document.getElementById('btnCopyDonorReceipt');
   const adminDonationsBox = document.getElementById('adminDonationsBox');
+  const adminPinRow = document.getElementById('adminPinRow');
+  const inputAdminPin = document.getElementById('inputAdminPin');
   const btnRefreshAdminDonations = document.getElementById('btnRefreshAdminDonations');
   const adminDonationsList = document.getElementById('adminDonationsList');
   const donateMessage = document.getElementById('donateMessage');
@@ -477,6 +485,7 @@
     isAdmin: false,
     isVip: false,
     pendingDonationReport: null,
+    latestDonationReceipt: null,
     pendingOpenDonateAfterLogin: false,
     unlockedDrinks: new Set(['fernet', 'tequila']),
     freeResetsLeft: 1,
@@ -800,6 +809,27 @@
     donateMessage.classList.remove('hidden');
   }
 
+  function renderDonorReceiptCard() {
+    const rec = state.latestDonationReceipt;
+    if (!state.user || !rec) {
+      donorReceiptCard.classList.add('hidden');
+      return;
+    }
+    const statusMap = {
+      reported: '⏳ En verificación en billetera oficial',
+      approved: '✅ Acreditada y verificada',
+      rejected: `⚠️ Observada (${rec.resolutionNote || 'verificá el N° de comprobante'})`
+    };
+    const dateStr = new Date(rec.approvedAt || rec.createdAt).toLocaleString('es-AR');
+    donorReceiptBody.innerHTML = [
+      `<div>Recibo: <strong>${escapeHtml(rec.receiptCode)}</strong> · Concepto: <strong>${escapeHtml(rec.conceptCode)}</strong></div>`,
+      `<div>Estado: <strong>${escapeHtml(statusMap[rec.status] || rec.status)}</strong></div>`,
+      `<div>Ref: ${escapeHtml(rec.maskedRef || '-')} · Fecha: ${escapeHtml(dateStr)}</div>`,
+      rec.digitalSeal ? `<div>Sello HMAC servidor: <strong>${escapeHtml(rec.digitalSeal)}</strong></div>` : ''
+    ].join('');
+    donorReceiptCard.classList.remove('hidden');
+  }
+
   function renderDonationDestinationUI() {
     const dest = (state.payments && state.payments.donationDestination) || {};
     const suggested = Number(dest.suggestedArs || state.payments.priceArs || 2000);
@@ -807,6 +837,13 @@
     donWalletLabel.textContent = dest.walletLabel || 'Ualá / Prex / AstroPay';
     donHolderValue.textContent = dest.holder || 'Jay';
     donAliasValue.textContent = dest.alias || 'consultar.alias.oficial';
+    donConceptValue.textContent =
+      (state.user && state.user.donationConceptCode) || 'BRINDIS-USUARIO';
+
+    if (dest.integritySeal) {
+      donIntegritySealBadge.textContent = `🛡️ Sello: ${dest.integritySeal}`;
+      donIntegritySealBadge.dataset.seal = dest.integritySeal;
+    }
 
     if (dest.cvu) {
       donCvuValue.textContent = dest.cvu;
@@ -831,11 +868,13 @@
     btnPayDevDemo.classList.toggle('hidden', !state.payments.devDemoAllowed || state.isVip);
 
     if (state.pendingDonationReport && !state.isVip) {
-      donationPendingBanner.textContent = `⏳ Ya registramos tu aviso de donación (${state.pendingDonationReport.receiptRef}). En cuanto se confirme en la billetera se activan tus tragos automáticamente.`;
+      donationPendingBanner.textContent = `⏳ Aviso recibido (${state.pendingDonationReport.receiptCode} · Concepto ${state.pendingDonationReport.conceptCode}). En cuanto se confirme en la billetera se activan tus tragos automáticamente.`;
       donationPendingBanner.classList.remove('hidden');
     } else {
       donationPendingBanner.classList.add('hidden');
     }
+
+    renderDonorReceiptCard();
   }
 
   async function loadAdminPendingDonations() {
@@ -844,6 +883,7 @@
       return;
     }
     adminDonationsBox.classList.remove('hidden');
+    adminPinRow.classList.toggle('hidden', !(state.payments && state.payments.adminPinRequired));
     const { ok, data } = await csrfFetch('/api/donations/admin/pending');
     if (!ok || !data.ok) return;
 
@@ -860,7 +900,7 @@
       row.innerHTML = `
         <div>
           <strong>@${escapeHtml(rep.displayName)}</strong>
-          <span class="modal-hint"> · Ref: ${escapeHtml(rep.receiptRef)}</span>
+          <span class="modal-hint"> · Concepto: <code>${escapeHtml(rep.conceptCode || '')}</code> · Comprobante: ${escapeHtml(rep.receiptRef)}</span>
         </div>
         <div class="admin-report-actions">
           <button type="button" class="copy-mini-btn btn-approve">✅ Acreditar</button>
@@ -870,22 +910,34 @@
       row.querySelector('.btn-approve').addEventListener('click', async () => {
         const res = await csrfFetch('/api/donations/admin/decide', {
           method: 'POST',
-          body: JSON.stringify({ orderId: rep.orderId, action: 'approve' })
+          body: JSON.stringify({
+            orderId: rep.orderId,
+            action: 'approve',
+            adminPin: inputAdminPin ? inputAdminPin.value.trim() : ''
+          })
         });
-        if (res.ok && res.data.ok) {
-          showDonateFeedback(`✅ Donación acreditada para @${rep.displayName}.`, true);
-          loadAdminPendingDonations();
-          refreshAuthStatus();
+        if (!res.ok || !res.data.ok) {
+          showDonateFeedback(res.data.error || 'No se pudo aprobar.');
+          return;
         }
+        showDonateFeedback(`✅ Donación acreditada para @${rep.displayName}.`, true);
+        loadAdminPendingDonations();
+        refreshAuthStatus();
       });
       row.querySelector('.btn-reject').addEventListener('click', async () => {
         const res = await csrfFetch('/api/donations/admin/decide', {
           method: 'POST',
-          body: JSON.stringify({ orderId: rep.orderId, action: 'reject' })
+          body: JSON.stringify({
+            orderId: rep.orderId,
+            action: 'reject',
+            adminPin: inputAdminPin ? inputAdminPin.value.trim() : ''
+          })
         });
-        if (res.ok && res.data.ok) {
-          loadAdminPendingDonations();
+        if (!res.ok || !res.data.ok) {
+          showDonateFeedback(res.data.error || 'No se pudo descartar.');
+          return;
         }
+        loadAdminPendingDonations();
       });
       adminDonationsList.appendChild(row);
     });
@@ -900,6 +952,9 @@
     }
     if (extraMeta.pendingDonationReport !== undefined) {
       state.pendingDonationReport = extraMeta.pendingDonationReport;
+    }
+    if (extraMeta.latestDonationReceipt !== undefined) {
+      state.latestDonationReceipt = extraMeta.latestDonationReceipt;
     }
 
     state.user = userObj || null;
@@ -926,6 +981,7 @@
       state.isAdmin = false;
       state.isVip = false;
       state.pendingDonationReport = null;
+      state.latestDonationReceipt = null;
       state.unlockedDrinks = new Set(['fernet', 'tequila']);
       if (typeof guestFreeResets === 'number') {
         state.freeResetsLeft = guestFreeResets;
@@ -956,7 +1012,8 @@
       if (ok && data.ok) {
         applyAuthUserToState(data.user, data.guestFreeResetsLeft, data.payments, {
           isAdmin: data.isAdmin,
-          pendingDonationReport: data.pendingDonationReport
+          pendingDonationReport: data.pendingDonationReport,
+          latestDonationReceipt: data.latestDonationReceipt
         });
       }
     } catch {
@@ -1044,7 +1101,8 @@
       localStorage.setItem('fernet_glass_name', data.user.displayName);
       applyAuthUserToState(data.user, null, data.payments, {
         isAdmin: data.isAdmin,
-        pendingDonationReport: data.pendingDonationReport
+        pendingDonationReport: data.pendingDonationReport,
+        latestDonationReceipt: data.latestDonationReceipt
       });
 
       // Reconectar Socket.IO para que tome de inmediato la cookie HttpOnly firmada
@@ -1104,6 +1162,34 @@
     }
   });
 
+  btnCopyConcept.addEventListener('click', async () => {
+    const conceptTxt = donConceptValue.textContent.trim();
+    try {
+      await navigator.clipboard.writeText(conceptTxt);
+      btnCopyConcept.textContent = '✅ Copiado';
+      setTimeout(() => {
+        btnCopyConcept.textContent = '📋 Copiar';
+      }, 2000);
+    } catch {
+      window.prompt('Copiá tu Concepto único para incluirlo en la transferencia:', conceptTxt);
+    }
+  });
+
+  btnCopyDonorReceipt.addEventListener('click', async () => {
+    const rec = state.latestDonationReceipt;
+    if (!rec) return;
+    const summary = `Brindis - Comprobante Digital\nUsuario: @${state.user ? state.user.displayName : ''}\nRecibo: ${rec.receiptCode}\nConcepto: ${rec.conceptCode}\nEstado: ${rec.status}\nSello HMAC: ${rec.digitalSeal || '-'}`;
+    try {
+      await navigator.clipboard.writeText(summary);
+      btnCopyDonorReceipt.textContent = '✅ Recibo copiado';
+      setTimeout(() => {
+        btnCopyDonorReceipt.textContent = '📋 Copiar recibo';
+      }, 2000);
+    } catch {
+      window.prompt('Tu comprobante digital firmado:', summary);
+    }
+  });
+
   // Botón directo: copia tu Alias al portapapeles y lleva al usuario a SU cuenta de Mercado Pago para transferirte
   btnCopyAndGoMp.addEventListener('click', async () => {
     const dest = (state.payments && state.payments.donationDestination) || {};
@@ -1149,17 +1235,14 @@
 
   async function resolveOfficialStripeUrl() {
     const dest = (state.payments && state.payments.donationDestination) || {};
-    if (dest.stripePaymentLink && isSafeExternalCheckoutUrl(dest.stripePaymentLink)) {
-      return dest.stripePaymentLink;
-    }
-    if (state.payments && state.payments.stripeConfigured) {
-      const { ok, data } = await csrfFetch('/api/payments/create-checkout', {
-        method: 'POST',
-        body: JSON.stringify({ provider: 'stripe', sku: 'pack_mecenas' })
-      });
-      if (ok && data.ok && isSafeExternalCheckoutUrl(data.checkoutUrl)) {
-        return data.checkoutUrl;
-      }
+    const hasAnyStripe = Boolean(dest.stripePaymentLink || (state.payments && state.payments.stripeConfigured));
+    if (!hasAnyStripe) return '';
+
+    const { ok, data } = await csrfFetch('/api/payments/prepare-stripe-link', {
+      method: 'POST'
+    });
+    if (ok && data.ok && isSafeExternalCheckoutUrl(data.checkoutUrl)) {
+      return data.checkoutUrl;
     }
     return '';
   }
@@ -1198,9 +1281,14 @@
 
     btnSubmitDonationReport.disabled = true;
     try {
+      const dest = (state.payments && state.payments.donationDestination) || {};
       const { ok, data } = await csrfFetch('/api/donations/report', {
         method: 'POST',
-        body: JSON.stringify({ receiptRef })
+        body: JSON.stringify({
+          receiptRef,
+          displayedAlias: dest.alias ? donAliasValue.textContent.trim() : '',
+          displayedSeal: donIntegritySealBadge.dataset.seal || ''
+        })
       });
       if (!ok || !data.ok) {
         showDonateFeedback(data.error || 'No se pudo registrar el aviso.');
@@ -1208,9 +1296,12 @@
       }
       inputDonationReceipt.value = '';
       state.pendingDonationReport = data.report;
+      if (data.latestDonationReceipt) {
+        state.latestDonationReceipt = data.latestDonationReceipt;
+      }
       renderDonationDestinationUI();
       showDonateFeedback(
-        '❤️ ¡Gracias! Registramos tu aviso de transferencia. Apenas se verifique en la billetera se activan tus beneficios.',
+        `❤️ ¡Gracias! Emitimos tu recibo ${data.report.receiptCode} en verificación. Apenas se confirme en la billetera se activan tus beneficios.`,
         true
       );
       if (state.isAdmin) loadAdminPendingDonations();
@@ -1598,11 +1689,23 @@
     }
   });
 
-  socket.on('auth:vipUnlocked', ({ user }) => {
+  socket.on('auth:vipUnlocked', ({ user, latestDonationReceipt }) => {
     if (user) {
-      applyAuthUserToState(user);
+      applyAuthUserToState(user, null, null, {
+        pendingDonationReport: null,
+        latestDonationReceipt: latestDonationReceipt || state.latestDonationReceipt
+      });
       sfx.playToastCheer();
-      setSubtitle('❤️ ¡Donación acreditada! Ya tenés desbloqueados Gin Tonic, Campari con Naranja y resets ilimitados.');
+      setSubtitle('❤️ ¡Donación acreditada! Ya tenés tu recibo digital firmado, Gin Tonic, Campari y resets ilimitados.');
+    }
+  });
+
+  socket.on('donation:statusChanged', ({ user, pendingDonationReport, latestDonationReceipt }) => {
+    if (user) {
+      applyAuthUserToState(user, null, null, {
+        pendingDonationReport,
+        latestDonationReceipt
+      });
     }
   });
 

@@ -10,12 +10,14 @@ if (!fs.existsSync(DATA_DIR)) {
 const DEFAULT_DRINKS = ['fernet', 'tequila'];
 const VIP_DRINKS = ['fernet', 'tequila', 'gintonic', 'campari'];
 
-// ---------- Cifrado de contraseñas con scrypt + comparación en tiempo constante ----------
+// ---------- Cifrado de contraseñas con scrypt + protección contra enumeración por tiempo ----------
 function hashUserPassword(plainPassword) {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(String(plainPassword), salt, 64).toString('hex');
   return `scrypt$${salt}$${derived}`;
 }
+
+const DUMMY_PASSWORD_HASH = hashUserPassword('brindis_dummy_constant_time_guard');
 
 function verifyUserPassword(plainPassword, storedHash) {
   if (!storedHash || typeof storedHash !== 'string') return false;
@@ -30,6 +32,28 @@ function verifyUserPassword(plainPassword, storedHash) {
 
 function hashSessionToken(rawToken) {
   return crypto.createHash('sha256').update(String(rawToken)).digest('hex');
+}
+
+// Código único de concepto por usuario (vincula la transferencia bancaria/MP con su cuenta exacta)
+function buildUserConceptCode(userId) {
+  const digest = crypto
+    .createHash('sha256')
+    .update(`brindis-concept:${userId}`)
+    .digest('hex')
+    .slice(0, 6)
+    .toUpperCase();
+  return `BRINDIS-${digest}`;
+}
+
+function computeReceiptFingerprint(rawReceipt) {
+  const alnum = String(rawReceipt || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '');
+  if (alnum.length < 4) return null;
+  const hash = crypto.createHash('sha256').update(`receipt:${alnum}`).digest('hex').slice(0, 40);
+  return `manual_fp:${hash}`;
 }
 
 // ---------- Almacenamiento SQLite nativo (con respaldo JSON si Node < 22.5) ----------
@@ -67,6 +91,9 @@ try {
       sku TEXT NOT NULL,
       provider TEXT NOT NULL,
       provider_payment_id TEXT UNIQUE,
+      receipt_display TEXT,
+      concept_code TEXT,
+      resolution_note TEXT,
       amount_cents INTEGER NOT NULL,
       currency TEXT NOT NULL,
       collector_verified INTEGER NOT NULL DEFAULT 0,
@@ -75,7 +102,29 @@ try {
       approved_at INTEGER,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      actor_user_id TEXT,
+      target_order_id TEXT,
+      details TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
   `);
+
+  // Migraciones suaves para tablas creadas en commits previos
+  for (const colSql of [
+    'ALTER TABLE transactions ADD COLUMN receipt_display TEXT',
+    'ALTER TABLE transactions ADD COLUMN concept_code TEXT',
+    'ALTER TABLE transactions ADD COLUMN resolution_note TEXT'
+  ]) {
+    try {
+      db.exec(colSql);
+    } catch {
+      // columna ya existe
+    }
+  }
 } catch {
   db = null;
 }
@@ -84,13 +133,38 @@ try {
 const JSON_FALLBACK_PATH = path.join(DATA_DIR, 'brindis_store.json');
 function readJsonStore() {
   try {
-    return JSON.parse(fs.readFileSync(JSON_FALLBACK_PATH, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(JSON_FALLBACK_PATH, 'utf8'));
+    if (!Array.isArray(parsed.audit_logs)) parsed.audit_logs = [];
+    return parsed;
   } catch {
-    return { users: [], sessions: [], transactions: [] };
+    return { users: [], sessions: [], transactions: [], audit_logs: [] };
   }
 }
 function writeJsonStore(store) {
   fs.writeFileSync(JSON_FALLBACK_PATH, JSON.stringify(store, null, 2), 'utf8');
+}
+
+function recordAuditLog({ eventType, actorUserId = null, targetOrderId = null, details = '' }) {
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const safeDetails = String(details || '').slice(0, 280);
+  if (db) {
+    db.prepare(
+      `INSERT INTO audit_logs (id, event_type, actor_user_id, target_order_id, details, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(id, eventType, actorUserId, targetOrderId, safeDetails, now);
+    return;
+  }
+  const store = readJsonStore();
+  store.audit_logs.push({
+    id,
+    event_type: eventType,
+    actor_user_id: actorUserId,
+    target_order_id: targetOrderId,
+    details: safeDetails,
+    created_at: now
+  });
+  writeJsonStore(store);
 }
 
 function formatPublicUser(row) {
@@ -105,6 +179,7 @@ function formatPublicUser(row) {
     id: row.id,
     username: row.username,
     displayName: row.display_name,
+    donationConceptCode: buildUserConceptCode(row.id),
     isVip: Boolean(row.is_vip),
     unlockedDrinks: Array.from(new Set([...DEFAULT_DRINKS, ...unlocked])),
     freeResetsLeft: Number(row.free_resets_left ?? 1),
@@ -163,7 +238,13 @@ function authenticateUser(rawUsername, plainPassword) {
     row = readJsonStore().users.find((u) => u.username === username) || null;
   }
 
-  if (!row || !verifyUserPassword(plainPassword, row.password_hash)) {
+  if (!row) {
+    // Ejecutar scrypt dummy para mantener tiempo de respuesta constante y evitar enumeración de cuentas
+    verifyUserPassword(plainPassword, DUMMY_PASSWORD_HASH);
+    return { ok: false, error: 'Usuario o contraseña incorrectos.' };
+  }
+
+  if (!verifyUserPassword(plainPassword, row.password_hash)) {
     return { ok: false, error: 'Usuario o contraseña incorrectos.' };
   }
   return { ok: true, user: formatPublicUser(row) };
@@ -283,11 +364,12 @@ function consumeBacReset(userId) {
 function createPendingTransaction({ userId, sku, provider, amountCents, currency }) {
   const id = crypto.randomUUID();
   const now = Date.now();
+  const conceptCode = buildUserConceptCode(userId);
   if (db) {
     db.prepare(
-      `INSERT INTO transactions (id, user_id, sku, provider, amount_cents, currency, collector_verified, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, 'pending', ?)`
-    ).run(id, userId, sku, provider, amountCents, currency, now);
+      `INSERT INTO transactions (id, user_id, sku, provider, concept_code, amount_cents, currency, collector_verified, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'pending', ?)`
+    ).run(id, userId, sku, provider, conceptCode, amountCents, currency, now);
   } else {
     const store = readJsonStore();
     store.transactions.push({
@@ -296,6 +378,9 @@ function createPendingTransaction({ userId, sku, provider, amountCents, currency
       sku,
       provider,
       provider_payment_id: null,
+      receipt_display: null,
+      concept_code: conceptCode,
+      resolution_note: null,
       amount_cents: amountCents,
       currency,
       collector_verified: 0,
@@ -348,6 +433,13 @@ function approveTransactionAndGrantVip({ orderId, providerPaymentId, collectorVe
       throw err;
     }
 
+    recordAuditLog({
+      eventType: 'WEBHOOK_OR_GATEWAY_APPROVED',
+      actorUserId: tx.user_id,
+      targetOrderId: orderId,
+      details: `provider=${tx.provider};paymentId=${providerPaymentId}`
+    });
+
     return { ok: true, userId: tx.user_id, user: getUserById(tx.user_id) };
   }
 
@@ -369,13 +461,26 @@ function approveTransactionAndGrantVip({ orderId, providerPaymentId, collectorVe
     u.unlocked_drinks = JSON.stringify(VIP_DRINKS);
   }
   writeJsonStore(store);
+  recordAuditLog({
+    eventType: 'WEBHOOK_OR_GATEWAY_APPROVED',
+    actorUserId: tx.user_id,
+    targetOrderId: orderId,
+    details: `provider=${tx.provider};paymentId=${providerPaymentId}`
+  });
   return { ok: true, userId: tx.user_id, user: formatPublicUser(u) };
 }
 
-function extractReceiptLabel(providerPaymentId) {
-  const raw = String(providerPaymentId || '');
+function extractReceiptLabel(row) {
+  if (row && row.receipt_display) return row.receipt_display;
+  const raw = String((row && row.provider_payment_id) || '');
   const parts = raw.split(':');
   return parts.length >= 3 ? parts.slice(2).join(':') : raw;
+}
+
+function maskReceiptForDonorReceipt(label) {
+  const s = String(label || '').trim();
+  if (s.length <= 4) return s;
+  return `${s.slice(0, 2)}•••${s.slice(-3)}`;
 }
 
 function getUserPendingDonationReport(userId) {
@@ -383,7 +488,7 @@ function getUserPendingDonationReport(userId) {
   if (db) {
     const row = db
       .prepare(
-        `SELECT id, provider_payment_id, amount_cents, created_at
+        `SELECT id, provider_payment_id, receipt_display, concept_code, amount_cents, created_at
          FROM transactions
          WHERE user_id = ? AND status = 'reported'
          ORDER BY created_at DESC LIMIT 1`
@@ -392,7 +497,9 @@ function getUserPendingDonationReport(userId) {
     if (!row) return null;
     return {
       orderId: row.id,
-      receiptRef: extractReceiptLabel(row.provider_payment_id),
+      receiptCode: `REC-${row.id.slice(0, 8).toUpperCase()}`,
+      conceptCode: row.concept_code || buildUserConceptCode(userId),
+      receiptRef: extractReceiptLabel(row),
       amountArs: Math.round((row.amount_cents || 0) / 100),
       createdAt: row.created_at
     };
@@ -405,9 +512,52 @@ function getUserPendingDonationReport(userId) {
   if (!row) return null;
   return {
     orderId: row.id,
-    receiptRef: extractReceiptLabel(row.provider_payment_id),
+    receiptCode: `REC-${row.id.slice(0, 8).toUpperCase()}`,
+    conceptCode: row.concept_code || buildUserConceptCode(userId),
+    receiptRef: extractReceiptLabel(row),
     amountArs: Math.round((row.amount_cents || 0) / 100),
     createdAt: row.created_at
+  };
+}
+
+/**
+ * Devuelve al donante el estado verificable y comprobante digital firmado de su última transacción.
+ */
+function getUserLatestDonationReceipt(userId, signSealFn = null) {
+  if (!userId) return null;
+  let row = null;
+  if (db) {
+    row = db
+      .prepare(
+        `SELECT * FROM transactions
+         WHERE user_id = ? AND status IN ('reported', 'approved', 'rejected')
+         ORDER BY created_at DESC LIMIT 1`
+      )
+      .get(userId);
+  } else {
+    row = readJsonStore()
+      .transactions.filter((t) => t.user_id === userId && ['reported', 'approved', 'rejected'].includes(t.status))
+      .sort((a, b) => b.created_at - a.created_at)[0];
+  }
+  if (!row) return null;
+
+  const receiptCode = `REC-${row.id.slice(0, 8).toUpperCase()}`;
+  const conceptCode = row.concept_code || buildUserConceptCode(userId);
+  const sealPayload = `${receiptCode}|${userId}|${row.status}|${row.approved_at || row.created_at}`;
+  const digitalSeal =
+    typeof signSealFn === 'function' ? signSealFn(sealPayload).slice(0, 16).toUpperCase() : null;
+
+  return {
+    orderId: row.id,
+    receiptCode,
+    conceptCode,
+    provider: row.provider,
+    status: row.status,
+    maskedRef: maskReceiptForDonorReceipt(extractReceiptLabel(row)),
+    resolutionNote: row.resolution_note || '',
+    createdAt: row.created_at,
+    approvedAt: row.approved_at || null,
+    digitalSeal
   };
 }
 
@@ -416,32 +566,55 @@ function reportManualDonation({ userId, receiptRef, amountArs }) {
     .replace(/[\r\n\t]+/g, ' ')
     .trim()
     .slice(0, 64);
-  if (cleanRef.length < 3) {
+
+  const fingerprint = computeReceiptFingerprint(cleanRef);
+  if (cleanRef.length < 4 || !fingerprint) {
     return {
       ok: false,
-      error: 'Ingresá el número de comprobante o el nombre de quien envió la transferencia.'
+      error: 'Ingresá al menos 4 letras o números reales del comprobante de operación.'
     };
   }
 
-  const existing = getUserPendingDonationReport(userId);
-  if (existing) {
+  const existingPending = getUserPendingDonationReport(userId);
+  if (existingPending) {
     return {
       ok: true,
       alreadyReported: true,
-      report: existing
+      report: existingPending
     };
+  }
+
+  // Protección anti-fraude / anti-reuso: impedir que dos cuentas distintas reclamen el mismo N° de comprobante
+  if (db) {
+    const duplicate = db
+      .prepare('SELECT id, user_id FROM transactions WHERE provider_payment_id = ?')
+      .get(fingerprint);
+    if (duplicate) {
+      return {
+        ok: false,
+        error: 'Ese número de comprobante ya fue utilizado o registrado en otra operación.'
+      };
+    }
+  } else {
+    const store = readJsonStore();
+    if (store.transactions.some((t) => t.provider_payment_id === fingerprint)) {
+      return {
+        ok: false,
+        error: 'Ese número de comprobante ya fue utilizado o registrado en otra operación.'
+      };
+    }
   }
 
   const id = crypto.randomUUID();
   const now = Date.now();
-  const storedPaymentRef = `ref:${id.slice(0, 8)}:${cleanRef}`;
+  const conceptCode = buildUserConceptCode(userId);
   const amountCents = Math.max(100, Math.round((Number(amountArs) || 2000) * 100));
 
   if (db) {
     db.prepare(
-      `INSERT INTO transactions (id, user_id, sku, provider, provider_payment_id, amount_cents, currency, collector_verified, status, created_at)
-       VALUES (?, ?, 'donacion_brindis', 'transferencia_directa', ?, ?, 'ARS', 0, 'reported', ?)`
-    ).run(id, userId, storedPaymentRef, amountCents, now);
+      `INSERT INTO transactions (id, user_id, sku, provider, provider_payment_id, receipt_display, concept_code, amount_cents, currency, collector_verified, status, created_at)
+       VALUES (?, ?, 'donacion_brindis', 'transferencia_directa', ?, ?, ?, ?, 'ARS', 0, 'reported', ?)`
+    ).run(id, userId, fingerprint, cleanRef, conceptCode, amountCents, now);
   } else {
     const store = readJsonStore();
     store.transactions.push({
@@ -449,7 +622,10 @@ function reportManualDonation({ userId, receiptRef, amountArs }) {
       user_id: userId,
       sku: 'donacion_brindis',
       provider: 'transferencia_directa',
-      provider_payment_id: storedPaymentRef,
+      provider_payment_id: fingerprint,
+      receipt_display: cleanRef,
+      concept_code: conceptCode,
+      resolution_note: null,
       amount_cents: amountCents,
       currency: 'ARS',
       collector_verified: 0,
@@ -460,10 +636,19 @@ function reportManualDonation({ userId, receiptRef, amountArs }) {
     writeJsonStore(store);
   }
 
+  recordAuditLog({
+    eventType: 'DONATION_REPORTED',
+    actorUserId: userId,
+    targetOrderId: id,
+    details: `concept=${conceptCode};fp=${fingerprint.slice(-12)}`
+  });
+
   return {
     ok: true,
     report: {
       orderId: id,
+      receiptCode: `REC-${id.slice(0, 8).toUpperCase()}`,
+      conceptCode,
       receiptRef: cleanRef,
       amountArs: Math.round(amountCents / 100),
       createdAt: now
@@ -475,7 +660,7 @@ function listReportedDonations() {
   if (db) {
     const rows = db
       .prepare(
-        `SELECT t.id, t.user_id, t.provider_payment_id, t.amount_cents, t.created_at, u.username, u.display_name
+        `SELECT t.id, t.user_id, t.provider_payment_id, t.receipt_display, t.concept_code, t.amount_cents, t.created_at, u.username, u.display_name
          FROM transactions t
          JOIN users u ON u.id = t.user_id
          WHERE t.status = 'reported'
@@ -484,10 +669,12 @@ function listReportedDonations() {
       .all();
     return rows.map((r) => ({
       orderId: r.id,
+      receiptCode: `REC-${r.id.slice(0, 8).toUpperCase()}`,
       userId: r.user_id,
       username: r.username,
       displayName: r.display_name,
-      receiptRef: extractReceiptLabel(r.provider_payment_id),
+      conceptCode: r.concept_code || buildUserConceptCode(r.user_id),
+      receiptRef: extractReceiptLabel(r),
       amountArs: Math.round((r.amount_cents || 0) / 100),
       createdAt: r.created_at
     }));
@@ -500,17 +687,19 @@ function listReportedDonations() {
       const u = store.users.find((x) => x.id === t.user_id);
       return {
         orderId: t.id,
+        receiptCode: `REC-${t.id.slice(0, 8).toUpperCase()}`,
         userId: t.user_id,
         username: u ? u.username : 'usuario',
         displayName: u ? u.display_name : 'Usuario',
-        receiptRef: extractReceiptLabel(t.provider_payment_id),
+        conceptCode: t.concept_code || buildUserConceptCode(t.user_id),
+        receiptRef: extractReceiptLabel(t),
         amountArs: Math.round((t.amount_cents || 0) / 100),
         createdAt: t.created_at
       };
     });
 }
 
-function approveReportedDonationByOrderId(orderId) {
+function approveReportedDonationByOrderId(orderId, adminUserId = null) {
   if (db) {
     const tx = db.prepare("SELECT * FROM transactions WHERE id = ? AND status = 'reported'").get(orderId);
     if (!tx) return { ok: false, error: 'Aviso de donación no encontrado o ya procesado.' };
@@ -519,7 +708,7 @@ function approveReportedDonationByOrderId(orderId) {
     try {
       db.prepare(
         `UPDATE transactions
-         SET status = 'approved', collector_verified = 1, approved_at = ?
+         SET status = 'approved', collector_verified = 1, resolution_note = 'Verificada en billetera oficial', approved_at = ?
          WHERE id = ?`
       ).run(now, orderId);
       db.prepare('UPDATE users SET is_vip = 1, unlocked_drinks = ? WHERE id = ?').run(
@@ -531,6 +720,12 @@ function approveReportedDonationByOrderId(orderId) {
       db.exec('ROLLBACK');
       throw err;
     }
+    recordAuditLog({
+      eventType: 'ADMIN_APPROVED_DONATION',
+      actorUserId: adminUserId,
+      targetOrderId: orderId,
+      details: `beneficiary=${tx.user_id}`
+    });
     return { ok: true, userId: tx.user_id, user: getUserById(tx.user_id) };
   }
 
@@ -539,6 +734,7 @@ function approveReportedDonationByOrderId(orderId) {
   if (!tx) return { ok: false, error: 'Aviso de donación no encontrado o ya procesado.' };
   tx.status = 'approved';
   tx.collector_verified = 1;
+  tx.resolution_note = 'Verificada en billetera oficial';
   tx.approved_at = Date.now();
   const u = store.users.find((x) => x.id === tx.user_id);
   if (u) {
@@ -546,26 +742,53 @@ function approveReportedDonationByOrderId(orderId) {
     u.unlocked_drinks = JSON.stringify(VIP_DRINKS);
   }
   writeJsonStore(store);
+  recordAuditLog({
+    eventType: 'ADMIN_APPROVED_DONATION',
+    actorUserId: adminUserId,
+    targetOrderId: orderId,
+    details: `beneficiary=${tx.user_id}`
+  });
   return { ok: true, userId: tx.user_id, user: formatPublicUser(u) };
 }
 
-function rejectReportedDonationByOrderId(orderId) {
+function rejectReportedDonationByOrderId(orderId, adminUserId = null, reason = 'No se encontró la transferencia en la billetera') {
+  const safeReason = String(reason || 'No verificada').trim().slice(0, 120);
+  let targetUserId = null;
   if (db) {
-    db.prepare("UPDATE transactions SET status = 'rejected' WHERE id = ? AND status = 'reported'").run(orderId);
-    return { ok: true };
+    const tx = db.prepare("SELECT user_id FROM transactions WHERE id = ? AND status = 'reported'").get(orderId);
+    if (tx) targetUserId = tx.user_id;
+    // Liberamos provider_payment_id al rechazar solo si hubo error de tipeo del propio usuario, prefijándolo con rejected:
+    db.prepare(
+      `UPDATE transactions
+       SET status = 'rejected',
+           resolution_note = ?,
+           provider_payment_id = 'rejected:' || id
+       WHERE id = ? AND status = 'reported'`
+    ).run(safeReason, orderId);
+  } else {
+    const store = readJsonStore();
+    const tx = store.transactions.find((t) => t.id === orderId && t.status === 'reported');
+    if (tx) {
+      targetUserId = tx.user_id;
+      tx.status = 'rejected';
+      tx.resolution_note = safeReason;
+      tx.provider_payment_id = `rejected:${tx.id}`;
+      writeJsonStore(store);
+    }
   }
-  const store = readJsonStore();
-  const tx = store.transactions.find((t) => t.id === orderId && t.status === 'reported');
-  if (tx) {
-    tx.status = 'rejected';
-    writeJsonStore(store);
-  }
-  return { ok: true };
+  recordAuditLog({
+    eventType: 'ADMIN_REJECTED_DONATION',
+    actorUserId: adminUserId,
+    targetOrderId: orderId,
+    details: safeReason
+  });
+  return { ok: true, userId: targetUserId };
 }
 
 module.exports = {
   DEFAULT_DRINKS,
   VIP_DRINKS,
+  buildUserConceptCode,
   createUser,
   authenticateUser,
   createSession,
@@ -577,6 +800,7 @@ module.exports = {
   createPendingTransaction,
   approveTransactionAndGrantVip,
   getUserPendingDonationReport,
+  getUserLatestDonationReceipt,
   reportManualDonation,
   listReportedDonations,
   approveReportedDonationByOrderId,
