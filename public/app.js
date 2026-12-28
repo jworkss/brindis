@@ -584,6 +584,7 @@
     freeResetsLeft: 1,
     authTabMode: 'login',
     payments: {
+      premiumEnabled: false,
       mpConfigured: false,
       stripeConfigured: false,
       devDemoAllowed: false,
@@ -839,6 +840,20 @@
     };
   }
 
+  function isPremiumModeActive() {
+    return Boolean(state.payments && state.payments.premiumEnabled);
+  }
+
+  function syncPremiumModeUI() {
+    const active = isPremiumModeActive();
+    btnOpenAuthModal.classList.toggle('hidden', !active);
+    btnOpenDonateModal.classList.toggle('hidden', !active);
+    if (!active) {
+      authModal.classList.add('hidden');
+      donateModal.classList.add('hidden');
+    }
+  }
+
   function updateBacUI() {
     const bac = Math.max(0, state.bac);
     const info = getBacStatusInfo(bac);
@@ -847,14 +862,14 @@
     bacMeterFill.style.width = `${pct.toFixed(1)}%`;
     bacEffectHint.textContent = info.hint;
 
-    if (state.isVip) {
+    if (state.isVip && isPremiumModeActive()) {
       btnBacReset.textContent = '💧 Agua / Café (∞)';
       btnBacReset.classList.remove('exhausted');
     } else if (state.freeResetsLeft > 0) {
       btnBacReset.textContent = `💧 ${state.freeResetsLeft} Reset Gratis`;
       btnBacReset.classList.remove('exhausted');
     } else {
-      btnBacReset.textContent = '❤️ Donar · Reset ∞';
+      btnBacReset.textContent = isPremiumModeActive() ? '❤️ Donar · Reset ∞' : '💧 Reset gratis usado';
       btnBacReset.classList.add('exhausted');
     }
   }
@@ -1118,6 +1133,7 @@
 
     vipAlreadyUnlockedMsg.classList.toggle('hidden', !state.isVip);
     donationReportForm.classList.toggle('hidden', state.isVip);
+    syncPremiumModeUI();
     renderDonationDestinationUI();
     renderDrinkDropdownOptions();
     updateBacUI();
@@ -1544,6 +1560,10 @@
   // Botón de 1 Reset Gratuito del Alcoholímetro
   btnBacReset.addEventListener('click', async () => {
     if (!state.isVip && state.freeResetsLeft <= 0) {
+      if (!isPremiumModeActive()) {
+        setSubtitle('💧 Ya usaste tu 1 reset gratuito de esta sesión. El alcohol va bajando de a poco solo.');
+        return;
+      }
       requestOpenDonateFlow(
         'Ya usaste tu 1 reset gratuito. Con una donación desbloqueás resets ilimitados y más tragos.'
       );
@@ -1560,6 +1580,10 @@
       if (data && data.needsUpgrade) {
         state.freeResetsLeft = 0;
         updateBacUI();
+        if (!isPremiumModeActive()) {
+          setSubtitle('💧 Ya usaste tu 1 reset gratuito de esta sesión. El alcohol va bajando de a poco solo.');
+          return;
+        }
         requestOpenDonateFlow(data.error || 'Ya usaste tu 1 reset gratuito.');
       }
       return;
@@ -1590,6 +1614,7 @@
   }
 
   function isDrinkUnlocked(drinkId) {
+    if (!isPremiumModeActive()) return true;
     const meta = getDrinkMeta(drinkId);
     return !meta.vip || state.isVip || state.unlockedDrinks.has(drinkId);
   }
@@ -1623,15 +1648,19 @@
       btn.setAttribute('aria-selected', String(drink.id === state.drinkType));
 
       let badgeHtml = '';
-      if (drink.vip) {
+      if (isPremiumModeActive() && drink.vip) {
         badgeHtml = unlocked
           ? '<span class="vip-open-pill">❤️ Donante</span>'
           : '<span class="vip-lock-pill">❤️ Con donación</span>';
       }
 
+      const descText = isPremiumModeActive()
+        ? drink.desc
+        : drink.desc.replace(/^(Gratis|Donantes)\s*·\s*/, '');
+
       btn.innerHTML = `
         <span class="drink-opt-title"><span>${drink.label}</span>${badgeHtml}</span>
-        <span class="drink-opt-desc">${drink.desc}</span>
+        <span class="drink-opt-desc">${descText}</span>
       `;
       btn.addEventListener('click', () => {
         closeDrinkDropdown();

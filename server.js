@@ -18,6 +18,11 @@ const MAX_PLAYERS_PER_ROOM = 10;
 const FREE_DRINKS = new Set(db.DEFAULT_DRINKS); // ['fernet', 'tequila']
 const ALL_VALID_DRINKS = new Set(db.VIP_DRINKS); // ['fernet', 'tequila', 'gintonic', 'campari']
 const VIP_ONLY_TOOLS = new Set(['gin', 'tonic', 'campari', 'orange']);
+
+// Interruptor para activar o pausar temporalmente la capa Premium / Donaciones sin borrar su código
+function isPremiumEnabled() {
+  return process.env.ENABLE_PREMIUM_PAYMENTS === 'true';
+}
 const ALLOWED_BAR_TOOLS = new Set([
   'fernet',
   'coca',
@@ -482,12 +487,14 @@ function isReservedAdminUsername(rawUsername) {
 }
 
 function getPaymentCapabilities() {
+  const premiumEnabled = isPremiumEnabled();
   const mpConfigured = Boolean(process.env.MP_ACCESS_TOKEN);
   const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY);
   const adminPinRequired = Boolean(String(process.env.ADMIN_SECRET_PIN || '').trim());
   const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
   const donationDestination = paySec.getPinnedDonationDestination();
   return {
+    premiumEnabled,
     mpConfigured,
     stripeConfigured,
     adminPinRequired,
@@ -1339,12 +1346,15 @@ io.on('connection', (socket) => {
   socket.data.userId = user ? user.id : null;
   socket.data.accountName = user ? user.displayName : '';
   socket.data.isVip = Boolean(user && user.isVip);
-  socket.data.unlockedDrinks = new Set(user ? user.unlockedDrinks : db.DEFAULT_DRINKS);
+  socket.data.unlockedDrinks = new Set(
+    !isPremiumEnabled() ? db.VIP_DRINKS : user ? user.unlockedDrinks : db.DEFAULT_DRINKS
+  );
   socket.data.initialBac = user ? Number(user.bacLevel) || 0 : 0;
   socket.data.roomId = null;
   socket.data.customName = user ? user.displayName : '';
 
   function canUseDrink(drinkId) {
+    if (!isPremiumEnabled()) return ALL_VALID_DRINKS.has(drinkId);
     return FREE_DRINKS.has(drinkId) || (socket.data.unlockedDrinks && socket.data.unlockedDrinks.has(drinkId));
   }
 
@@ -1553,7 +1563,9 @@ io.on('connection', (socket) => {
           meId: socket.id,
           myName: me.name,
           isVip: me.isVip,
-          unlockedDrinks: Array.from(socket.data.unlockedDrinks),
+          unlockedDrinks: !isPremiumEnabled()
+            ? Array.from(ALL_VALID_DRINKS)
+            : Array.from(socket.data.unlockedDrinks),
           overflowedCommunity,
           nameFiltered,
           room: snap
@@ -1582,7 +1594,7 @@ io.on('connection', (socket) => {
     if (!room || !me || !data || !data.tool) return;
     const tool = String(data.tool);
     if (!ALLOWED_BAR_TOOLS.has(tool)) return;
-    if (VIP_ONLY_TOOLS.has(tool) && !socket.data.isVip) return;
+    if (isPremiumEnabled() && VIP_ONLY_TOOLS.has(tool) && !socket.data.isVip) return;
 
     socket.to(room.id).emit('bar:bottleMoved', {
       actorId: me.id,
