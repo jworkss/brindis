@@ -785,10 +785,24 @@ function rejectReportedDonationByOrderId(orderId, adminUserId = null, reason = '
   return { ok: true, userId: targetUserId };
 }
 
+function findUserByConceptCode(rawConceptCode) {
+  const target = String(rawConceptCode || '').trim().toUpperCase();
+  if (!/^BRINDIS-[0-9A-F]{6}$/.test(target)) return null;
+  if (db) {
+    const rows = db.prepare('SELECT * FROM users').all();
+    const match = rows.find((r) => buildUserConceptCode(r.id) === target);
+    return formatPublicUser(match || null);
+  }
+  const store = readJsonStore();
+  const match = store.users.find((r) => buildUserConceptCode(r.id) === target);
+  return formatPublicUser(match || null);
+}
+
 module.exports = {
   DEFAULT_DRINKS,
   VIP_DRINKS,
   buildUserConceptCode,
+  findUserByConceptCode,
   createUser,
   authenticateUser,
   createSession,

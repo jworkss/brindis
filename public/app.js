@@ -47,13 +47,15 @@
 
   // Lista blanca estricta en cliente antes de redirigir a enlaces oficiales de donación
   const ALLOWED_CHECKOUT_HOSTS = [
+    'tecito.app',
+    'www.tecito.app',
+    'checkout.stripe.com',
+    'buy.stripe.com',
+    'donate.stripe.com',
     'www.mercadopago.com.ar',
     'www.mercadopago.com',
     'mercadopago.com.ar',
     'mercadopago.com',
-    'checkout.stripe.com',
-    'buy.stripe.com',
-    'donate.stripe.com',
     'www.matecito.co',
     'matecito.co',
     'checkout.ualabis.com.ar',
@@ -127,7 +129,15 @@
   const vipPriceTag = document.getElementById('vipPriceTag');
   const vipAlreadyUnlockedMsg = document.getElementById('vipAlreadyUnlockedMsg');
   const donateSendOptionsBox = document.getElementById('donateSendOptionsBox');
+  const tecitoMethodGroup = document.getElementById('tecitoMethodGroup');
+  const btnPayTecito = document.getElementById('btnPayTecito');
+  const btnToggleTecitoQr = document.getElementById('btnToggleTecitoQr');
+  const tecitoQrPanel = document.getElementById('tecitoQrPanel');
+  const tecitoQrGraphic = document.getElementById('tecitoQrGraphic');
+  const tecitoQrCaption = document.getElementById('tecitoQrCaption');
+  const directTransferMethodGroup = document.getElementById('directTransferMethodGroup');
   const donWalletLabel = document.getElementById('donWalletLabel');
+  const donHolderRow = document.getElementById('donHolderRow');
   const donHolderValue = document.getElementById('donHolderValue');
   const donAliasValue = document.getElementById('donAliasValue');
   const btnCopyAlias = document.getElementById('btnCopyAlias');
@@ -919,9 +929,6 @@
     const dest = (state.payments && state.payments.donationDestination) || {};
     const suggested = Number(dest.suggestedArs || state.payments.priceArs || 2000);
     vipPriceTag.textContent = `Sugerido: $${suggested.toLocaleString('es-AR')} ARS (o a voluntad)`;
-    donWalletLabel.textContent = dest.walletLabel || 'Ualá / Prex / AstroPay';
-    donHolderValue.textContent = dest.holder || 'Jay';
-    donAliasValue.textContent = dest.alias || 'consultar.alias.oficial';
     donConceptValue.textContent =
       (state.user && state.user.donationConceptCode) || 'BRINDIS-USUARIO';
 
@@ -930,11 +937,40 @@
       donIntegritySealBadge.dataset.seal = dest.integritySeal;
     }
 
-    if (dest.cvu) {
-      donCvuValue.textContent = dest.cvu;
-      donCvuRow.classList.remove('hidden');
+    // Canal 1 (Privado): Tecito
+    const hasTecitoOption = Boolean(dest.tecitoUrl && isSafeExternalCheckoutUrl(dest.tecitoUrl));
+    tecitoMethodGroup.classList.remove('hidden');
+    tecitoMethodGroup.dataset.tecitoUrl = hasTecitoOption ? dest.tecitoUrl : '';
+    btnPayTecito.textContent = hasTecitoOption
+      ? '🧉 Copiar código e ir a Tecito'
+      : '🧉 Ir a Tecito (Configurar TECITO_URL en .env)';
+
+    // Canal 2 (Privado): Stripe
+    const hasStripeOption = Boolean(dest.stripePaymentLink || state.payments.stripeConfigured);
+    stripeMethodGroup.classList.remove('hidden');
+    btnPayStripe.textContent = hasStripeOption
+      ? '💜 Ir al enlace de Stripe'
+      : '💜 Ir al enlace de Stripe (Configurar en .env)';
+
+    // Canal Opcional de Transferencia Directa: OCULTO por defecto para cuidar privacidad bancaria
+    if (dest.hasDirectTransfer) {
+      directTransferMethodGroup.classList.remove('hidden');
+      donWalletLabel.textContent = dest.walletLabel || 'Transferencia directa';
+      donAliasValue.textContent = dest.alias || '';
+      if (dest.holder) {
+        donHolderValue.textContent = dest.holder;
+        donHolderRow.classList.remove('hidden');
+      } else {
+        donHolderRow.classList.add('hidden');
+      }
+      if (dest.cvu) {
+        donCvuValue.textContent = dest.cvu;
+        donCvuRow.classList.remove('hidden');
+      } else {
+        donCvuRow.classList.add('hidden');
+      }
     } else {
-      donCvuRow.classList.add('hidden');
+      directTransferMethodGroup.classList.add('hidden');
     }
 
     if (dest.externalUrl && isSafeExternalCheckoutUrl(dest.externalUrl)) {
@@ -945,15 +981,10 @@
     }
 
     btnPayMp.classList.toggle('hidden', !state.payments.mpConfigured);
-    const hasStripeOption = Boolean(dest.stripePaymentLink || state.payments.stripeConfigured);
-    stripeMethodGroup.classList.remove('hidden');
-    btnPayStripe.textContent = hasStripeOption
-      ? '💜 Ir al enlace de Stripe'
-      : '💜 Ir al enlace de Stripe (Configurar en .env)';
     btnPayDevDemo.classList.toggle('hidden', !state.payments.devDemoAllowed || state.isVip);
 
     if (state.pendingDonationReport && !state.isVip) {
-      donationPendingBanner.textContent = `⏳ Aviso recibido (${state.pendingDonationReport.receiptCode} · Concepto ${state.pendingDonationReport.conceptCode}). En cuanto se confirme en la billetera se activan tus tragos automáticamente.`;
+      donationPendingBanner.textContent = `⏳ Aviso recibido (${state.pendingDonationReport.receiptCode} · Código ${state.pendingDonationReport.conceptCode}). En cuanto se confirme tu donación se activan tus tragos automáticamente.`;
       donationPendingBanner.classList.remove('hidden');
     } else {
       donationPendingBanner.classList.add('hidden');
@@ -1318,6 +1349,60 @@
     argQrPanel.classList.remove('hidden');
   });
 
+  async function resolveOfficialTecitoUrl() {
+    const dest = (state.payments && state.payments.donationDestination) || {};
+    if (!dest.tecitoUrl) return '';
+    const { ok, data } = await csrfFetch('/api/payments/prepare-tecito-link', {
+      method: 'POST'
+    });
+    if (ok && data.ok && isSafeExternalCheckoutUrl(data.checkoutUrl)) {
+      return data.checkoutUrl;
+    }
+    return '';
+  }
+
+  btnPayTecito.addEventListener('click', async () => {
+    const tecitoUrl = await resolveOfficialTecitoUrl();
+    if (!tecitoUrl) {
+      showDonateFeedback(
+        'Para activar Tecito, pegá tu enlace oficial https://tecito.app/tu-usuario en TECITO_URL dentro del archivo .env del servidor.'
+      );
+      return;
+    }
+    const conceptTxt = donConceptValue.textContent.trim();
+    try {
+      if (conceptTxt) await navigator.clipboard.writeText(conceptTxt);
+    } catch {
+      // continuar si el navegador bloquea portapapeles
+    }
+    showDonateFeedback(
+      `🧉 Código "${conceptTxt}" copiado. Pegalo en el mensaje de tu donación en Tecito y luego avisá el envío abajo.`,
+      true
+    );
+    window.open(tecitoUrl, '_blank', 'noopener,noreferrer');
+  });
+
+  btnToggleTecitoQr.addEventListener('click', async () => {
+    const willOpen = tecitoQrPanel.classList.contains('hidden');
+    if (!willOpen) {
+      tecitoQrPanel.classList.add('hidden');
+      return;
+    }
+    const tecitoUrl = await resolveOfficialTecitoUrl();
+    if (!tecitoUrl) {
+      showDonateFeedback(
+        'Para activar el QR de Tecito, pegá tu enlace oficial https://tecito.app/tu-usuario en TECITO_URL dentro del archivo .env del servidor.'
+      );
+      return;
+    }
+    if (window.BrindisQR) {
+      tecitoQrGraphic.innerHTML = window.BrindisQR.renderQrSvg(tecitoUrl);
+      tecitoQrCaption.textContent = `Escaneá para abrir Tecito.app e incluí tu código ${donConceptValue.textContent.trim()} en el mensaje.`;
+      tecitoQrPanel.classList.remove('hidden');
+      showDonateFeedback('');
+    }
+  });
+
   async function resolveOfficialStripeUrl() {
     const dest = (state.payments && state.payments.donationDestination) || {};
     const hasAnyStripe = Boolean(dest.stripePaymentLink || (state.payments && state.payments.stripeConfigured));
@@ -1371,7 +1456,8 @@
         method: 'POST',
         body: JSON.stringify({
           receiptRef,
-          displayedAlias: dest.alias ? donAliasValue.textContent.trim() : '',
+          displayedAlias: dest.hasDirectTransfer && dest.alias ? donAliasValue.textContent.trim() : '',
+          displayedTecitoUrl: dest.tecitoUrl ? tecitoMethodGroup.dataset.tecitoUrl || '' : '',
           displayedSeal: donIntegritySealBadge.dataset.seal || ''
         })
       });

@@ -932,9 +932,10 @@ const server = http.createServer(async (req, res) => {
       }
 
       const body = await readJsonBody(req);
-      // Verificación bilateral anti-suplantación: comprobar que el Alias y sello que vio el donante coinciden con el servidor
+      // Verificación bilateral anti-suplantación: comprobar que el canal/sello que vio el donante coincide con el servidor
       const destCheck = paySec.verifyDisplayedDestination({
         displayedAlias: body.displayedAlias,
+        displayedTecitoUrl: body.displayedTecitoUrl,
         displayedSeal: body.displayedSeal
       });
       if (!destCheck.ok) {
@@ -953,6 +954,39 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ...reported,
         latestDonationReceipt: db.getUserLatestDonationReceipt(user.id, paySec.signReceiptData)
+      });
+    }
+
+    // ---------- Preparar Enlace Oficial de Tecito Verificado (Privacidad Bancaria) ----------
+    if (pathname === '/api/payments/prepare-tecito-link' && req.method === 'POST') {
+      if (!paySec.verifyCsrfRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+      }
+      if (!payLimiter.allow(ip)) {
+        return sendJson(res, 429, { ok: false, error: 'Demasiadas solicitudes. Esperá un minuto.' });
+      }
+
+      const { user } = getAuthSession(req.headers.cookie);
+      if (!user) {
+        return sendJson(res, 401, {
+          ok: false,
+          needsLogin: true,
+          error: 'Iniciá sesión primero para vincular la donación de Tecito a tu cuenta.'
+        });
+      }
+
+      const dest = paySec.getPinnedDonationDestination();
+      if (!dest.tecitoUrl || !paySec.isAllowedCheckoutUrl(dest.tecitoUrl)) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Tecito aún no está configurado en TECITO_URL dentro del archivo .env del servidor.'
+        });
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        checkoutUrl: dest.tecitoUrl,
+        conceptCode: user.donationConceptCode
       });
     }
 
@@ -1193,6 +1227,37 @@ const server = http.createServer(async (req, res) => {
         const approved = db.approveTransactionAndGrantVip(verified);
         if (approved.ok && approved.userId && approved.user) {
           notifyUserVipUnlocked(approved.userId, approved.user);
+        }
+      }
+      return sendJson(res, 200, { received: true });
+    }
+
+    if (pathname === '/api/webhooks/tecito' && req.method === 'POST') {
+      const rawBody = await readRawBody(req, 32768);
+      const verified = paySec.verifyTecitoWebhook({
+        headers: req.headers,
+        rawBody
+      });
+
+      if (verified.approved && verified.conceptCode) {
+        const donor = db.findUserByConceptCode(verified.conceptCode);
+        if (donor) {
+          const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
+          const orderId = db.createPendingTransaction({
+            userId: donor.id,
+            sku: product.sku,
+            provider: 'tecito',
+            amountCents: Math.round(product.priceArs * 100),
+            currency: 'ARS'
+          });
+          const approved = db.approveTransactionAndGrantVip({
+            orderId,
+            providerPaymentId: verified.providerPaymentId,
+            collectorVerified: true
+          });
+          if (approved.ok && approved.user) {
+            notifyUserVipUnlocked(donor.id, approved.user);
+          }
         }
       }
       return sendJson(res, 200, { received: true });

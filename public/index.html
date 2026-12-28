@@ -162,85 +162,48 @@
           ✅ ¡Ya tenés tu donación activa! Todos los tragos y resets ilimitados están habilitados en tu cuenta.
         </div>
 
-        <!-- Opciones para enviar el pago de la donación -->
+        <!-- Opciones privadas para enviar la donación (Tecito + Stripe) -->
         <div id="donateSendOptionsBox" class="donate-transfer-box">
-          <!-- Opción A: Argentina (Mercado Pago del usuario / MODO / Bancos -> hacia tu Ualá / Prex / AstroPay) -->
-          <div class="donate-method-group">
-            <div class="donate-box-title">
-              <span>🇦🇷 Donar con Mercado Pago o cualquier billetera (<span id="donWalletLabel">Ualá / Prex / AstroPay</span>)</span>
-            </div>
-            <p class="modal-hint">
-              Podés enviar tu donación desde <strong>tu cuenta de Mercado Pago</strong> (con el botón o escaneando el QR) o desde cualquier banco/billetera:
-            </p>
-
-            <div class="wallet-details-card">
-              <div class="wallet-detail-row">
-                <span class="wd-label">Titular:</span>
-                <strong id="donHolderValue" class="wd-val">Jay</strong>
-              </div>
-              <div class="wallet-detail-row">
-                <span class="wd-label">Alias oficial:</span>
-                <code id="donAliasValue" class="wd-code">configurar.en.env</code>
-                <button id="btnCopyAlias" type="button" class="copy-mini-btn">📋 Copiar</button>
-              </div>
-              <div id="donCvuRow" class="wallet-detail-row hidden">
-                <span class="wd-label">CVU / CBU:</span>
-                <code id="donCvuValue" class="wd-code"></code>
-                <button id="btnCopyCvu" type="button" class="copy-mini-btn">📋 Copiar</button>
-              </div>
-              <div class="wallet-detail-row">
-                <span class="wd-label">Concepto único:</span>
-                <code id="donConceptValue" class="wd-code wd-concept">BRINDIS-000000</code>
-                <button id="btnCopyConcept" type="button" class="copy-mini-btn">📋 Copiar</button>
-              </div>
+          <!-- Código único del usuario para vincular su donación sin exponer datos bancarios -->
+          <div class="wallet-details-card">
+            <div class="wallet-detail-row">
+              <span class="wd-label">Tu código único:</span>
+              <code id="donConceptValue" class="wd-code wd-concept">BRINDIS-000000</code>
+              <button id="btnCopyConcept" type="button" class="copy-mini-btn">📋 Copiar código</button>
             </div>
             <span class="modal-hint">
-              💡 Incluí tu <strong>Concepto único</strong> en el mensaje/motivo de la transferencia: protege tu envío para que nadie más pueda adjudicárselo.
+              🔒 Pegá este código en el mensaje al donar en <strong>Tecito</strong>: vincula la donación a tu usuario cuidando la privacidad bancaria de ambas partes.
             </span>
-
-            <div class="donate-quick-grid">
-              <button id="btnCopyAndGoMp" type="button" class="modal-btn mp-pay-btn">
-                💙 Copiar Alias e ir a Mercado Pago
-              </button>
-              <button id="btnToggleArgQr" type="button" class="modal-btn qr-toggle-btn">
-                📱 QR Mercado Pago / MODO
-              </button>
-            </div>
-
-            <!-- Visor QR interoperable para escanear con la app de Mercado Pago -->
-            <div id="argQrPanel" class="qr-display-panel hidden">
-              <div id="argQrGraphic" class="qr-graphic-box"></div>
-              <p id="argQrCaption" class="qr-caption">
-                Escaneá con la app de Mercado Pago o MODO desde tu celular.
-              </p>
-            </div>
-
-            <div id="donationPendingBanner" class="donation-pending-banner hidden"></div>
-
-            <form id="donationReportForm" class="donation-report-form">
-              <label class="modal-label" for="inputDonationReceipt">
-                ¿Ya enviaste por Mercado Pago o transferencia? Avisá tu comprobante para activarlo:
-              </label>
-              <div class="modal-inline-row">
-                <input
-                  id="inputDonationReceipt"
-                  type="text"
-                  maxlength="64"
-                  placeholder="Ej: Comprobante MP #84920 o tu nombre remitente"
-                  autocomplete="off"
-                  required
-                />
-                <button id="btnSubmitDonationReport" type="submit" class="modal-btn primary-btn">
-                  📨 Avisar envío
-                </button>
-              </div>
-            </form>
           </div>
 
-          <!-- Opción B: Stripe (Tarjeta / Internacional — Enlace directo + Código QR) -->
+          <!-- Canal 1 (Privado): Tecito (Argentina en Pesos, Transferencias y Tarjetas) -->
+          <div id="tecitoMethodGroup" class="donate-method-group">
+            <div class="donate-box-title">
+              <span>🧉 Donar con Tecito (Argentina en Pesos / Tarjetas · Privado)</span>
+            </div>
+            <p class="modal-hint">
+              Pagá en pesos o tarjeta a través de <strong>Tecito.app</strong> sin exponer datos personales ni bancarios:
+            </p>
+            <div class="donate-quick-grid">
+              <button id="btnPayTecito" type="button" class="modal-btn tecito-pay-btn">
+                🧉 Copiar código e ir a Tecito
+              </button>
+              <button id="btnToggleTecitoQr" type="button" class="modal-btn qr-toggle-btn">
+                📱 Mostrar QR de Tecito
+              </button>
+            </div>
+            <div id="tecitoQrPanel" class="qr-display-panel hidden">
+              <div id="tecitoQrGraphic" class="qr-graphic-box"></div>
+              <p id="tecitoQrCaption" class="qr-caption">
+                Escaneá con tu celular para abrir el perfil oficial en Tecito.app.
+              </p>
+            </div>
+          </div>
+
+          <!-- Canal 2 (Privado): Stripe (Tarjeta / Apple Pay / Google Pay) -->
           <div id="stripeMethodGroup" class="donate-method-group">
             <div class="donate-box-title">
-              <span>🌎 Donar con Stripe (Tarjeta / Apple Pay / Google Pay)</span>
+              <span>🌎 Donar con Stripe (Tarjeta / Apple Pay / Google Pay · Privado)</span>
             </div>
             <div class="donate-quick-grid">
               <button id="btnPayStripe" type="button" class="modal-btn stripe-pay-btn">
@@ -257,6 +220,66 @@
               </p>
             </div>
           </div>
+
+          <!-- Canal Opcional (OCULTO POR DEFECTO para mantener privacidad; solo aparece si configurás DONATION_ALIAS en .env) -->
+          <div id="directTransferMethodGroup" class="donate-method-group hidden">
+            <div class="donate-box-title">
+              <span>🇦🇷 Transferencia directa (<span id="donWalletLabel">Billetera</span>)</span>
+            </div>
+            <div class="wallet-details-card">
+              <div id="donHolderRow" class="wallet-detail-row hidden">
+                <span class="wd-label">Titular:</span>
+                <strong id="donHolderValue" class="wd-val"></strong>
+              </div>
+              <div class="wallet-detail-row">
+                <span class="wd-label">Alias oficial:</span>
+                <code id="donAliasValue" class="wd-code"></code>
+                <button id="btnCopyAlias" type="button" class="copy-mini-btn">📋 Copiar</button>
+              </div>
+              <div id="donCvuRow" class="wallet-detail-row hidden">
+                <span class="wd-label">CVU / CBU:</span>
+                <code id="donCvuValue" class="wd-code"></code>
+                <button id="btnCopyCvu" type="button" class="copy-mini-btn">📋 Copiar</button>
+              </div>
+            </div>
+
+            <div class="donate-quick-grid">
+              <button id="btnCopyAndGoMp" type="button" class="modal-btn mp-pay-btn">
+                💙 Copiar Alias e ir a Mercado Pago
+              </button>
+              <button id="btnToggleArgQr" type="button" class="modal-btn qr-toggle-btn">
+                📱 QR Transferencias 3.0
+              </button>
+            </div>
+
+            <div id="argQrPanel" class="qr-display-panel hidden">
+              <div id="argQrGraphic" class="qr-graphic-box"></div>
+              <p id="argQrCaption" class="qr-caption">
+                Escaneá con tu billetera desde el celular.
+              </p>
+            </div>
+          </div>
+
+          <div id="donationPendingBanner" class="donation-pending-banner hidden"></div>
+
+          <form id="donationReportForm" class="donation-report-form">
+            <label class="modal-label" for="inputDonationReceipt">
+              ¿Ya enviaste tu donación en Tecito o Stripe? Informá el comprobante o tu nombre en Tecito para activarla:
+            </label>
+            <div class="modal-inline-row">
+              <input
+                id="inputDonationReceipt"
+                type="text"
+                maxlength="64"
+                placeholder="Ej: Tecito #48291 o el nombre que pusiste al donar"
+                autocomplete="off"
+                required
+              />
+              <button id="btnSubmitDonationReport" type="submit" class="modal-btn primary-btn">
+                📨 Avisar envío
+              </button>
+            </div>
+          </form>
 
           <!-- Botones adicionales opcionales (link externo / Checkout MP propio / modo prueba local) -->
           <div id="vipCheckoutActions" class="vip-checkout-actions">

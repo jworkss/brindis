@@ -278,6 +278,16 @@ body {
   background: #524ae6;
 }
 
+.tecito-pay-btn {
+  background: #2f8f5b;
+  border-color: #46ad75;
+  color: #ffffff;
+}
+
+.tecito-pay-btn:hover {
+  background: #26784c;
+}
+
 .dev-pay-btn {
   background: rgba(224, 177, 94, 0.2);
   border-color: rgba(224, 177, 94, 0.55);

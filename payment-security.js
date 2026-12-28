@@ -20,13 +20,15 @@ const PRODUCTS_CATALOG = Object.freeze({
  * Lista blanca estricta de dominios oficiales para impedir redirecciones o túneles a billeteras falsas.
  */
 const OFFICIAL_CHECKOUT_HOSTS = [
+  'tecito.app',
+  'www.tecito.app',
+  'checkout.stripe.com',
+  'buy.stripe.com',
+  'donate.stripe.com',
   'www.mercadopago.com.ar',
   'www.mercadopago.com',
   'mercadopago.com.ar',
   'mercadopago.com',
-  'checkout.stripe.com',
-  'buy.stripe.com',
-  'donate.stripe.com',
   'www.matecito.co',
   'matecito.co',
   'checkout.ualabis.com.ar',
@@ -48,11 +50,26 @@ function isAllowedCheckoutUrl(rawUrl) {
 }
 
 function getSafeLocalQrImagePath() {
-  const rawPath = String(process.env.DONATION_QR_IMAGE || '/qr-donacion.png').trim();
+  const rawPath = String(process.env.DONATION_QR_IMAGE || '').trim();
+  if (!rawPath) return '';
   if (!/^\/[a-zA-Z0-9._/-]+\.(png|jpg|jpeg|svg|webp)$/i.test(rawPath)) return '';
   if (rawPath.includes('..') || rawPath.includes('//')) return '';
   const diskPath = path.join(__dirname, 'public', rawPath.replace(/^\//, ''));
   return fs.existsSync(diskPath) ? rawPath : '';
+}
+
+function getSafeTecitoUrl() {
+  const raw = String(process.env.TECITO_URL || '').trim();
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:') return '';
+    const okHost = ['tecito.app', 'www.tecito.app'].includes(u.hostname);
+    if (!okHost || !u.pathname || u.pathname === '/') return '';
+    return u.toString();
+  } catch {
+    return '';
+  }
 }
 
 function getSafeStripePaymentLink() {
@@ -68,60 +85,95 @@ function getSafeStripePaymentLink() {
   }
 }
 
-function computeDestinationSeal({ walletLabel, alias, cvu, holder, stripePaymentLink, qrImagePath, qrText }) {
-  const canonical = [walletLabel, alias, cvu, holder, stripePaymentLink, qrImagePath, qrText].join('|');
-  return crypto.createHash('sha256').update(`brindis-wallet-pin:${canonical}`).digest('hex').slice(0, 12).toUpperCase();
-}
-
-/**
- * Datos oficiales de la billetera personal de donaciones (Ualá / Prex / AstroPay + Stripe) fijados en el servidor.
- * Incluye un sello SHA-256 verificable por ambas partes para detectar cualquier intento de alteración en navegador o red.
- */
-function getPinnedDonationDestination() {
-  const walletLabel = String(process.env.DONATION_WALLET_LABEL || 'Ualá / Prex / AstroPay').trim();
-  const alias = String(process.env.DONATION_ALIAS || '').trim();
-  const cvu = String(process.env.DONATION_CVU || '').replace(/\s+/g, '');
-  const holder = String(process.env.DONATION_HOLDER || 'Jay').trim();
-  const suggestedArs = PRODUCTS_CATALOG.pack_mecenas.priceArs;
-  const rawExtUrl = String(process.env.DONATION_EXTERNAL_URL || '').trim();
-  const externalUrl = rawExtUrl && isAllowedCheckoutUrl(rawExtUrl) ? rawExtUrl : '';
-  const qrImagePath = getSafeLocalQrImagePath();
-  const qrText = String(process.env.DONATION_QR_TEXT || '').trim().slice(0, 260);
-  const stripePaymentLink = getSafeStripePaymentLink();
-
-  const integritySeal = computeDestinationSeal({
+function computeDestinationSeal({
+  tecitoUrl,
+  stripePaymentLink,
+  walletLabel,
+  alias,
+  cvu,
+  holder,
+  qrImagePath,
+  qrText
+}) {
+  const canonical = [
+    tecitoUrl,
+    stripePaymentLink,
     walletLabel,
     alias,
     cvu,
     holder,
+    qrImagePath,
+    qrText
+  ].join('|');
+  return crypto.createHash('sha256').update(`brindis-wallet-pin:${canonical}`).digest('hex').slice(0, 12).toUpperCase();
+}
+
+/**
+ * Canales oficiales de donación con privacidad primero (Tecito + Stripe fijados en servidor).
+ * Si DONATION_ALIAS y DONATION_CVU están vacíos (por defecto), NO expone ningún dato bancario ni nombre personal.
+ */
+function getPinnedDonationDestination() {
+  const tecitoUrl = getSafeTecitoUrl();
+  const stripePaymentLink = getSafeStripePaymentLink();
+  const alias = String(process.env.DONATION_ALIAS || '').trim();
+  const cvu = String(process.env.DONATION_CVU || '').replace(/\s+/g, '');
+  const hasDirectTransfer = Boolean(alias || cvu);
+  const walletLabel = hasDirectTransfer
+    ? String(process.env.DONATION_WALLET_LABEL || 'Transferencia directa').trim()
+    : '';
+  const holder = hasDirectTransfer ? String(process.env.DONATION_HOLDER || '').trim() : '';
+  const suggestedArs = PRODUCTS_CATALOG.pack_mecenas.priceArs;
+  const rawExtUrl = String(process.env.DONATION_EXTERNAL_URL || '').trim();
+  const externalUrl = rawExtUrl && isAllowedCheckoutUrl(rawExtUrl) ? rawExtUrl : '';
+  const qrImagePath = hasDirectTransfer ? getSafeLocalQrImagePath() : '';
+  const qrText = hasDirectTransfer ? String(process.env.DONATION_QR_TEXT || '').trim().slice(0, 260) : '';
+
+  const integritySeal = computeDestinationSeal({
+    tecitoUrl,
     stripePaymentLink,
+    walletLabel,
+    alias,
+    cvu,
+    holder,
     qrImagePath,
     qrText
   });
 
   return Object.freeze({
+    tecitoUrl,
+    stripePaymentLink,
+    suggestedArs,
+    externalUrl,
+    hasDirectTransfer,
     walletLabel,
     alias,
     cvu,
     holder,
-    suggestedArs,
-    externalUrl,
     qrImagePath,
     qrText,
-    stripePaymentLink,
-    mpTransferUrl: 'https://www.mercadopago.com.ar/money-out/transfer',
-    hasDirectTransfer: Boolean(alias || cvu),
+    mpTransferUrl: hasDirectTransfer ? 'https://www.mercadopago.com.ar/money-out/transfer' : '',
     integritySeal
   });
 }
 
-function verifyDisplayedDestination({ displayedAlias, displayedSeal }) {
+function verifyDisplayedDestination({ displayedAlias, displayedTecitoUrl, displayedSeal }) {
   const official = getPinnedDonationDestination();
   if (displayedSeal && String(displayedSeal).trim() !== official.integritySeal) {
     return {
       ok: false,
       error:
-        'Alerta de seguridad: el sello de la billetera en tu navegador no coincide con el servidor oficial. No envíes dinero y recargá la página.'
+        'Alerta de seguridad: el sello del canal de donación en tu navegador no coincide con el servidor oficial. Recargá la página.'
+    };
+  }
+  if (
+    official.tecitoUrl &&
+    displayedTecitoUrl &&
+    String(displayedTecitoUrl).trim() !== official.tecitoUrl
+  ) {
+    return {
+      ok: false,
+      error:
+        'Alerta de seguridad: el enlace de Tecito en pantalla fue alterado respecto al perfil oficial del servidor.'
     };
   }
   if (official.alias && displayedAlias && String(displayedAlias).trim() !== official.alias) {
@@ -509,6 +561,49 @@ function signReceiptData(payload) {
   return crypto.createHmac('sha256', SESSION_SECRET).update(String(payload)).digest('hex');
 }
 
+function verifyTecitoWebhook({ headers, rawBody }) {
+  const secret = String(process.env.TECITO_WEBHOOK_SECRET || '').trim();
+  if (!secret) throw new Error('TECITO_WEBHOOK_SECRET no configurado.');
+
+  const authHeader = String(headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  const headerToken = String(headers['x-webhook-secret'] || headers['x-tecito-secret'] || authHeader).trim();
+  const hmacSig = String(headers['x-tecito-signature'] || '').trim();
+
+  let verified = false;
+  if (headerToken) {
+    const a = Buffer.from(headerToken, 'utf8');
+    const b = Buffer.from(secret, 'utf8');
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) verified = true;
+  }
+  if (!verified && hmacSig) {
+    const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+    if (
+      hmacSig.length === expected.length &&
+      crypto.timingSafeEqual(Buffer.from(hmacSig, 'hex'), Buffer.from(expected, 'hex'))
+    ) {
+      verified = true;
+    }
+  }
+  if (!verified) {
+    throw new Error('Firma o secreto de webhook de Tecito inválido.');
+  }
+
+  const payload = JSON.parse(rawBody || '{}');
+  const textBag = JSON.stringify(payload);
+  const conceptMatch = textBag.match(/BRINDIS-[0-9A-F]{6}/i);
+  const paymentId = String(payload.id || (payload.data && payload.data.id) || '');
+  if (!conceptMatch || !paymentId) {
+    return { approved: false };
+  }
+
+  return {
+    approved: true,
+    conceptCode: conceptMatch[0].toUpperCase(),
+    providerPaymentId: `tecito_${paymentId}`,
+    collectorVerified: true
+  };
+}
+
 module.exports = {
   PRODUCTS_CATALOG,
   isAllowedCheckoutUrl,
@@ -526,5 +621,6 @@ module.exports = {
   createMercadoPagoCheckout,
   createStripeCheckout,
   verifyMercadoPagoWebhook,
-  verifyStripeWebhook
+  verifyStripeWebhook,
+  verifyTecitoWebhook
 };
