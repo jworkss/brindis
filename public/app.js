@@ -1909,7 +1909,8 @@
     }
   }
 
-  // Máquina de estados del Botón Principal Inteligente ("Poner hielo" -> "Servir" -> "¡Brindar!" -> "Tomar")
+  // Máquina de estados del Botón Principal Inteligente ("Poner hielo" -> "Servir" -> "Tomar")
+  // "Brindar" queda siempre disponible como botón propio aparte sin bloquear "Tomar".
   function computeSmartActionState() {
     const meta = getDrinkMeta(state.drinkType);
     const g = state.glass;
@@ -1940,9 +1941,6 @@
     if (total < 0.12) {
       return { step: 'pour', icon: 'pour', label: 'Servir' };
     }
-    if (state.drinkType !== 'agua' && !state.hasToastedCurrentFill) {
-      return { step: 'toast', icon: 'toast', label: '¡Brindar!' };
-    }
     return {
       step: 'drink',
       icon: 'sip',
@@ -1961,9 +1959,8 @@
       btnSmartAction.dataset.label = next.label;
       setBtnSvgLabel(btnSmartAction, next.icon, next.label);
     }
-    // Si el botón principal ya muestra "¡Brindar!", evitamos duplicarlo en la fila secundaria
     if (btnToast) {
-      btnToast.classList.toggle('hidden', next.step === 'toast');
+      btnToast.classList.remove('hidden');
     }
   }
 
@@ -3608,15 +3605,8 @@
         if (btnQuickSalt) btnQuickSalt.click();
       } else if (current.step === 'pour') {
         startAssistedPour();
-      } else if (current.step === 'toast') {
-        state.hasToastedCurrentFill = true;
-        if (btnToast) btnToast.click();
-        syncSmartPrimaryButton();
       } else {
         if (btnDrink) btnDrink.click();
-        if (getCurrentDrinkLiquidTotal(state.glass, state.drinkType) < 0.09) {
-          state.hasToastedCurrentFill = false;
-        }
         syncSmartPrimaryButton();
       }
     });
