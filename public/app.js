@@ -860,6 +860,7 @@
   }
 
   function addAlcoholToBlood(baseGain) {
+    if (!baseGain || baseGain <= 0.001) return;
     const mixedPenalty = state.lastDrankType && state.lastDrankType !== state.drinkType ? 1.25 : 1.0;
     state.lastDrankType = state.drinkType;
     state.bac = Math.min(3.0, state.bac + baseGain * mixedPenalty);
@@ -2327,7 +2328,9 @@
       const gPct = Math.round((g.gin / liquid) * 100);
       const tPct = 100 - gPct;
       ratioNumbers.textContent = `🧊 ${iceCount} · 🫐 ${gPct}% Gin / 🫧 ${tPct}% Tónica`;
-      if (iceCount === 0) {
+      if (gPct === 0) {
+        verdictText.textContent = '🫧 Pura Agua Tónica sin alcohol (refresca sin subir el alcoholímetro)';
+      } else if (iceCount === 0) {
         verdictText.textContent = '⚠️ Gin Tonic tibio es pecado... sumale unos rolitos';
       } else if (g.tonic < 0.03) {
         verdictText.textContent = '✨ Buen Gin botánico. Ahora tirale Agua Tónica bien fría';
@@ -2355,7 +2358,9 @@
       const camPct = Math.round((g.campari / liquid) * 100);
       const oraPct = 100 - camPct;
       ratioNumbers.textContent = `🧊 ${iceCount} · ❤️ ${camPct}% Campari / 🍊 ${oraPct}% Naranja`;
-      if (iceCount === 0) {
+      if (camPct === 0) {
+        verdictText.textContent = '🍊 Puro Jugo de Naranja exprimido (0% alcohol)';
+      } else if (iceCount === 0) {
         verdictText.textContent = '⚠️ Sumale hielo para que el Garibaldi quede bien helado';
       } else if (g.orange < 0.03) {
         verdictText.textContent = '❤️ Campari servido. Completá con Jugo de Naranja exprimido';
@@ -2416,6 +2421,8 @@
       verdict = '💀 Puro veneno — Poné "Llorarás más de diez veces" urgente';
     } else if (fPct >= 14) {
       verdict = '🥤 Suavecito (80/20) — Fernet de domingo al mediodía';
+    } else if (fPct === 0) {
+      verdict = '🥤 Pura Coca-Cola sin alcohol (no sube el alcoholímetro)';
     } else {
       verdict = '👀 Che, eso es una Coca asustada... tirale más Branca';
     }
@@ -3015,7 +3022,7 @@
     if (state.drinkType === 'gintonic') {
       const total = g.gin + g.tonic;
       if (total < 0.05) return;
-      const ginShare = g.gin / total;
+      const prevGin = g.gin;
       sfx.playDrink();
       g.drinkingAnim = 1;
       const factor = total < 0.28 ? 0 : 0.6;
@@ -3025,8 +3032,17 @@
         g.gin = 0;
         g.tonic = 0;
       }
-      addAlcoholToBlood(0.18 + ginShare * 0.22);
-      applyIceSipConsumptionRule(g.gin + g.tonic);
+      const consumedGin = Math.max(0, prevGin - g.gin);
+      if (consumedGin > 0.002) {
+        addAlcoholToBlood(consumedGin * 2.7);
+        applyIceSipConsumptionRule(g.gin + g.tonic);
+      } else {
+        applyIceSipConsumptionRule(g.gin + g.tonic);
+        if (!state.needsMoreIce) {
+          greetingTitle.textContent = '¡Refrescante!';
+          setSubtitle('🫧 Tomaste Agua Tónica sola (0% alcohol, el alcoholímetro no sube).');
+        }
+      }
       sloshWaves(1.3);
       state.syncDirty = true;
       updateHUD();
@@ -3036,7 +3052,7 @@
     if (state.drinkType === 'campari') {
       const total = g.campari + g.orange;
       if (total < 0.05) return;
-      const camShare = g.campari / total;
+      const prevCampari = g.campari;
       sfx.playDrink();
       g.drinkingAnim = 1;
       const factor = total < 0.28 ? 0 : 0.6;
@@ -3046,18 +3062,27 @@
         g.campari = 0;
         g.orange = 0;
       }
-      addAlcoholToBlood(0.16 + camShare * 0.18);
-      applyIceSipConsumptionRule(g.campari + g.orange);
+      const consumedCampari = Math.max(0, prevCampari - g.campari);
+      if (consumedCampari > 0.002) {
+        addAlcoholToBlood(consumedCampari * 1.85);
+        applyIceSipConsumptionRule(g.campari + g.orange);
+      } else {
+        applyIceSipConsumptionRule(g.campari + g.orange);
+        if (!state.needsMoreIce) {
+          greetingTitle.textContent = '¡Pura vitamina!';
+          setSubtitle('🍊 Tomaste Jugo de Naranja solo (0% alcohol, el alcoholímetro no sube).');
+        }
+      }
       sloshWaves(1.3);
       state.syncDirty = true;
       updateHUD();
       return;
     }
 
-    // ---------- Tomar trago de Fernet ----------
+    // ---------- Tomar trago de Fernet (o Coca sola sin alcohol) ----------
     const total = g.fernet + g.coca;
     if (total < 0.05) return;
-    const fernetShare = g.fernet / total;
+    const prevFernet = g.fernet;
 
     sfx.playDrink();
     g.drinkingAnim = 1;
@@ -3077,8 +3102,18 @@
       g.foam = 0;
     }
 
-    addAlcoholToBlood(0.18 + fernetShare * 0.22);
-    applyIceSipConsumptionRule(g.fernet + g.coca);
+    const consumedFernet = Math.max(0, prevFernet - g.fernet);
+    if (consumedFernet > 0.002) {
+      // Sube únicamente en proporción real a la cantidad de Fernet consumido en ese trago
+      addAlcoholToBlood(consumedFernet * 2.65);
+      applyIceSipConsumptionRule(g.fernet + g.coca);
+    } else {
+      applyIceSipConsumptionRule(g.fernet + g.coca);
+      if (!state.needsMoreIce) {
+        greetingTitle.textContent = '¡Bien fresca!';
+        setSubtitle('🥤 Tomaste Coca-Cola sola (0% alcohol, el alcoholímetro no se mueve).');
+      }
+    }
     sloshWaves(1.4);
     state.syncDirty = true;
     updateHUD();
