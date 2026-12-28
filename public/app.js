@@ -365,15 +365,17 @@
   const volumeSlider = document.getElementById('volumeSlider');
   const volumeLabel = document.getElementById('volumeLabel');
 
-  // ---------- Constantes del escenario amplio (más pantalla para mover vasos) ----------
-  const W = 1040;
-  const H = 480;
-  const LEDGE_Y = 426;
-  const TABLE_TOP_Y = 238;
+  // ---------- Dimensiones Responsivas del Escenario (PC amplio / Celular con zoom + repisa superior) ----------
+  let isMobileStage = window.innerWidth <= 680;
+  let W = isMobileStage ? 520 : 1040;
+  let H = isMobileStage ? 440 : 480;
+  let LEDGE_Y = isMobileStage ? 398 : 426;
+  let SHELF_Y = isMobileStage ? 202 : LEDGE_Y;
+  let TABLE_TOP_Y = isMobileStage ? 216 : 238;
   const MIN_PROTECTED_ICE_SIZE = 17;
 
-  // Encendedor en la punta izquierda (x = 44), hielera/salero y plato de fruta a la izquierda, botellas a la derecha
-  // dejando libre todo el centro de la mesa (x = 290..790) para mover vasos cómodamente
+  // En PC las herramientas van a los costados de la barra; en Celular se apoyan en la repisa superior (SHELF_Y)
+  // dejando toda la mesa frontal libre y al doble de tamaño visual para que se vea grande y cómodo.
   const TOOL_HOMES = {
     lighter: { x: 44, y: LEDGE_Y, w: 22, h: 56 },
     salt: { x: 132, y: LEDGE_Y, w: 36, h: 66 },
@@ -393,6 +395,32 @@
     prosecco: { x: 950, y: LEDGE_Y, w: 52, h: 164 },
     vodka: { x: 846, y: LEDGE_Y, w: 50, h: 160 }
   };
+
+  function applyToolHomeCoordinates(mobile) {
+    const yTool = mobile ? SHELF_Y : LEDGE_Y;
+    const xPrimary = mobile ? 378 : 846;
+    const xMixer = mobile ? 466 : 950;
+    const xSingle = mobile ? 430 : 902;
+
+    TOOL_HOMES.lighter.x = mobile ? 32 : 44;
+    TOOL_HOMES.lighter.y = yTool;
+    TOOL_HOMES.salt.x = mobile ? 96 : 132;
+    TOOL_HOMES.salt.y = yTool;
+
+    ['fernet', 'gancia', 'gin', 'campari', 'rum', 'aperol', 'vodka'].forEach((k) => {
+      TOOL_HOMES[k].x = xPrimary;
+      TOOL_HOMES[k].y = yTool;
+    });
+    ['coca', 'sprite', 'tonic', 'orange', 'soda', 'prosecco'].forEach((k) => {
+      TOOL_HOMES[k].x = xMixer;
+      TOOL_HOMES[k].y = yTool;
+    });
+    ['water', 'tequila'].forEach((k) => {
+      TOOL_HOMES[k].x = xSingle;
+      TOOL_HOMES[k].y = yTool;
+    });
+  }
+  applyToolHomeCoordinates(isMobileStage);
 
   // ---------- Sintetizador Web Audio (con efecto de mareo auditivo y refresco de agua) ----------
   class BarSoundFX {
@@ -692,12 +720,64 @@
 
   const sfx = new BarSoundFX();
 
-  // ---------- Configuración DPI del Canvas ----------
+  // ---------- Configuración DPI y Escala Responsiva del Canvas ----------
+  let stateReadyForResize = false;
+
   function setupHiDPICanvas() {
+    const prevW = W;
+    const prevH = H;
+    const nextMobile = window.innerWidth <= 680;
+    isMobileStage = nextMobile;
+    W = nextMobile ? 520 : 1040;
+    H = nextMobile ? 440 : 480;
+    LEDGE_Y = nextMobile ? 398 : 426;
+    SHELF_Y = nextMobile ? 202 : LEDGE_Y;
+    TABLE_TOP_Y = nextMobile ? 216 : 238;
+    applyToolHomeCoordinates(nextMobile);
+
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.setAttribute('width', String(W));
+    canvas.setAttribute('height', String(H));
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (stateReadyForResize) {
+      const prevNx = state.glass.x / prevW;
+      const prevNy = state.glass.y / prevH;
+      state.glass.x = Math.max(38, Math.min(W - 38, prevNx * W));
+      state.glass.y = Math.max(nextMobile ? 245 : 108, Math.min(H - 10, prevNy * H));
+
+      state.iceBucket.x = nextMobile ? 96 : 132;
+      state.iceBucket.y = SHELF_Y;
+      state.limePlate.x = nextMobile ? 214 : 236;
+      state.limePlate.y = SHELF_Y;
+
+      state.saltShaker.homeX = TOOL_HOMES.salt.x;
+      state.saltShaker.homeY = TOOL_HOMES.salt.y;
+      state.lighter.homeX = TOOL_HOMES.lighter.x;
+      state.lighter.homeY = TOOL_HOMES.lighter.y;
+
+      Object.keys(state.bottles).forEach((k) => {
+        const b = state.bottles[k];
+        b.homeX = TOOL_HOMES[k].x;
+        b.homeY = TOOL_HOMES[k].y;
+        if (!state.pointer.dragging || state.pointer.dragging.ref !== b) {
+          b.x = b.homeX;
+          b.y = b.homeY;
+        }
+      });
+
+      for (const peer of state.peers.values()) {
+        if (typeof peer.nx === 'number' && typeof peer.ny === 'number') {
+          peer.targetX = peer.nx * W;
+          peer.targetY = peer.ny * H;
+        }
+      }
+
+      updateBacUI();
+      updateRoomBadgeUI();
+    }
   }
   setupHiDPICanvas();
   window.addEventListener('resize', setupHiDPICanvas);
@@ -779,7 +859,7 @@
     meltingAllIce: false,
 
     glass: {
-      x: 510,
+      x: isMobileStage ? 260 : 510,
       y: LEDGE_Y - 12,
       vx: 0,
       vy: 0,
@@ -815,14 +895,14 @@
     },
 
     iceBucket: {
-      x: 132,
-      y: LEDGE_Y,
+      x: isMobileStage ? 96 : 132,
+      y: SHELF_Y,
       grabbedOnce: false
     },
 
     limePlate: {
-      x: 236,
-      y: LEDGE_Y
+      x: isMobileStage ? 214 : 236,
+      y: SHELF_Y
     },
 
     saltShaker: {
@@ -879,12 +959,14 @@
       prevX: 0,
       prevY: 0,
       down: false,
+      isTouch: false,
       rightDown: false,
       inStirPosition: false,
       dragging: null,
       stirToastCooldown: 0
     }
   };
+  stateReadyForResize = true;
 
   const bucketDisplayCubes = [
     { dx: -26, dy: -26, r: -0.18, s: 21 },
@@ -943,14 +1025,21 @@
     bacMeterFill.style.width = `${pct.toFixed(1)}%`;
     bacEffectHint.textContent = info.hint;
 
+    const compactBtn = window.innerWidth <= 680;
     if (state.isVip && isPremiumModeActive()) {
-      btnBacReset.textContent = '💧 Agua / Café (∞)';
+      btnBacReset.textContent = compactBtn ? '💧 Reset ∞' : '💧 Agua / Café (∞)';
       btnBacReset.classList.remove('exhausted');
     } else if (state.freeResetsLeft > 0) {
-      btnBacReset.textContent = `💧 ${state.freeResetsLeft} Reset Gratis`;
+      btnBacReset.textContent = compactBtn
+        ? `💧 ${state.freeResetsLeft} Reset`
+        : `💧 ${state.freeResetsLeft} Reset Gratis`;
       btnBacReset.classList.remove('exhausted');
     } else {
-      btnBacReset.textContent = isPremiumModeActive() ? '❤️ Donar · Reset ∞' : '💧 Reset gratis usado';
+      btnBacReset.textContent = isPremiumModeActive()
+        ? '❤️ Reset ∞'
+        : compactBtn
+        ? '💧 Usado'
+        : '💧 Reset gratis usado';
       btnBacReset.classList.add('exhausted');
     }
   }
@@ -2005,7 +2094,10 @@
   function updateRoomBadgeUI() {
     const totalCount = 1 + state.peers.size;
     const prefix = state.isCommunity ? '🌐' : '🔑';
-    roomPill.textContent = `${prefix} Sala: ${state.roomId} (${totalCount}/${state.roomMax})`;
+    const compactRoom = window.innerWidth <= 680;
+    roomPill.textContent = compactRoom
+      ? `${prefix} ${state.roomId} (${totalCount}/${state.roomMax})`
+      : `${prefix} Sala: ${state.roomId} (${totalCount}/${state.roomMax})`;
   }
 
   function applyServerRoom(roomSnap, initialPlacement = false) {
@@ -2348,9 +2440,9 @@
     const shareUrl = `${window.location.origin}/?sala=${encodeURIComponent(state.roomId)}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      btnCopyRoom.textContent = '✅ Copiado';
+      btnCopyRoom.innerHTML = '✅<span class="hide-xs"> Copiado</span>';
       setTimeout(() => {
-        btnCopyRoom.textContent = '🔗 Invitar';
+        btnCopyRoom.innerHTML = '🔗<span class="hide-xs"> Invitar</span>';
       }, 2200);
     } catch {
       window.prompt('Compartí este enlace o el nombre de la sala:', shareUrl);
@@ -2769,9 +2861,10 @@
 
     sfx.ensure();
     const pos = getCanvasPos(evt);
-    const pad = pos.isTouch ? 24 : 0;
+    const pad = pos.isTouch ? 26 : 0;
 
     state.pointer.down = true;
+    state.pointer.isTouch = Boolean(pos.isTouch);
     state.pointer.x = pos.x;
     state.pointer.y = pos.y;
     state.pointer.lagX = pos.x;
@@ -2779,6 +2872,13 @@
     state.pointer.prevX = pos.x;
     state.pointer.prevY = pos.y;
     canvas.classList.remove('stir-finger-cursor');
+
+    // En pantalla táctil elevamos el punto de agarre arriba del dedo para que tu dedo NUNCA tape el objeto
+    const finishTouchPickup = () => {
+      if (pos.isTouch) {
+        applyDraggedObjectPosition(performance.now());
+      }
+    };
 
     const activeBottles = getActiveBottleKeysForDrink(state.drinkType);
     // Recorremos en orden inverso para agarrar primero la botella de más a la derecha si se solapan
@@ -2791,12 +2891,14 @@
         pos.y >= b.y - b.h - 14 - pad &&
         pos.y <= b.y + 12 + pad
       ) {
+        const rawBottleOffsetY = pos.y - (b.y - b.h * 0.55);
         state.pointer.dragging = {
           kind: 'bottle',
           ref: b,
-          offsetX: pos.x - b.x,
-          offsetY: pos.y - (b.y - b.h * 0.55)
+          offsetX: pos.isTouch ? (pos.x - b.x) * 0.35 : pos.x - b.x,
+          offsetY: pos.isTouch ? Math.max(46, rawBottleOffsetY + 48) : rawBottleOffsetY
         };
+        finishTouchPickup();
         sfx.playPop();
         const tips = {
           fernet: 'Sostené la botella arriba de tu vaso para servir el 30% de Fernet...',
@@ -2842,6 +2944,7 @@
         };
         state.looseLimes.push(wedge);
         state.pointer.dragging = { kind: 'lime', ref: wedge, offsetX: 0, offsetY: 0 };
+        finishTouchPickup();
         sfx.playPop();
         setSubtitle(`${currentFruit.addedText}: soltala sobre tu vaso para decorar el trago.`);
         return;
@@ -2859,9 +2962,10 @@
         state.pointer.dragging = {
           kind: 'salt',
           ref: ss,
-          offsetX: pos.x - ss.x,
-          offsetY: pos.y - (ss.y - 30)
+          offsetX: pos.isTouch ? 0 : pos.x - ss.x,
+          offsetY: pos.isTouch ? 58 : pos.y - (ss.y - 30)
         };
+        finishTouchPickup();
         sfx.playSaltShake();
         setSubtitle('🧂 Sacudí el salero arriba del borde de tu vasito...');
         return;
@@ -2883,9 +2987,10 @@
           state.pointer.dragging = {
             kind: 'lighter',
             ref: l,
-            offsetX: pos.x - l.x,
-            offsetY: pos.y - (l.y - 28)
+            offsetX: pos.isTouch ? 0 : pos.x - l.x,
+            offsetY: pos.isTouch ? 56 : pos.y - (l.y - 28)
           };
+          finishTouchPickup();
           setSubtitle('🔥 Pasá la llamita por el borde cortado de tu botella...');
           return;
         }
@@ -2895,6 +3000,7 @@
         const c = state.iceCubes[i];
         if (!c.inGlass && Math.hypot(pos.x - c.x, pos.y - c.y) < c.size * 0.9 + pad) {
           state.pointer.dragging = { kind: 'ice', ref: c, offsetX: 0, offsetY: 0 };
+          finishTouchPickup();
           sfx.playClink(0.45);
           return;
         }
@@ -2923,6 +3029,7 @@
         };
         state.iceCubes.push(cube);
         state.pointer.dragging = { kind: 'ice', ref: cube, offsetX: 0, offsetY: 0 };
+        finishTouchPickup();
         sfx.playClink(0.6);
         setSubtitle('¡Eso! Soltá el rolito adentro de tu vaso.');
         return;
@@ -2948,15 +3055,19 @@
       state.lastTapeTapAt = nowTap;
     }
 
-    const grabHalfW = Math.max(30, g.topW * 0.62) + pad;
-    const grabHalfH = Math.max(40, g.height * 0.58) + pad;
+    const grabHalfW = Math.max(32, g.topW * 0.64) + pad;
+    const grabHalfH = Math.max(44, g.height * 0.6) + pad;
     if (Math.abs(local.lx) <= grabHalfW && Math.abs(local.ly) <= grabHalfH) {
+      const rawGlassOffsetY = pos.y - g.y;
+      // En celular, si agarrás el shot chico o tu vaso, tu dedo lo sostiene desde abajo para no taparlo
+      const touchMinBaseLift = isTeqNow ? 54 : 26;
       state.pointer.dragging = {
         kind: 'glass',
         ref: g,
-        offsetX: pos.x - g.x,
-        offsetY: pos.y - g.y
+        offsetX: pos.isTouch ? (pos.x - g.x) * 0.4 : pos.x - g.x,
+        offsetY: pos.isTouch ? Math.max(touchMinBaseLift, rawGlassOffsetY) : rawGlassOffsetY
       };
+      finishTouchPickup();
     }
   }
 
@@ -2974,35 +3085,38 @@
     const sway = getDrunkHandOffset(now);
     const effX = p.lagX + sway.dx;
     const effY = p.lagY + sway.dy;
+    // Elevación anti-oclusión táctil: el objeto flota arriba de la yema del dedo para que siempre lo veas entero
+    const touchSmallLift = p.isTouch ? 68 : 0;
 
     if (d.kind === 'ice') {
       const prevX = d.ref.x;
       const prevY = d.ref.y;
       d.ref.x = Math.max(18, Math.min(W - 18, effX));
-      d.ref.y = Math.min(H - d.ref.size * 0.5, Math.max(24, effY));
+      d.ref.y = Math.min(H - d.ref.size * 0.5, Math.max(20, effY - touchSmallLift));
       d.ref.vx = (d.ref.x - prevX) * 0.65;
       d.ref.vy = (d.ref.y - prevY) * 0.65;
     } else if (d.kind === 'lime') {
       const prevX = d.ref.x;
       const prevY = d.ref.y;
       d.ref.x = Math.max(18, Math.min(W - 18, effX));
-      d.ref.y = Math.min(H - 12, Math.max(24, effY));
+      d.ref.y = Math.min(H - 12, Math.max(20, effY - touchSmallLift));
       d.ref.vx = (d.ref.x - prevX) * 0.5;
       d.ref.vy = (d.ref.y - prevY) * 0.5;
     } else if (d.kind === 'bottle') {
-      d.ref.x = Math.max(45, Math.min(W - 40, effX - d.offsetX));
-      d.ref.y = Math.max(58, Math.min(H - 6, effY - d.offsetY + d.ref.h * 0.55));
+      d.ref.x = Math.max(36, Math.min(W - 36, effX - d.offsetX));
+      d.ref.y = Math.max(54, Math.min(H - 6, effY - d.offsetY + d.ref.h * 0.55));
     } else if (d.kind === 'salt') {
-      d.ref.x = Math.max(35, Math.min(W - 35, effX - d.offsetX));
-      d.ref.y = Math.max(55, Math.min(H - 6, effY - d.offsetY + 30));
+      d.ref.x = Math.max(30, Math.min(W - 30, effX - d.offsetX));
+      d.ref.y = Math.max(48, Math.min(H - 6, effY - d.offsetY + 30));
     } else if (d.kind === 'lighter') {
-      d.ref.x = Math.max(25, Math.min(W - 25, effX - d.offsetX));
-      d.ref.y = Math.max(50, Math.min(H - 6, effY - d.offsetY + 28));
+      d.ref.x = Math.max(24, Math.min(W - 24, effX - d.offsetX));
+      d.ref.y = Math.max(46, Math.min(H - 6, effY - d.offsetY + 28));
     } else if (d.kind === 'glass') {
       const prevX = d.ref.x;
       const prevY = d.ref.y;
-      d.ref.x = Math.max(44, Math.min(W - 44, effX - d.offsetX));
-      d.ref.y = Math.max(104, Math.min(H - 10, effY - d.offsetY));
+      const minX = isMobileStage ? 36 : 44;
+      d.ref.x = Math.max(minX, Math.min(W - minX, effX - d.offsetX));
+      d.ref.y = Math.max(96, Math.min(H - 10, effY - d.offsetY));
       d.ref.vx = d.ref.x - prevX;
       d.ref.vy = d.ref.y - prevY;
       sloshWaves(d.ref.vx * 0.22);
@@ -3073,6 +3187,7 @@
   function onPointerMove(evt) {
     const pos = getCanvasPos(evt);
     const p = state.pointer;
+    p.isTouch = Boolean(pos.isTouch);
     p.prevX = p.x;
     p.prevY = p.y;
     p.x = pos.x;
@@ -5672,13 +5787,71 @@
     });
   }
 
+  // Guía visual táctil: muestra dónde apoya tu dedo y une con una línea sutil al objeto elevado arriba del dedo
+  function drawTouchGrabGuide() {
+    const p = state.pointer;
+    if (!p.isTouch || !p.dragging) return;
+    const d = p.dragging;
+    let anchorX = d.ref.x;
+    let anchorY = d.ref.y;
+    if (d.kind === 'bottle') {
+      anchorY = d.ref.y - d.ref.h * 0.35;
+    } else if (d.kind === 'salt' || d.kind === 'lighter') {
+      anchorY = d.ref.y - 14;
+    } else if (d.kind === 'glass') {
+      anchorY = d.ref.y - 4;
+    }
+
+    if (Math.hypot(anchorX - p.x, anchorY - p.y) < 16) return;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash([3, 4]);
+    ctx.moveTo(p.x, p.y - 10);
+    ctx.lineTo(anchorX, anchorY);
+    ctx.strokeStyle = 'rgba(246, 214, 152, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(246, 214, 152, 0.42)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(anchorX, anchorY, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 226, 168, 0.85)';
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawSceneContents(now) {
+    // En celular dibujamos una repisa superior del bar (SHELF_Y) para botellas, hielera y frutas,
+    // dejando toda la mesa frontal despejada y con objetos al doble de escala visual.
+    if (isMobileStage) {
+      const shelfGrad = ctx.createLinearGradient(0, SHELF_Y - 12, 0, TABLE_TOP_Y);
+      shelfGrad.addColorStop(0, 'rgba(58, 39, 26, 0.65)');
+      shelfGrad.addColorStop(0.65, 'rgba(34, 22, 15, 0.92)');
+      shelfGrad.addColorStop(1, 'rgba(18, 12, 8, 0.96)');
+      ctx.fillStyle = shelfGrad;
+      ctx.fillRect(0, SHELF_Y - 12, W, TABLE_TOP_Y - (SHELF_Y - 12));
+
+      ctx.beginPath();
+      ctx.moveTo(0, SHELF_Y + 2);
+      ctx.lineTo(W, SHELF_Y + 2);
+      ctx.strokeStyle = 'rgba(224, 177, 94, 0.24)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
     // Superficie amplia de madera cálida de la mesa del bar para apoyar y mover vasos libremente
     const woodGrad = ctx.createLinearGradient(0, TABLE_TOP_Y, 0, H);
-    woodGrad.addColorStop(0, 'rgba(42, 28, 19, 0.52)');
-    woodGrad.addColorStop(0.55, 'rgba(54, 35, 23, 0.78)');
-    woodGrad.addColorStop(0.88, 'rgba(38, 24, 16, 0.92)');
-    woodGrad.addColorStop(1, 'rgba(24, 15, 10, 0.97)');
+    woodGrad.addColorStop(0, 'rgba(42, 28, 19, 0.56)');
+    woodGrad.addColorStop(0.55, 'rgba(54, 35, 23, 0.8)');
+    woodGrad.addColorStop(0.88, 'rgba(38, 24, 16, 0.93)');
+    woodGrad.addColorStop(1, 'rgba(24, 15, 10, 0.98)');
     ctx.fillStyle = woodGrad;
     ctx.fillRect(0, TABLE_TOP_Y, W, H - TABLE_TOP_Y);
 
@@ -5686,7 +5859,7 @@
     ctx.beginPath();
     ctx.moveTo(0, TABLE_TOP_Y);
     ctx.lineTo(W, TABLE_TOP_Y);
-    ctx.strokeStyle = 'rgba(224, 177, 94, 0.16)';
+    ctx.strokeStyle = 'rgba(224, 177, 94, 0.18)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
@@ -5713,6 +5886,19 @@
       drawFruitPlate(fruitMeta.key);
     }
 
+    const activeBottleKeys = getActiveBottleKeysForDrink(state.drinkType);
+    const heldBottle =
+      state.pointer.dragging && state.pointer.dragging.kind === 'bottle'
+        ? state.pointer.dragging.ref.id
+        : null;
+
+    // En celular las botellas en reposo están en la repisa trasera (detrás de los vasos de la mesa)
+    if (isMobileStage) {
+      activeBottleKeys.forEach((k) => {
+        if (k !== heldBottle) drawAnyBottleByKey(k, state.bottles[k]);
+      });
+    }
+
     const sortedPeers = Array.from(state.peers.values()).sort((a, b) => a.y - b.y);
     sortedPeers.forEach((peer) => drawPeerGlass(peer, now));
 
@@ -5737,23 +5923,43 @@
     drawStreamsAndDrips();
 
     state.iceCubes.forEach((c) => {
-      if (!c.inGlass) drawRoundedCube(c.x, c.y, c.size, c.rot, c.alpha);
+      if (!c.inGlass) {
+        const isTouchHeldIce =
+          state.pointer.isTouch &&
+          state.pointer.dragging &&
+          state.pointer.dragging.kind === 'ice' &&
+          state.pointer.dragging.ref === c;
+        drawRoundedCube(c.x, c.y, isTouchHeldIce ? c.size * 1.24 : c.size, c.rot, c.alpha);
+      }
     });
 
-    state.looseLimes.forEach((lw) =>
-      drawFruitPiece(lw.x, lw.y, lw.rot, 0.78, lw.fruitKey || (fruitMeta ? fruitMeta.key : 'lime'))
-    );
+    state.looseLimes.forEach((lw) => {
+      const isTouchHeldFruit =
+        state.pointer.isTouch &&
+        state.pointer.dragging &&
+        state.pointer.dragging.kind === 'lime' &&
+        state.pointer.dragging.ref === lw;
+      drawFruitPiece(
+        lw.x,
+        lw.y,
+        lw.rot,
+        isTouchHeldFruit ? 1.04 : 0.78,
+        lw.fruitKey || (fruitMeta ? fruitMeta.key : 'lime')
+      );
+    });
 
-    const activeBottleKeys = getActiveBottleKeysForDrink(state.drinkType);
-    const heldBottle =
-      state.pointer.dragging && state.pointer.dragging.kind === 'bottle'
-        ? state.pointer.dragging.ref.id
-        : null;
+    if (isMobileStage) {
+      if (heldBottle && activeBottleKeys.includes(heldBottle)) {
+        drawAnyBottleByKey(heldBottle, state.bottles[heldBottle]);
+      }
+    } else {
+      activeBottleKeys
+        .slice()
+        .sort((a, b) => (a === heldBottle ? 1 : b === heldBottle ? -1 : 0))
+        .forEach((k) => drawAnyBottleByKey(k, state.bottles[k]));
+    }
 
-    activeBottleKeys
-      .slice()
-      .sort((a, b) => (a === heldBottle ? 1 : b === heldBottle ? -1 : 0))
-      .forEach((k) => drawAnyBottleByKey(k, state.bottles[k]));
+    drawTouchGrabGuide();
   }
 
   function renderStage(now) {

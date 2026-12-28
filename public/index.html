@@ -365,7 +365,7 @@
         aria-label="Copiar enlace para invitar amigos a esta sala"
         title="Copiar enlace de esta sala para invitar amigos"
       >
-        🔗 Invitar
+        🔗<span class="hide-xs"> Invitar</span>
       </button>
       <button
         id="btnOpenAuthModal"
@@ -409,9 +409,9 @@
             class="name-chip"
             title="Tocá acá para escribir o cambiar el nombre en la cinta de tu vaso"
           >
-            <span class="name-chip-prefix">🏷️ Vaso:</span>
+            <span class="name-chip-prefix">🏷️<span class="hide-xs"> Vaso:</span></span>
             <strong id="nameChipValue">Tu vaso</strong>
-            <span class="name-chip-edit">✏️ Cambiar</span>
+            <span class="name-chip-edit">✏️<span class="hide-xs"> Cambiar</span></span>
           </button>
 
           <form id="inlineNameForm" class="inline-name-form hidden" autocomplete="off">
@@ -438,7 +438,7 @@
             aria-haspopup="listbox"
             aria-expanded="false"
           >
-            <span class="dd-prefix">Trago:</span>
+            <span class="dd-prefix hide-xs">Trago:</span>
             <span id="currentDrinkLabel" class="dd-value">🥃 Fernet con Coca</span>
             <span class="dd-arrow" aria-hidden="true">▾</span>
           </button>
@@ -449,7 +449,7 @@
         <div id="bacCard" class="bac-card" aria-live="polite">
           <div class="bac-main-col">
             <div class="bac-top-line">
-              <span class="bac-label">🥴 Alcohol:</span>
+              <span class="bac-label">🥴<span class="hide-xs"> Alcohol:</span></span>
               <strong id="bacValueText" class="bac-value">0.00 g/L · Sobrio</strong>
             </div>
             <div class="bac-bar-track" aria-hidden="true">

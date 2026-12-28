@@ -1795,7 +1795,7 @@ body {
 /* ---------- Adaptabilidad Responsiva para Tablets y Celulares ---------- */
 @media (max-width: 900px) {
   .player-control-bar {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
   .bac-card {
@@ -1827,78 +1827,255 @@ body {
   }
 }
 
-@media (max-width: 560px) {
+/* Modo Celular Compacto estilo App: controles agrupados + mesa grande sin tapar objetos */
+@media (max-width: 680px) {
+  .hide-xs {
+    display: none !important;
+  }
+
+  .topbar {
+    flex-wrap: nowrap;
+    padding: 6px 8px 3px;
+    gap: 6px;
+  }
+
+  .topbar-left {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .brand-name {
+    font-size: 1.24rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .badge-room {
+    font-size: 0.7rem;
+    padding: 4px 8px;
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-right {
+    flex-wrap: nowrap;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .nav-btn {
+    min-height: 33px;
+    padding: 5px 9px;
+    font-size: 0.75rem;
+  }
+
   .workspace {
-    padding: 2px 8px 24px;
+    padding: 2px 7px 22px;
   }
 
+  /* Nombre del vaso + Trago juntos en la misma fila; Alcoholímetro compacto en 1 línea abajo */
   .player-control-bar {
-    grid-template-columns: 1fr;
-    gap: 7px;
-    margin: 4px 0 8px;
+    grid-template-columns: minmax(112px, auto) minmax(0, 1fr);
+    gap: 6px;
+    margin: 3px 0 6px;
   }
 
-  .name-chip,
+  .name-chip-area:has(.inline-name-form:not(.hidden)) {
+    grid-column: 1 / -1;
+  }
+
+  .inline-name-form {
+    max-width: 100%;
+    padding: 4px;
+  }
+
+  .inline-name-form input {
+    min-height: 34px;
+    font-size: 0.85rem;
+  }
+
+  .name-chip {
+    min-height: 38px;
+    padding: 5px 9px;
+    border-radius: 11px;
+    font-size: 0.79rem;
+    gap: 5px;
+    max-width: 154px;
+  }
+
+  #nameChipValue {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 82px;
+  }
+
+  .name-chip-edit {
+    padding: 2px 6px;
+    font-size: 0.72rem;
+  }
+
   .drink-dropdown-btn {
-    min-height: 44px;
-    width: 100%;
+    min-height: 38px;
+    padding: 5px 10px;
+    border-radius: 11px;
+    font-size: 0.8rem;
+    gap: 6px;
+  }
+
+  .dd-value {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .drink-dropdown-menu {
+    left: -108px;
+    right: 0;
+    max-height: 310px;
   }
 
   .bac-card {
-    padding: 8px 10px;
+    grid-column: 1 / -1;
+    padding: 4px 8px;
+    border-radius: 10px;
+    gap: 8px;
   }
 
-  .auth-inputs-grid {
-    grid-template-columns: 1fr;
+  .bac-main-col {
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .bac-top-line {
+    gap: 4px;
+    font-size: 0.73rem;
+    white-space: nowrap;
+  }
+
+  .bac-bar-track {
+    flex: 1;
+    min-width: 40px;
+    height: 5px;
+  }
+
+  .bac-hint {
+    display: none;
+  }
+
+  .bac-reset-btn {
+    min-height: 28px;
+    padding: 3px 9px;
+    border-radius: 8px;
+    font-size: 0.72rem;
+  }
+
+  /* Escenario alto con aviso compacto de 1 sola línea arriba para no tapar botellas ni vasos */
+  .stage-and-bar {
+    gap: 6px;
+  }
+
+  .canvas-stage-frame {
+    border-radius: 16px;
+  }
+
+  .stage-overlay-top {
+    top: 5px;
+    left: 6px;
+    right: 6px;
+    gap: 3px;
   }
 
   .stage-toast-pill {
-    font-size: 0.75rem;
-    padding: 4px 10px;
+    display: block;
+    width: auto;
+    max-width: 98%;
+    padding: 3px 10px;
+    font-size: 0.71rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
   }
 
+  .stage-toast-pill .stage-greeting-tag,
+  .stage-toast-pill .dot-sep {
+    display: none;
+  }
+
+  .mix-warning {
+    padding: 3px 10px;
+    font-size: 0.72rem;
+  }
+
+  /* Panel inferior agrupado: estado compacto + fila de acciones + fila única de herramientas */
   .bar-ledge-card {
-    padding: 11px 10px;
-    border-radius: 16px;
+    padding: 8px 9px;
+    border-radius: 15px;
+    gap: 6px;
+  }
+
+  .quick-tips-strip {
+    display: none !important;
   }
 
   .ratio-pill {
     width: 100%;
-    font-size: 0.78rem;
+    padding: 4px 9px;
+    border-radius: 9px;
+    font-size: 0.74rem;
+    gap: 5px;
+    justify-content: center;
+    text-align: center;
   }
 
-  /* Dock móvil ordenado como App nativa: 2 botones grandes arriba + grilla pareja de herramientas abajo */
   .app-dock {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 6px;
   }
 
   .app-dock-primary {
     display: grid;
-    grid-template-columns: 1.35fr 1fr;
-    gap: 8px;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 6px;
     width: 100%;
+  }
+
+  .app-dock-primary .dock-btn {
+    min-height: 42px;
+    padding: 8px 10px;
+    font-size: 0.84rem;
   }
 
   .app-dock-tools {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 7px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
     width: 100%;
+    justify-content: stretch;
   }
 
-  .dock-btn {
-    width: 100%;
-    min-height: 46px;
-    padding: 9px 8px;
-    font-size: 0.81rem;
+  .app-dock-tools .dock-btn {
+    flex: 1 1 0;
+    min-width: 66px;
+    min-height: 38px;
+    padding: 6px 5px;
+    font-size: 0.75rem;
+    border-radius: 10px;
+    white-space: nowrap;
   }
 
   .dock-btn-subtle {
     margin-left: 0;
   }
 
+  .auth-inputs-grid,
   .modal-room-actions {
     grid-template-columns: 1fr;
   }
