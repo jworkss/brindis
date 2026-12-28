@@ -723,19 +723,11 @@
           </div>
 
           <div class="app-dock">
-            <!-- Botón principal inteligente (hielo -> servir -> fruta -> brindar -> tomar) + Tomar y ¡Brindar! siempre accesibles -->
+            <!-- Fila principal fija (cada botón conserva siempre su lugar): 1° Tomar (principal) · 2° Hielo/Sal · 3° Servir -->
             <div class="app-dock-primary">
-              <button id="btnSmartAction" class="btn-main-cta" type="button" data-step="ice">
-                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="4" y="4" width="16" height="16" rx="3.5" />
-                  <path d="M12 8v8M8 12h8" />
-                </svg>
-                <span>Poner hielo</span>
-              </button>
-
               <button
                 id="btnDrink"
-                class="dock-btn dock-btn-ready hidden"
+                class="btn-main-cta"
                 type="button"
                 disabled
                 title="Tomar un trago ahora"
@@ -748,33 +740,60 @@
               </button>
 
               <button
-                id="btnToast"
-                class="dock-btn dock-btn-gold"
+                id="btnQuickIce"
+                class="dock-btn dock-btn-core ice-tool-btn"
                 type="button"
-                title="Levantar tu vaso y brindar con toda la sala"
+                title="Agregar un hielo al vaso (también podés arrastrarlo de la hielera)"
               >
                 <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M8 22h8M12 15v7M6 3h12l-1.6 7.4a4.4 4.4 0 0 1-8.8 0L6 3Z" />
-                  <path d="M7 7h10" />
+                  <rect x="4" y="4" width="16" height="16" rx="3.5" />
+                  <path d="M12 8v8M8 12h8" />
                 </svg>
-                <span>¡Brindar!</span>
+                <span>Agregar hielo</span>
+              </button>
+
+              <button
+                id="btnQuickSalt"
+                class="dock-btn dock-btn-core tequila-only-btn hidden"
+                type="button"
+                title="Escarchar con sal el borde del vasito (o arrastrá el salero)"
+              >
+                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 7a3 3 0 0 1 6 0l1.5 12a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2L9 7Z" />
+                  <path d="M10 4h4" />
+                </svg>
+                <span>Agregar sal</span>
+              </button>
+
+              <button
+                id="btnSmartAction"
+                class="dock-btn dock-btn-core dock-btn-serve"
+                type="button"
+                data-step="pour"
+                title="Servir automáticamente solo la bebida que falta en el vaso"
+              >
+                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M14 3h4v4l-3 3-1 9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2l1-9 7-7Z" />
+                  <path d="M5 19c0-2 1.5-3.5 3.5-3.5" />
+                </svg>
+                <span>Servir</span>
               </button>
             </div>
 
-            <!-- Acciones secundarias (solo las del trago elegido, SVG + texto) + Vaciar separado -->
+            <!-- Fila secundaria fija: ¡Brindar! + opciones del trago elegido + Vaciar separado a la derecha -->
             <div class="app-dock-tools">
               <div class="secondary-tools-group">
                 <button
-                  id="btnQuickIce"
-                  class="dock-btn ice-tool-btn"
+                  id="btnToast"
+                  class="dock-btn dock-btn-gold"
                   type="button"
-                  title="Agregar un hielo al vaso (también podés arrastrarlo de la hielera)"
+                  title="Levantar tu vaso y brindar con toda la sala"
                 >
                   <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="4" y="4" width="16" height="16" rx="3.5" />
-                    <path d="M12 8v8M8 12h8" />
+                    <path d="M8 22h8M12 15v7M6 3h12l-1.6 7.4a4.4 4.4 0 0 1-8.8 0L6 3Z" />
+                    <path d="M7 7h10" />
                   </svg>
-                  <span>Hielo</span>
+                  <span>¡Brindar!</span>
                 </button>
 
                 <button
@@ -794,7 +813,7 @@
                   id="btnTiltGlass"
                   class="dock-btn fernet-only-btn"
                   type="button"
-                  title="Incliná tu vaso a 45° para que no rebalse la espuma al servir Coca"
+                  title="Incliná tu vaso a 45° para reducir la espuma al servir Coca"
                 >
                   <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M9 3h8l-2.5 16a2 2 0 0 1-2 1.7H9.5a2 2 0 0 1-2-2.3L9 3Z" transform="rotate(22 12 12)" />
@@ -812,19 +831,6 @@
                     <path d="M7 9c1.5 1.2 3-1.2 4.5 0s3-1.2 5.5 0l-1 10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2L7 9Z" />
                   </svg>
                   <span>Viajero</span>
-                </button>
-
-                <button
-                  id="btnQuickSalt"
-                  class="dock-btn tequila-only-btn hidden"
-                  type="button"
-                  title="Escarchar con sal el borde del vasito (o arrastrá el salero)"
-                >
-                  <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M9 7a3 3 0 0 1 6 0l1.5 12a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2L9 7Z" />
-                    <path d="M10 4h4" />
-                  </svg>
-                  <span>Sal</span>
                 </button>
 
                 <button

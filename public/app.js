@@ -899,6 +899,7 @@
 
       updateBacUI();
       updateRoomBadgeUI();
+      syncSmartPrimaryButton();
     }
   }
   setupHiDPICanvas();
@@ -2050,9 +2051,95 @@
     }
   }
 
-  // Máquina de estados del Botón Principal Inteligente (hielo -> servir -> fruta -> brindar -> tomar)
-  // "Tomar" y "¡Brindar!" quedan siempre accesibles apenas se puedan usar.
-  function computeSmartActionState() {
+  const BOTTLE_SHORT_NAMES = {
+    fernet: 'Fernet',
+    coca: 'Coca',
+    water: 'Agua',
+    tequila: 'Tequila',
+    gancia: 'Gancia',
+    sprite: 'Sprite',
+    gin: 'Gin',
+    tonic: 'Tónica',
+    campari: 'Campari',
+    orange: 'Naranja',
+    rum: 'Ron',
+    soda: 'Soda',
+    aperol: 'Aperol',
+    prosecco: 'Prosecco',
+    vodka: 'Vodka'
+  };
+
+  // Calcula qué bebida falta servir y hasta qué nivel exacto completar sin rebalsar
+  function computeServePlan() {
+    const meta = getDrinkMeta(state.drinkType);
+    const bottles = meta.bottles || ['fernet', 'coca'];
+    const parts = getDrinkFillParts(state.glass, state.drinkType);
+    const total = parts.primary + parts.mixer;
+
+    if (bottles.length === 1) {
+      const singleTool = bottles[0];
+      const shortName = BOTTLE_SHORT_NAMES[singleTool] || 'bebida';
+      const idealTotal = state.drinkType === 'tequila' ? 0.86 : 0.88;
+      if (total >= idealTotal - 0.03) {
+        return {
+          canPour: false,
+          tool: singleTool,
+          stopField: 'total',
+          targetValue: idealTotal,
+          buttonLabel: 'Vaso lleno'
+        };
+      }
+      return {
+        canPour: true,
+        tool: singleTool,
+        stopField: 'total',
+        targetValue: idealTotal,
+        buttonLabel: `Servir ${shortName}`
+      };
+    }
+
+    // Bebidas de 2 botellas: primero la medida justa de la base y luego complementa solo lo que falta
+    const idealTotal = state.drinkType === 'fernet' ? 0.84 : 0.88;
+    const idealPrimaryRatio =
+      state.drinkType === 'aperol' ? 0.42 : state.drinkType === 'gancia' ? 0.35 : 0.3;
+    const idealPrimaryAmt = idealTotal * idealPrimaryRatio;
+
+    if (total >= idealTotal - 0.03) {
+      return {
+        canPour: false,
+        tool: bottles[1],
+        stopField: 'total',
+        targetValue: idealTotal,
+        buttonLabel: 'Vaso lleno'
+      };
+    }
+
+    // Si falta la bebida base (ej: Fernet < 30%), sirve solo lo que falta de la base
+    if (parts.primary < idealPrimaryAmt - 0.025) {
+      const cappedPrimaryTarget = Math.min(idealPrimaryAmt, Math.max(parts.primary + 0.06, idealTotal - parts.mixer));
+      const baseName = BOTTLE_SHORT_NAMES[bottles[0]] || 'base';
+      return {
+        canPour: true,
+        tool: bottles[0],
+        stopField: 'primary',
+        targetValue: cappedPrimaryTarget,
+        buttonLabel: `Servir ${baseName}`
+      };
+    }
+
+    // La base ya está en su medida -> cambia automáticamente a servir el complemento hasta completar
+    const mixerName = BOTTLE_SHORT_NAMES[bottles[1]] || 'complemento';
+    return {
+      canPour: true,
+      tool: bottles[1],
+      stopField: 'total',
+      targetValue: idealTotal,
+      buttonLabel: `Servir ${mixerName}`
+    };
+  }
+
+  // Guía única según el paso (mientras cada botón conserva siempre su posición fija)
+  function computeStepGuideText() {
     const meta = getDrinkMeta(state.drinkType);
     const fruitMeta = getDrinkFruitMeta(state.drinkType);
     const g = state.glass;
@@ -2060,125 +2147,71 @@
     const parts = getDrinkFillParts(g, state.drinkType);
     const total = parts.primary + parts.mixer;
     const hasFruitNow = Boolean(g.hasGarnish || (state.drinkType === 'tequila' && g.hasLime));
+    const plan = computeServePlan();
 
     if (meta.usesIce && (state.needsMoreIce || (iceCount === 0 && total < 0.08))) {
-      return {
-        step: 'ice',
-        icon: 'ice',
-        label: 'Poner hielo',
-        guide: 'Paso 1: Poné hielo en tu vaso (arrastrá de la hielera o tocá Poner hielo).'
-      };
+      return 'Paso 1: Agregá hielo a tu vaso (botón Agregar hielo o arrastrando de la hielera).';
     }
     if (state.drinkType === 'tequila' && !g.hasSalt && total < 0.08) {
-      return {
-        step: 'salt',
-        icon: 'salt',
-        label: 'Poner sal',
-        guide: 'Paso 1: Escarchá el borde con sal o serví directo el Tequila.'
-      };
+      return 'Paso 1: Poné sal en el borde o serví directo el Tequila.';
     }
-    if (state.drinkType === 'tequila' && total < 0.45) {
-      return {
-        step: 'pour',
-        icon: 'pour',
-        label: 'Servir',
-        guide: 'Paso 2: Levantá la botella de Tequila sobre el vasito o tocá Servir.'
-      };
-    }
-    if (state.drinkType === 'agua' && total < 0.32) {
-      return {
-        step: 'pour',
-        icon: 'pour',
-        label: 'Servir agua',
-        guide: 'Paso 2: Serví Agua Mineral fresca en tu vaso.'
-      };
-    }
-    if (meta.bottles && meta.bottles.length >= 2) {
-      if (parts.primary < 0.16 && parts.mixer < 0.12) {
-        return {
-          step: 'pour',
-          icon: 'pour',
-          label: 'Servir',
-          guide: 'Paso 2: Levantá la botella hacia tu vaso o tocá Servir.'
-        };
-      }
-      if (parts.primary >= 0.16 && parts.mixer < 0.08 && total < 0.72) {
-        return {
-          step: 'pour',
-          icon: 'pour',
-          label: 'Servir',
-          guide: 'Paso 2: Completá la mezcla con la segunda botella o tocá Servir.'
-        };
-      }
-    }
-    if (total < 0.12) {
-      return {
-        step: 'pour',
-        icon: 'pour',
-        label: 'Servir',
-        guide: 'Paso 2: Serví tu bebida arrastrando la botella o con el botón Servir.'
-      };
+    if (plan.canPour && total < 0.72) {
+      return `Paso 2: Tocá "${plan.buttonLabel}" o arrastrá la botella hacia tu vaso.`;
     }
     if (fruitMeta && !hasFruitNow) {
       const cleanFruit = fruitMeta.label.charAt(0) + fruitMeta.label.slice(1).toLowerCase();
-      return {
-        step: 'fruit',
-        icon: 'fruit',
-        label: `Sumar ${cleanFruit.toLowerCase()}`,
-        guide: `Paso 3: Sumale ${cleanFruit.toLowerCase()} del plato, o ya podés brindar o tomar.`
-      };
+      return `¡Listo para tomar! Si querés, sumale ${cleanFruit.toLowerCase()} o brindá con la mesa.`;
     }
-    if (state.drinkType !== 'agua' && !state.hasToastedCurrentFill) {
-      return {
-        step: 'toast',
-        icon: 'toast',
-        label: '¡Brindar!',
-        guide: '¡Trago listo! Chocá tu vaso en la mesa, brindá con la sala o tomá cuando quieras.'
-      };
-    }
-    return {
-      step: 'drink',
-      icon: 'sip',
-      label: state.drinkType === 'agua' ? 'Tomar agua' : 'Tomar',
-      guide:
-        state.drinkType === 'agua'
-          ? 'Agua fresca lista para hidratarte.'
-          : `${Math.round(total * 100)}% servido · Mové tu vaso por la mesa, brindá o tomá un trago.`
-    };
+    return state.drinkType === 'agua'
+      ? 'Agua fresca lista para tomar e hidratarte.'
+      : `${Math.round(total * 100)}% servido · Podés tomar cuando quieras o chocar tu vaso para brindar.`;
   }
 
   let guideOverrideUntilMs = 0;
 
   function syncSmartPrimaryButton() {
-    if (!btnSmartAction) return;
     const meta = getDrinkMeta(state.drinkType);
     const parts = getDrinkFillParts(state.glass, state.drinkType);
     const total = parts.primary + parts.mixer;
     const minDrinkable = state.drinkType === 'tequila' ? 0.1 : 0.08;
     const canDrinkNow = total >= minDrinkable && !(meta.usesIce && state.needsMoreIce);
+    const compactMobile = window.innerWidth <= 420;
 
-    const next = computeSmartActionState();
-    if (
-      btnSmartAction.dataset.step !== next.step ||
-      btnSmartAction.dataset.label !== next.label
-    ) {
-      btnSmartAction.dataset.step = next.step;
-      btnSmartAction.dataset.label = next.label;
-      setBtnSvgLabel(btnSmartAction, next.icon, next.label);
-    }
-
-    // "Tomar" siempre accesible apenas haya bebida lista para tomar (salvo que ya sea el botón principal)
+    // 1° Botón fijo principal: Tomar (nunca se oculta ni cambia de lugar)
     if (btnDrink) {
+      btnDrink.classList.remove('hidden');
       btnDrink.disabled = !canDrinkNow;
-      btnDrink.classList.toggle('hidden', !canDrinkNow || next.step === 'drink');
     }
-    // "¡Brindar!" siempre accesible (salvo cuando ya ocupa el botón principal)
+
+    // 2° Botón fijo: Agregar hielo (o Agregar sal en Tequila)
+    if (btnQuickIce && meta.usesIce) {
+      setBtnSvgLabel(btnQuickIce, 'ice', compactMobile ? 'Hielo' : 'Agregar hielo');
+    }
+    if (btnQuickSalt && state.drinkType === 'tequila') {
+      setBtnSvgLabel(btnQuickSalt, 'salt', compactMobile ? 'Sal' : 'Agregar sal');
+    }
+
+    // 3° Botón fijo: Servir (cambia dinámicamente entre bebida base y complemento según lo que falte)
+    if (btnSmartAction) {
+      const plan = computeServePlan();
+      btnSmartAction.disabled = !plan.canPour;
+      const displayLabel =
+        compactMobile && plan.canPour
+          ? plan.buttonLabel.replace(/^Servir\s+/i, '+ ')
+          : plan.buttonLabel;
+      if (btnSmartAction.dataset.label !== displayLabel) {
+        btnSmartAction.dataset.label = displayLabel;
+        setBtnSvgLabel(btnSmartAction, 'pour', displayLabel);
+      }
+    }
+
+    // Fila secundaria: ¡Brindar! siempre visible en su lugar fijo
     if (btnToast) {
-      btnToast.classList.toggle('hidden', next.step === 'toast');
+      btnToast.classList.remove('hidden');
     }
 
     if (performance.now() >= guideOverrideUntilMs) {
-      statusSubtitle.textContent = next.guide;
+      statusSubtitle.textContent = computeStepGuideText();
     }
   }
 
@@ -3539,8 +3572,10 @@
         state.pointer.dragging = {
           kind: 'bottle',
           ref: b,
-          offsetX: pos.isTouch ? (pos.x - b.x) * 0.35 : pos.x - b.x,
-          offsetY: pos.isTouch ? Math.max(46, rawBottleOffsetY + 48) : rawBottleOffsetY
+          // En táctil se agarra desde su DERECHA (o izquierda si el vaso está pegado al borde izquierdo) para nunca tapar la botella
+          touchSide: b.x < 92 ? 'left' : 'right',
+          offsetX: pos.x - b.x,
+          offsetY: rawBottleOffsetY
         };
         finishTouchPickup();
         sfx.playPop();
@@ -3587,7 +3622,13 @@
           fruitKey: currentFruit.key
         };
         state.looseLimes.push(wedge);
-        state.pointer.dragging = { kind: 'lime', ref: wedge, offsetX: 0, offsetY: 0 };
+        state.pointer.dragging = {
+          kind: 'lime',
+          ref: wedge,
+          touchSide: state.glass.x < lp.x - 36 ? 'right' : 'left',
+          offsetX: 0,
+          offsetY: 0
+        };
         finishTouchPickup();
         sfx.playPop();
         setSubtitle(`${currentFruit.addedText}: soltala sobre tu vaso para decorar el trago.`);
@@ -3606,8 +3647,9 @@
         state.pointer.dragging = {
           kind: 'salt',
           ref: ss,
-          offsetX: pos.isTouch ? 0 : pos.x - ss.x,
-          offsetY: pos.isTouch ? 58 : pos.y - (ss.y - 30)
+          touchSide: state.glass.x < 96 ? 'right' : 'left',
+          offsetX: pos.x - ss.x,
+          offsetY: pos.y - (ss.y - 30)
         };
         finishTouchPickup();
         sfx.playSaltShake();
@@ -3631,8 +3673,9 @@
           state.pointer.dragging = {
             kind: 'lighter',
             ref: l,
-            offsetX: pos.isTouch ? 0 : pos.x - l.x,
-            offsetY: pos.isTouch ? 56 : pos.y - (l.y - 28)
+            touchSide: state.glass.x < 96 ? 'right' : 'left',
+            offsetX: pos.x - l.x,
+            offsetY: pos.y - (l.y - 28)
           };
           finishTouchPickup();
           setSubtitle('🔥 Pasá la llamita por el borde cortado de tu botella...');
@@ -3643,7 +3686,13 @@
       for (let i = state.iceCubes.length - 1; i >= 0; i--) {
         const c = state.iceCubes[i];
         if (!c.inGlass && Math.hypot(pos.x - c.x, pos.y - c.y) < c.size * 0.9 + pad) {
-          state.pointer.dragging = { kind: 'ice', ref: c, offsetX: 0, offsetY: 0 };
+          state.pointer.dragging = {
+            kind: 'ice',
+            ref: c,
+            touchSide: state.glass.x < 96 ? 'right' : 'left',
+            offsetX: 0,
+            offsetY: 0
+          };
           finishTouchPickup();
           sfx.playClink(0.45);
           return;
@@ -3672,7 +3721,13 @@
           alpha: 1
         };
         state.iceCubes.push(cube);
-        state.pointer.dragging = { kind: 'ice', ref: cube, offsetX: 0, offsetY: 0 };
+        state.pointer.dragging = {
+          kind: 'ice',
+          ref: cube,
+          touchSide: state.glass.x < 96 ? 'right' : 'left',
+          offsetX: 0,
+          offsetY: 0
+        };
         finishTouchPickup();
         sfx.playClink(0.6);
         setSubtitle('¡Eso! Soltá el rolito adentro de tu vaso.');
@@ -3703,16 +3758,32 @@
     const grabHalfH = Math.max(44, g.height * 0.6) + pad;
     if (Math.abs(local.lx) <= grabHalfW && Math.abs(local.ly) <= grabHalfH) {
       const rawGlassOffsetY = pos.y - g.y;
-      // En celular, si agarrás el shot chico o tu vaso, tu dedo lo sostiene desde abajo para no taparlo
-      const touchMinBaseLift = isTeqNow ? 54 : 26;
       state.pointer.dragging = {
         kind: 'glass',
         ref: g,
-        offsetX: pos.isTouch ? (pos.x - g.x) * 0.4 : pos.x - g.x,
-        offsetY: pos.isTouch ? Math.max(touchMinBaseLift, rawGlassOffsetY) : rawGlassOffsetY
+        // En celular se agarra desde su derecha (si está a la izquierda/centro) o desde su izquierda (si está a la derecha)
+        touchSide: g.x <= W * 0.52 ? 'right' : 'left',
+        offsetX: pos.x - g.x,
+        offsetY: rawGlassOffsetY
       };
       finishTouchPickup();
     }
+  }
+
+  // Calcula la posición X lateral al arrastrar en pantalla táctil: el dedo queda a la IZQUIERDA o DERECHA del objeto
+  function resolveTouchSideX(fingerX, touchSide, baseGap, minX, maxX) {
+    // 'left' = el dedo agarra desde la izquierda -> el objeto va a la derecha del dedo (+baseGap)
+    // 'right' = el dedo agarra desde la derecha -> el objeto va a la izquierda del dedo (-baseGap)
+    let targetX = touchSide === 'left' ? fingerX + baseGap : fingerX - baseGap;
+    // Compresión suave cerca del borde opuesto para poder alcanzar ambas puntas de la mesa
+    if (touchSide === 'right' && fingerX > W - 56) {
+      const t = Math.min(1, (fingerX - (W - 56)) / 42);
+      targetX = targetX + t * (maxX - targetX);
+    } else if (touchSide === 'left' && fingerX < 56) {
+      const t = Math.min(1, (56 - fingerX) / 42);
+      targetX = targetX - t * (targetX - minX);
+    }
+    return Math.max(minX, Math.min(maxX, targetX));
   }
 
   function applyDraggedObjectPosition(now) {
@@ -3729,38 +3800,57 @@
     const sway = getDrunkHandOffset(now);
     const effX = p.lagX + sway.dx;
     const effY = p.lagY + sway.dy;
-    // Elevación anti-oclusión táctil: el objeto flota arriba de la yema del dedo para que siempre lo veas entero
-    const touchSmallLift = p.isTouch ? 68 : 0;
+    const side = d.touchSide || 'right';
 
     if (d.kind === 'ice') {
       const prevX = d.ref.x;
       const prevY = d.ref.y;
-      d.ref.x = Math.max(18, Math.min(W - 18, effX));
-      d.ref.y = Math.min(H - d.ref.size * 0.5, Math.max(20, effY - touchSmallLift));
+      d.ref.x = p.isTouch
+        ? resolveTouchSideX(effX, side, 74, 18, W - 18)
+        : Math.max(18, Math.min(W - 18, effX));
+      d.ref.y = Math.min(H - d.ref.size * 0.5, Math.max(20, p.isTouch ? effY - 12 : effY));
       d.ref.vx = (d.ref.x - prevX) * 0.65;
       d.ref.vy = (d.ref.y - prevY) * 0.65;
     } else if (d.kind === 'lime') {
       const prevX = d.ref.x;
       const prevY = d.ref.y;
-      d.ref.x = Math.max(18, Math.min(W - 18, effX));
-      d.ref.y = Math.min(H - 12, Math.max(20, effY - touchSmallLift));
+      d.ref.x = p.isTouch
+        ? resolveTouchSideX(effX, side, 74, 18, W - 18)
+        : Math.max(18, Math.min(W - 18, effX));
+      d.ref.y = Math.min(H - 12, Math.max(20, p.isTouch ? effY - 12 : effY));
       d.ref.vx = (d.ref.x - prevX) * 0.5;
       d.ref.vy = (d.ref.y - prevY) * 0.5;
     } else if (d.kind === 'bottle') {
-      d.ref.x = Math.max(36, Math.min(W - 36, effX - d.offsetX));
-      d.ref.y = Math.max(54, Math.min(H - 6, effY - d.offsetY + d.ref.h * 0.55));
+      d.ref.x = p.isTouch
+        ? resolveTouchSideX(effX, side, 84, 36, W - 36)
+        : Math.max(36, Math.min(W - 36, effX - d.offsetX));
+      d.ref.y = p.isTouch
+        ? Math.max(54, Math.min(H - 6, effY + d.ref.h * 0.44))
+        : Math.max(54, Math.min(H - 6, effY - d.offsetY + d.ref.h * 0.55));
     } else if (d.kind === 'salt') {
-      d.ref.x = Math.max(30, Math.min(W - 30, effX - d.offsetX));
-      d.ref.y = Math.max(48, Math.min(H - 6, effY - d.offsetY + 30));
+      d.ref.x = p.isTouch
+        ? resolveTouchSideX(effX, side, 74, 30, W - 30)
+        : Math.max(30, Math.min(W - 30, effX - d.offsetX));
+      d.ref.y = p.isTouch
+        ? Math.max(48, Math.min(H - 6, effY + 22))
+        : Math.max(48, Math.min(H - 6, effY - d.offsetY + 30));
     } else if (d.kind === 'lighter') {
-      d.ref.x = Math.max(24, Math.min(W - 24, effX - d.offsetX));
-      d.ref.y = Math.max(46, Math.min(H - 6, effY - d.offsetY + 28));
+      d.ref.x = p.isTouch
+        ? resolveTouchSideX(effX, side, 72, 24, W - 24)
+        : Math.max(24, Math.min(W - 24, effX - d.offsetX));
+      d.ref.y = p.isTouch
+        ? Math.max(46, Math.min(H - 6, effY + 20))
+        : Math.max(46, Math.min(H - 6, effY - d.offsetY + 28));
     } else if (d.kind === 'glass') {
       const prevX = d.ref.x;
       const prevY = d.ref.y;
       const minX = isMobileStage ? 36 : 44;
-      d.ref.x = Math.max(minX, Math.min(W - minX, effX - d.offsetX));
-      d.ref.y = Math.max(96, Math.min(H - 10, effY - d.offsetY));
+      d.ref.x = p.isTouch
+        ? resolveTouchSideX(effX, side, 78, minX, W - minX)
+        : Math.max(minX, Math.min(W - minX, effX - d.offsetX));
+      d.ref.y = p.isTouch
+        ? Math.max(96, Math.min(H - 10, effY + d.ref.height * 0.42))
+        : Math.max(96, Math.min(H - 10, effY - d.offsetY));
       d.ref.vx = d.ref.x - prevX;
       d.ref.vy = d.ref.y - prevY;
       sloshWaves(d.ref.vx * 0.22);
@@ -3929,63 +4019,35 @@
     setBtnSvgLabel(btnTiltGlass, 'tilt', tilted ? '45° activo' : '45°');
   }
 
-  // Servido asistido al tocar el botón principal inteligente en el paso "Servir"
+  // Servido asistido inteligente: sirve SOLO la bebida y cantidad que faltan, cambiando sola de base a complemento
   function startAssistedPour() {
-    const meta = getDrinkMeta(state.drinkType);
-    const bottles = meta.bottles || ['fernet', 'coca'];
-    const parts = getDrinkFillParts(state.glass, state.drinkType);
-    let chosenTool = bottles[0];
-    let durationMs = 1250;
+    const plan = computeServePlan();
+    if (!plan.canPour) {
+      setSubtitle('Tu vaso ya está lleno. ¡Tomá un trago para hacer lugar!');
+      return;
+    }
 
-    if (bottles.length >= 2) {
-      const targetPrimary = state.drinkType === 'aperol' ? 0.34 : 0.27;
-      if (parts.primary < targetPrimary) {
-        chosenTool = bottles[0];
-        durationMs = 1150;
-      } else {
-        chosenTool = bottles[1];
-        durationMs = 1450;
-      }
-    } else {
-      chosenTool = bottles[0];
-      durationMs = state.drinkType === 'tequila' ? 950 : 1350;
+    if (state.assistedPour && state.assistedPour.tool && state.assistedPour.tool !== plan.tool) {
+      socket.emit('bar:bottleRelease', { tool: state.assistedPour.tool });
     }
 
     state.assistedPour = {
-      tool: chosenTool,
-      untilMs: performance.now() + durationMs
+      tool: plan.tool,
+      stopField: plan.stopField,
+      targetValue: plan.targetValue,
+      maxUntilMs: performance.now() + 4500
     };
     sfx.playPop();
-    setSubtitle('Sirviendo en tu vaso... También podés arrastrar cualquier botella a mano.');
+    const drinkLabel = BOTTLE_SHORT_NAMES[plan.tool] || 'bebida';
+    setSubtitle(`Sirviendo lo que falta de ${drinkLabel}...`);
+    syncSmartPrimaryButton();
   }
 
   if (btnSmartAction) {
     btnSmartAction.addEventListener('click', () => {
       unlockRoomAudioOnGesture();
       sfx.ensure();
-      const current = computeSmartActionState();
-      if (current.step === 'ice') {
-        if (btnQuickIce) {
-          btnQuickIce.click();
-          if (getMyIceCount() === 1) btnQuickIce.click();
-        }
-      } else if (current.step === 'salt') {
-        if (btnQuickSalt) btnQuickSalt.click();
-      } else if (current.step === 'pour') {
-        startAssistedPour();
-      } else if (current.step === 'fruit') {
-        triggerQuickFruitAction();
-      } else if (current.step === 'toast') {
-        state.hasToastedCurrentFill = true;
-        if (btnToast) btnToast.click();
-        syncSmartPrimaryButton();
-      } else {
-        if (btnDrink) btnDrink.click();
-        if (getCurrentDrinkLiquidTotal(state.glass, state.drinkType) < 0.09) {
-          state.hasToastedCurrentFill = false;
-        }
-        syncSmartPrimaryButton();
-      }
+      startAssistedPour();
     });
   }
 
@@ -4588,9 +4650,28 @@
     const activeBottleKeys = getActiveBottleKeysForDrink(state.drinkType);
     const sway = getDrunkHandOffset(now);
 
-    if (state.assistedPour && now >= state.assistedPour.untilMs) {
-      socket.emit('bar:bottleRelease', { tool: state.assistedPour.tool });
-      state.assistedPour = null;
+    if (state.assistedPour) {
+      const curParts = getDrinkFillParts(g, state.drinkType);
+      const curTotal = curParts.primary + curParts.mixer;
+      let inFlightGain = 0;
+      for (let sIdx = 0; sIdx < state.streamDrops.length; sIdx++) {
+        const sd = state.streamDrops[sIdx];
+        if (!sd.visualOnly && sd.kind === state.assistedPour.tool) {
+          inFlightGain += state.drinkType === 'tequila' ? 0.0075 : 0.0023;
+        }
+      }
+      const projectedPrimary = curParts.primary + inFlightGain;
+      const projectedTotal = curTotal + inFlightGain;
+      const reachedTarget =
+        state.assistedPour.stopField === 'primary'
+          ? projectedPrimary >= state.assistedPour.targetValue
+          : projectedTotal >= state.assistedPour.targetValue;
+
+      if (reachedTarget || projectedTotal >= 0.92 || now >= state.assistedPour.maxUntilMs) {
+        socket.emit('bar:bottleRelease', { tool: state.assistedPour.tool });
+        state.assistedPour = null;
+        syncSmartPrimaryButton();
+      }
     }
 
     for (const key of Object.keys(state.bottles)) {
@@ -4606,13 +4687,6 @@
         state.assistedPour.tool === key &&
         activeBottleKeys.includes(key);
 
-      if (isAssistedHeld) {
-        const targetPourX = Math.min(W - 42, g.x + Math.max(54, g.topW * 0.72));
-        const targetPourY = Math.max(72, g.y - g.height + b.h * 0.34);
-        b.x += (targetPourX - b.x) * 0.24;
-        b.y += (targetPourY - b.y) * 0.24;
-      }
-
       const isHeld = isManualHeld || isAssistedHeld;
 
       if (!isHeld) {
@@ -4620,6 +4694,44 @@
         b.y += (b.homeY - b.y) * 0.2;
         b.targetAngle = 0;
         b.pouring = false;
+      } else if (isAssistedHeld) {
+        // Apunta directo a la boca real del vaso (aun sin estar a 45°); si estás borracho, la mano oscila y puede errar
+        const mouthWorld = glassLocalToWorld(0, -g.height * 0.48);
+        const pourSign = mouthWorld.wx > W - 135 ? -1 : 1;
+        const basePourAngle = -pourSign * 2.02;
+        const autoDrunkScale =
+          state.bac >= 0.35 ? 0.78 + Math.min(1.55, (state.bac - 0.35) * 1.15) : 0;
+        const leadInsideMouth = pourSign * (state.drinkType === 'tequila' ? 13 : 18);
+        const desiredNozzleX = mouthWorld.wx + leadInsideMouth + sway.dx * autoDrunkScale;
+        const desiredNozzleY = mouthWorld.wy - 14 + sway.dy * (autoDrunkScale * 0.75);
+
+        const targetPourX = Math.max(
+          34,
+          Math.min(W - 34, desiredNozzleX - b.h * 0.52 * Math.sin(basePourAngle))
+        );
+        const targetPourY = Math.max(
+          58,
+          Math.min(H - 6, desiredNozzleY + b.h * 0.52 * (1 + Math.cos(basePourAngle)))
+        );
+
+        b.x += (targetPourX - b.x) * 0.26;
+        b.y += (targetPourY - b.y) * 0.26;
+        b.targetAngle = basePourAngle + sway.angleWobble * (autoDrunkScale > 0 ? 1.35 : 0);
+        // Solo empieza a volcar líquido cuando la botella ya llegó arriba del vaso
+        b.pouring =
+          Math.hypot(b.x - targetPourX, b.y - targetPourY) < 26 &&
+          Math.abs(b.angle - b.targetAngle) < 0.36;
+
+        if (now - state.lastBottleEmit > 48) {
+          state.lastBottleEmit = now;
+          socket.emit('bar:bottleMove', {
+            tool: key,
+            nx: b.x / W,
+            ny: b.y / H,
+            angle: b.angle,
+            pouring: b.pouring
+          });
+        }
       } else {
         const dxToGlass = b.x - g.x;
         const glassRimY = g.y - g.height;
@@ -4842,7 +4954,33 @@
         continue;
       }
 
-      const loc = worldToGlassLocal(d.x, d.y);
+      let loc = worldToGlassLocal(d.x, d.y);
+      const mouthOpenHalfW =
+        state.drinkType === 'tequila'
+          ? Math.max(20, glassWidthAtLocalY(loc.ly) * 0.54)
+          : glassWidthAtLocalY(loc.ly) * 0.47;
+
+      // Si el chorro entró por la boca del vaso, las paredes internas del vidrio lo contienen hasta tocar el líquido
+      if (
+        !d.enteredMouth &&
+        loc.ly >= -g.height * 0.55 &&
+        loc.ly <= -g.height * 0.14 &&
+        Math.abs(loc.lx) < mouthOpenHalfW
+      ) {
+        d.enteredMouth = true;
+      }
+      if (d.enteredMouth && loc.ly < surfaceLocalY) {
+        const wallLim = Math.max(10, glassWidthAtLocalY(loc.ly) * 0.43);
+        if (Math.abs(loc.lx) > wallLim) {
+          const clampedLx = Math.sign(loc.lx) * wallLim;
+          const wClamped = glassLocalToWorld(clampedLx, loc.ly);
+          d.x = wClamped.wx;
+          d.y = wClamped.wy;
+          d.vx *= -0.22;
+          loc = { lx: clampedLx, ly: loc.ly };
+        }
+      }
+
       const catchHalfW =
         state.drinkType === 'tequila'
           ? Math.max(20, glassWidthAtLocalY(loc.ly) * 0.56)
@@ -6543,27 +6681,44 @@
     });
   }
 
-  // Guía visual táctil: muestra dónde apoya tu dedo y une con una línea sutil al objeto elevado arriba del dedo
+  // Guía visual táctil lateral: el dedo agarra desde la izquierda o derecha del elemento sin taparlo nunca
   function drawTouchGrabGuide() {
     const p = state.pointer;
     if (!p.isTouch || !p.dragging) return;
     const d = p.dragging;
-    let anchorX = d.ref.x;
-    let anchorY = d.ref.y;
+    let centerX = d.ref.x;
+    let centerY = d.ref.y;
+    let edgeR = 14;
     if (d.kind === 'bottle') {
-      anchorY = d.ref.y - d.ref.h * 0.35;
-    } else if (d.kind === 'salt' || d.kind === 'lighter') {
-      anchorY = d.ref.y - 14;
+      centerY = d.ref.y - d.ref.h * 0.52;
+      edgeR = 22;
+    } else if (d.kind === 'salt') {
+      centerY = d.ref.y - 30;
+      edgeR = 16;
+    } else if (d.kind === 'lighter') {
+      centerY = d.ref.y - 26;
+      edgeR = 12;
     } else if (d.kind === 'glass') {
-      anchorY = d.ref.y - 4;
+      centerY = d.ref.y - d.ref.height * 0.46;
+      edgeR = Math.max(18, d.ref.topW * 0.42);
     }
 
-    if (Math.hypot(anchorX - p.x, anchorY - p.y) < 16) return;
+    const dx = p.x - centerX;
+    const dy = p.y - centerY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < edgeR + 14) return;
+
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const anchorX = centerX + ux * edgeR;
+    const anchorY = centerY + uy * edgeR;
+    const ringEdgeX = p.x - ux * 13;
+    const ringEdgeY = p.y - uy * 13;
 
     ctx.save();
     ctx.beginPath();
     ctx.setLineDash([3, 4]);
-    ctx.moveTo(p.x, p.y - 10);
+    ctx.moveTo(ringEdgeX, ringEdgeY);
     ctx.lineTo(anchorX, anchorY);
     ctx.strokeStyle = 'rgba(246, 214, 152, 0.55)';
     ctx.lineWidth = 1.6;

@@ -1845,22 +1845,36 @@ input:focus-visible {
 
 .app-dock {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.app-dock-primary {
-  display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
-.app-dock-primary .btn-main-cta {
-  min-width: 195px;
-  flex: 1 1 auto;
+/* Grilla fija de 3 columnas principales (Tomar · Agregar hielo/sal · Servir): ningún botón salta de lugar */
+.app-dock-primary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.app-dock-primary .btn-main-cta,
+.app-dock-primary .dock-btn {
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-btn-core {
+  border-color: rgba(255, 248, 234, 0.3);
+  background: rgba(16, 27, 61, 0.92);
+}
+
+.dock-btn-serve:not(:disabled) {
+  border-color: rgba(94, 224, 181, 0.52);
+  color: var(--accent-mint);
 }
 
 .dock-btn-ready {
@@ -1873,8 +1887,8 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex: 1;
+  gap: 8px;
+  width: 100%;
   min-width: 0;
 }
 
@@ -1883,6 +1897,8 @@ input:focus-visible {
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
 }
 
 .secondary-danger-slot {
@@ -2844,27 +2860,23 @@ input:focus-visible {
     padding: 5px 10px;
   }
 
-  /* 3. Un solo botón principal arriba + 4. Fila secundaria abajo con Vaciar separado */
+  /* Fila 1 fija de 3 columnas (Tomar · Hielo · Servir) + Fila 2 secundaria fija con Vaciar separado */
   .app-dock {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 7px;
   }
 
   .app-dock-primary {
-    width: 100%;
-    display: flex;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 1.05fr);
     gap: 6px;
   }
 
-  .app-dock-primary .btn-main-cta {
-    min-width: 0;
-    flex: 1.4 1 0;
-  }
-
+  .app-dock-primary .btn-main-cta,
   .app-dock-primary .dock-btn {
-    flex: 0.9 1 0;
-    padding: 8px 10px;
+    min-height: 48px;
+    padding: 8px 8px;
+    font-size: 0.82rem;
   }
 
   .app-dock-tools {
