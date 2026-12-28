@@ -15,9 +15,19 @@ const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || `http://localhost:${PORT
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_PLAYERS_PER_ROOM = 10;
 
-const FREE_DRINKS = new Set(db.DEFAULT_DRINKS); // ['fernet', 'tequila']
-const ALL_VALID_DRINKS = new Set(db.VIP_DRINKS); // ['fernet', 'tequila', 'gintonic', 'campari']
-const VIP_ONLY_TOOLS = new Set(['gin', 'tonic', 'campari', 'orange']);
+const FREE_DRINKS = new Set(db.DEFAULT_DRINKS);
+const ALL_VALID_DRINKS = new Set(db.VIP_DRINKS);
+const VIP_ONLY_TOOLS = new Set([
+  'gin',
+  'tonic',
+  'campari',
+  'orange',
+  'rum',
+  'soda',
+  'aperol',
+  'prosecco',
+  'vodka'
+]);
 
 // Interruptor para activar o pausar temporalmente la capa Premium / Donaciones sin borrar su código
 function isPremiumEnabled() {
@@ -26,11 +36,19 @@ function isPremiumEnabled() {
 const ALLOWED_BAR_TOOLS = new Set([
   'fernet',
   'coca',
+  'water',
   'tequila',
+  'gancia',
+  'sprite',
   'gin',
   'tonic',
   'campari',
   'orange',
+  'rum',
+  'soda',
+  'aperol',
+  'prosecco',
+  'vodka',
   'salt',
   'lighter'
 ]);
@@ -600,16 +618,16 @@ function makeUniqueNameInRoom(room, desiredName, mySocketId = null) {
 
 function pickInitialGlassPosition(room) {
   const presets = [
-    { nx: 0.45, ny: 0.855 },
-    { nx: 0.34, ny: 0.855 },
-    { nx: 0.56, ny: 0.855 },
-    { nx: 0.26, ny: 0.855 },
-    { nx: 0.64, ny: 0.855 },
-    { nx: 0.39, ny: 0.69 },
-    { nx: 0.51, ny: 0.69 },
-    { nx: 0.30, ny: 0.69 },
-    { nx: 0.60, ny: 0.69 },
-    { nx: 0.45, ny: 0.56 }
+    { nx: 0.50, ny: 0.88 },
+    { nx: 0.39, ny: 0.88 },
+    { nx: 0.61, ny: 0.88 },
+    { nx: 0.29, ny: 0.88 },
+    { nx: 0.71, ny: 0.88 },
+    { nx: 0.44, ny: 0.72 },
+    { nx: 0.56, ny: 0.72 },
+    { nx: 0.34, ny: 0.72 },
+    { nx: 0.66, ny: 0.72 },
+    { nx: 0.50, ny: 0.58 }
   ];
   return presets[room.players.length % presets.length];
 }
@@ -660,6 +678,9 @@ function serializePlayer(p) {
     tonic: Number((p.tonic || 0).toFixed(4)),
     campari: Number((p.campari || 0).toFixed(4)),
     orange: Number((p.orange || 0).toFixed(4)),
+    primaryFill: Number((p.primaryFill || 0).toFixed(4)),
+    mixerFill: Number((p.mixerFill || 0).toFixed(4)),
+    hasGarnish: Boolean(p.hasGarnish),
     toastingUntil: p.toastingUntil
   };
 }
@@ -1548,6 +1569,9 @@ io.on('connection', (socket) => {
           tonic: 0,
           campari: 0,
           orange: 0,
+          primaryFill: 0,
+          mixerFill: 0,
+          hasGarnish: false,
           toastingUntil: 0
         };
         room.players.push(me);
@@ -1621,8 +1645,8 @@ io.on('connection', (socket) => {
     const { room, me } = getRoomAndMe();
     if (!room || !me || !data) return;
 
-    me.nx = Math.max(0.06, Math.min(0.94, Number(data.nx) || me.nx));
-    me.ny = Math.max(0.36, Math.min(0.96, Number(data.ny) || me.ny));
+    me.nx = Math.max(0.04, Math.min(0.96, Number(data.nx) || me.nx));
+    me.ny = Math.max(0.16, Math.min(0.97, Number(data.ny) || me.ny));
 
     socket.to(room.id).emit('glass:moved', {
       id: me.id,
@@ -1669,6 +1693,9 @@ io.on('connection', (socket) => {
     if (typeof data.tonic === 'number') me.tonic = Math.max(0, Math.min(0.98, data.tonic));
     if (typeof data.campari === 'number') me.campari = Math.max(0, Math.min(0.98, data.campari));
     if (typeof data.orange === 'number') me.orange = Math.max(0, Math.min(0.98, data.orange));
+    if (typeof data.primaryFill === 'number') me.primaryFill = Math.max(0, Math.min(0.98, data.primaryFill));
+    if (typeof data.mixerFill === 'number') me.mixerFill = Math.max(0, Math.min(0.98, data.mixerFill));
+    if (typeof data.hasGarnish === 'boolean') me.hasGarnish = data.hasGarnish;
     if (typeof data.bac === 'number') {
       me.bac = Math.max(0, Math.min(3.5, data.bac));
       if (socket.data.userId) db.updateUserBac(socket.data.userId, me.bac);

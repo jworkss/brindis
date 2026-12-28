@@ -649,16 +649,23 @@ body {
   font-size: 0.81rem;
 }
 
-/* Barra Superior */
+/* Barra Superior estilo App */
 .topbar {
   position: relative;
-  z-index: 10;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 18px 8px;
-  max-width: 1020px;
+  padding: 10px 18px 6px;
+  max-width: 1140px;
   margin: 0 auto;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand-cluster {
+  display: flex;
+  align-items: baseline;
   gap: 10px;
   flex-wrap: wrap;
 }
@@ -739,58 +746,62 @@ body {
   color: #fff2d6;
 }
 
-/* Contenedor Principal */
+/* Contenedor Principal mucho más amplio para mover los vasos con comodidad */
 .workspace {
   position: relative;
   z-index: 2;
-  max-width: 880px;
+  max-width: 1140px;
   margin: 0 auto;
   padding: 4px 14px 36px;
 }
 
-.greeting-layer {
-  text-align: center;
-  margin-bottom: 8px;
-}
-
 .jay-subtle-greeting {
   display: inline-block;
-  font-size: 0.77rem;
-  letter-spacing: 0.04em;
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
   color: #d6b98c;
   opacity: 0.9;
-  margin-bottom: 4px;
 }
 
-/* Chip siempre visible para cambiar el nombre del vaso en 1 clic */
+/* Barra superior unificada de 3 controles del jugador (Vaso + Trago + Alcoholímetro) */
+.player-control-bar {
+  display: grid;
+  grid-template-columns: auto minmax(240px, 1fr) minmax(290px, 1.25fr);
+  align-items: stretch;
+  gap: 10px;
+  margin: 6px 0 10px;
+  position: relative;
+  z-index: 30;
+}
+
 .name-chip-area {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  margin: 4px 0 8px;
+  justify-content: center;
+  gap: 4px;
 }
 
 .name-chip {
-  min-height: 40px;
-  padding: 6px 15px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, rgba(224, 177, 94, 0.16), rgba(47, 46, 40, 0.92));
-  border: 1.5px solid rgba(224, 177, 94, 0.55);
+  height: 100%;
+  min-height: 46px;
+  padding: 8px 15px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(224, 177, 94, 0.16), rgba(47, 46, 40, 0.95));
+  border: 1px solid rgba(224, 177, 94, 0.48);
   color: var(--text-primary);
   font-size: 0.86rem;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
-  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  transition: transform 0.14s ease, border-color 0.16s ease;
 }
 
 .name-chip:hover {
   transform: translateY(-1px);
-  border-color: rgba(224, 177, 94, 0.9);
-  box-shadow: 0 8px 22px rgba(224, 177, 94, 0.2);
+  border-color: rgba(224, 177, 94, 0.85);
 }
 
 .name-chip-prefix {
@@ -928,14 +939,14 @@ body {
 
 .drink-dropdown {
   position: relative;
-  min-width: 265px;
-  flex: 0 1 290px;
+  min-width: 0;
 }
 
 .drink-dropdown-btn {
   width: 100%;
-  min-height: 44px;
-  padding: 9px 16px;
+  height: 100%;
+  min-height: 46px;
+  padding: 9px 15px;
   border-radius: 13px;
   background: var(--bg-bar);
   border: 1px solid rgba(224, 177, 94, 0.42);
@@ -946,7 +957,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
   transition: border-color 0.16s ease, background 0.16s ease;
 }
 
@@ -982,12 +993,13 @@ body {
   top: calc(100% + 6px);
   left: 0;
   right: 0;
+  z-index: 60;
   background: #23221e;
-  border: 1px solid rgba(255, 250, 235, 0.2);
+  border: 1px solid rgba(255, 250, 235, 0.22);
   border-radius: 14px;
   padding: 6px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
-  max-height: 260px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
+  max-height: 360px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1054,8 +1066,6 @@ body {
 
 /* Tarjeta del Alcoholímetro + Botón de 1 Reset Gratis */
 .bac-card {
-  flex: 1 1 360px;
-  max-width: 490px;
   background: var(--bg-bar);
   border: 1px solid rgba(255, 250, 235, 0.15);
   border-radius: 13px;
@@ -1063,7 +1073,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
 
@@ -1163,17 +1173,67 @@ body {
   }
 }
 
-/* Escenario Canvas + Panel de Acciones Intuitivo */
+/* Escenario Canvas Amplio + HUD Flotante + Dock estilo App */
 .stage-and-bar {
   position: relative;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.canvas-stage-frame {
+  position: relative;
+  width: 100%;
+  border-radius: 20px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #2f2c24 0%, #1d1b17 75%, #151411 100%);
+  border: 1px solid rgba(255, 248, 230, 0.16);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+}
+
+.stage-overlay-top {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.stage-toast-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  max-width: 96%;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(22, 21, 18, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 248, 230, 0.14);
+  font-size: 0.82rem;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+}
+
+.stage-greeting-tag {
+  color: #f6dcb0;
+  font-weight: 700;
+}
+
+.stage-sub-text {
+  color: var(--text-primary);
 }
 
 #fernetCanvas {
   display: block;
   width: 100%;
   height: auto;
-  margin-bottom: -48px;
   position: relative;
   z-index: 5;
   cursor: grab;
@@ -1191,15 +1251,15 @@ body {
 
 .bar-ledge-card {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   background: var(--bg-bar);
   border: 1px solid rgba(255, 250, 240, 0.16);
-  border-radius: 20px;
-  padding: 18px 16px 14px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  border-radius: 18px;
+  padding: 13px 15px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .status-strip {
@@ -1241,39 +1301,48 @@ body {
   color: #d6b694;
 }
 
-/* Botonera grande y agrupada con etiquetas claras (Action Dock) */
-.action-dock {
+/* Dock estilo Aplicación Moderna (cómodo en PC, Tablet y Pulgar en Celular) */
+.app-dock {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
-.dock-group {
+.app-dock-primary {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
 }
 
-.dock-group-tools {
-  flex: 1;
-}
-
-.dock-group-label {
-  font-size: 0.66rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--text-muted);
-  padding-left: 2px;
-}
-
-.dock-group-btns {
+.app-dock-tools {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.ice-tool-btn {
+  background: rgba(116, 172, 223, 0.16);
+  border-color: rgba(116, 172, 223, 0.42);
+  color: #d7eeff;
+}
+
+.ice-tool-btn:hover:not(:disabled) {
+  background: rgba(116, 172, 223, 0.28);
+}
+
+.fruit-tool-btn {
+  background: rgba(126, 217, 87, 0.14);
+  border-color: rgba(126, 217, 87, 0.42);
+  color: #dcffd0;
+}
+
+.fruit-tool-btn:hover:not(:disabled) {
+  background: rgba(126, 217, 87, 0.26);
 }
 
 .dock-btn {
@@ -1724,15 +1793,24 @@ body {
 }
 
 /* ---------- Adaptabilidad Responsiva para Tablets y Celulares ---------- */
-@media (max-width: 780px) {
-  .topbar {
-    padding: 10px 12px 6px;
-    justify-content: center;
+@media (max-width: 900px) {
+  .player-control-bar {
+    grid-template-columns: 1fr 1fr;
   }
 
-  .topbar-left,
-  .topbar-right {
-    justify-content: center;
+  .bac-card {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 780px) {
+  .topbar {
+    padding: 8px 12px 4px;
+    justify-content: space-between;
+  }
+
+  .jay-subtle-greeting {
+    display: none;
   }
 
   .jukebox-grid {
@@ -1751,80 +1829,74 @@ body {
 
 @media (max-width: 560px) {
   .workspace {
-    padding: 2px 10px 28px;
+    padding: 2px 8px 24px;
   }
 
-  .drink-dropdown {
+  .player-control-bar {
+    grid-template-columns: 1fr;
+    gap: 7px;
+    margin: 4px 0 8px;
+  }
+
+  .name-chip,
+  .drink-dropdown-btn {
+    min-height: 44px;
     width: 100%;
-    flex: 1 1 100%;
   }
 
   .bac-card {
-    flex: 1 1 100%;
-    max-width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .bac-reset-btn {
-    width: 100%;
+    padding: 8px 10px;
   }
 
   .auth-inputs-grid {
     grid-template-columns: 1fr;
   }
 
-  #fernetCanvas {
-    margin-bottom: -32px;
+  .stage-toast-pill {
+    font-size: 0.75rem;
+    padding: 4px 10px;
   }
 
   .bar-ledge-card {
-    padding: 14px 12px 12px;
+    padding: 11px 10px;
+    border-radius: 16px;
   }
 
   .ratio-pill {
     width: 100%;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
   }
 
-  /* En celulares, chip de nombre y botonera ocupan ancho completo cómodo */
-  .name-chip-area,
-  .name-chip,
-  .inline-name-form {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .action-dock {
-    display: flex;
+  /* Dock móvil ordenado como App nativa: 2 botones grandes arriba + grilla pareja de herramientas abajo */
+  .app-dock {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 8px;
   }
 
-  .dock-group {
-    width: 100%;
-  }
-
-  .dock-group-btns {
+  .app-dock-primary {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1.35fr 1fr;
     gap: 8px;
     width: 100%;
   }
 
-  .dock-group-main .dock-btn-primary {
-    grid-column: 1 / -1;
+  .app-dock-tools {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    width: 100%;
   }
 
   .dock-btn {
     width: 100%;
-    padding: 10px 10px;
-    font-size: 0.83rem;
+    min-height: 46px;
+    padding: 9px 8px;
+    font-size: 0.81rem;
   }
 
   .dock-btn-subtle {
     margin-left: 0;
-    grid-column: 1 / -1;
   }
 
   .modal-room-actions {

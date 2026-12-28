@@ -7,8 +7,18 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-const DEFAULT_DRINKS = ['fernet', 'tequila'];
-const VIP_DRINKS = ['fernet', 'tequila', 'gintonic', 'campari'];
+const DEFAULT_DRINKS = ['fernet', 'agua', 'tequila', 'gancia'];
+const VIP_DRINKS = [
+  'fernet',
+  'agua',
+  'tequila',
+  'gancia',
+  'gintonic',
+  'campari',
+  'mojito',
+  'aperol',
+  'destornillador'
+];
 
 // ---------- Cifrado de contraseñas con scrypt + protección contra enumeración por tiempo ----------
 function hashUserPassword(plainPassword) {
@@ -175,13 +185,14 @@ function formatPublicUser(row) {
   } catch {
     unlocked = row.is_vip ? VIP_DRINKS : DEFAULT_DRINKS;
   }
+  const baseSet = row.is_vip ? VIP_DRINKS : DEFAULT_DRINKS;
   return {
     id: row.id,
     username: row.username,
     displayName: row.display_name,
     donationConceptCode: buildUserConceptCode(row.id),
     isVip: Boolean(row.is_vip),
-    unlockedDrinks: Array.from(new Set([...DEFAULT_DRINKS, ...unlocked])),
+    unlockedDrinks: Array.from(new Set([...baseSet, ...unlocked])),
     freeResetsLeft: Number(row.free_resets_left ?? 1),
     bacLevel: Number((row.bac_level || 0).toFixed(3))
   };

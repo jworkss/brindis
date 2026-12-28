@@ -9,39 +9,166 @@
 (() => {
   'use strict';
 
-  // ---------- Catálogo Escalable de Bebidas ----------
+  // ---------- Metadatos de Frutas y Guarniciones Interactivas ----------
+  const FRUIT_META = {
+    lime: {
+      key: 'lime',
+      label: 'LIMA',
+      btnText: '🍋‍🟩 +Lima',
+      addedText: '🍋‍🟩 Lima',
+      outer: '#2fa334',
+      inner: '#a8e85f',
+      sparkle: '#b9f668'
+    },
+    lemon: {
+      key: 'lemon',
+      label: 'LIMÓN',
+      btnText: '🍋 +Limón',
+      addedText: '🍋 Limón',
+      outer: '#d4af17',
+      inner: '#fff176',
+      sparkle: '#fff59d'
+    },
+    orange: {
+      key: 'orange',
+      label: 'NARANJA',
+      btnText: '🍊 +Naranja',
+      addedText: '🍊 Naranja',
+      outer: '#e06d1b',
+      inner: '#ffb347',
+      sparkle: '#ffcc80'
+    },
+    mint_lime: {
+      key: 'mint_lime',
+      label: 'LIMA Y MENTA',
+      btnText: '🌿 +Lima y Menta',
+      addedText: '🌿 Lima y menta',
+      outer: '#2fa334',
+      inner: '#9be654',
+      sparkle: '#81c784',
+      hasMint: true
+    },
+    cucumber_lime: {
+      key: 'cucumber_lime',
+      label: 'PEPINO Y LIMA',
+      btnText: '🥒 +Pepino y Lima',
+      addedText: '🥒 Pepino y lima',
+      outer: '#267339',
+      inner: '#c8f0b8',
+      sparkle: '#a5d6a7',
+      hasCucumber: true
+    }
+  };
+
+  // ---------- Catálogo Escalable de Bebidas y Agua ----------
   const DRINKS_CATALOG = [
     {
       id: 'fernet',
       label: '🥃 Fernet con Coca',
-      desc: 'Gratis · Vaso trago largo o viajero · Hielo, Branca y Coca',
+      desc: 'Gratis · Vaso largo o viajero · Hielo, Branca y Coca',
       vip: false,
       usesIce: true,
+      fruit: null,
+      bottles: ['fernet', 'coca'],
+      abvFactor: 2.65,
+      vesselShape: 'tall',
       metrics: { topW: 92, bottomW: 68, height: 148 }
+    },
+    {
+      id: 'agua',
+      label: '💧 Agua Mineral Fresca',
+      desc: 'Gratis · 0% alcohol · Hidrata, con hielo y rodaja de limón',
+      vip: false,
+      usesIce: true,
+      fruit: 'lemon',
+      bottles: ['water'],
+      abvFactor: 0,
+      vesselShape: 'tall',
+      metrics: { topW: 84, bottomW: 64, height: 142 }
     },
     {
       id: 'tequila',
       label: '🍋‍🟩 Shot de Tequila',
-      desc: 'Gratis · Vasito caballito chico · Sal, Tequila y Limón',
+      desc: 'Gratis · Vasito caballito chico · Sal, Tequila y Lima',
       vip: false,
       usesIce: false,
+      fruit: 'lime',
+      bottles: ['tequila'],
+      abvFactor: 1.0,
+      vesselShape: 'shot',
       metrics: { topW: 36, bottomW: 25, height: 56 }
+    },
+    {
+      id: 'gancia',
+      label: '🍋 Gancia con Sprite',
+      desc: 'Gratis · Clásico argentino · Hielo, Gancia, Sprite y Limón',
+      vip: false,
+      usesIce: true,
+      fruit: 'lemon',
+      bottles: ['gancia', 'sprite'],
+      abvFactor: 1.55,
+      vesselShape: 'tall',
+      metrics: { topW: 86, bottomW: 64, height: 146 }
     },
     {
       id: 'gintonic',
       label: '🍸 Gin Tonic Botánico',
-      desc: 'Donantes · Copa ancha · Hielo, Gin azul, Tónica y lima',
+      desc: 'Donantes · Copa balón · Hielo, Gin azul, Tónica, pepino y lima',
       vip: true,
       usesIce: true,
+      fruit: 'cucumber_lime',
+      bottles: ['gin', 'tonic'],
+      abvFactor: 2.7,
+      vesselShape: 'copa',
       metrics: { topW: 94, bottomW: 54, height: 144 }
     },
     {
       id: 'campari',
       label: '🍹 Campari con Naranja',
-      desc: 'Donantes · Trago largo · Hielo, Campari rojo y exprimido',
+      desc: 'Donantes · Garibaldi · Hielo, Campari rojo, exprimido y naranja',
       vip: true,
       usesIce: true,
+      fruit: 'orange',
+      bottles: ['campari', 'orange'],
+      abvFactor: 1.85,
+      vesselShape: 'tall',
       metrics: { topW: 86, bottomW: 64, height: 148 }
+    },
+    {
+      id: 'mojito',
+      label: '🌿 Mojito Cubano',
+      desc: 'Donantes · Refrescante · Hielo, Ron blanco, Soda, lima y menta',
+      vip: true,
+      usesIce: true,
+      fruit: 'mint_lime',
+      bottles: ['rum', 'soda'],
+      abvFactor: 2.45,
+      vesselShape: 'tall',
+      metrics: { topW: 86, bottomW: 66, height: 146 }
+    },
+    {
+      id: 'aperol',
+      label: '🍊 Aperol Spritz',
+      desc: 'Donantes · Copa spritz · Hielo, Aperol, Prosecco y naranja',
+      vip: true,
+      usesIce: true,
+      fruit: 'orange',
+      bottles: ['aperol', 'prosecco'],
+      abvFactor: 1.4,
+      vesselShape: 'copa',
+      metrics: { topW: 94, bottomW: 52, height: 144 }
+    },
+    {
+      id: 'destornillador',
+      label: '🍊 Vodka con Naranja',
+      desc: 'Donantes · Trago largo · Hielo, Vodka helado, exprimido y naranja',
+      vip: true,
+      usesIce: true,
+      fruit: 'orange',
+      bottles: ['vodka', 'orange'],
+      abvFactor: 2.65,
+      vesselShape: 'tall',
+      metrics: { topW: 86, bottomW: 64, height: 146 }
     }
   ];
 
@@ -187,6 +314,8 @@
 
   const btnDrink = document.getElementById('btnDrink');
   const btnToast = document.getElementById('btnToast');
+  const btnQuickIce = document.getElementById('btnQuickIce');
+  const btnQuickFruit = document.getElementById('btnQuickFruit');
   const btnTiltGlass = document.getElementById('btnTiltGlass');
   const btnVesselMode = document.getElementById('btnVesselMode');
   const btnQuickSalt = document.getElementById('btnQuickSalt');
@@ -236,23 +365,33 @@
   const volumeSlider = document.getElementById('volumeSlider');
   const volumeLabel = document.getElementById('volumeLabel');
 
-  // ---------- Constantes del escenario ----------
-  const W = 840;
-  const H = 340;
-  const LEDGE_Y = 292;
+  // ---------- Constantes del escenario amplio (más pantalla para mover vasos) ----------
+  const W = 1040;
+  const H = 480;
+  const LEDGE_Y = 426;
+  const TABLE_TOP_Y = 238;
   const MIN_PROTECTED_ICE_SIZE = 17;
 
-  // Encendedor ubicado bien en la punta izquierda de la mesa (x = 40)
+  // Encendedor en la punta izquierda (x = 44), hielera/salero y plato de fruta a la izquierda, botellas a la derecha
+  // dejando libre todo el centro de la mesa (x = 290..790) para mover vasos cómodamente
   const TOOL_HOMES = {
-    lighter: { x: 40, y: LEDGE_Y, w: 22, h: 56 },
-    salt: { x: 106, y: LEDGE_Y, w: 36, h: 66 },
-    fernet: { x: 632, y: LEDGE_Y, w: 50, h: 158 },
-    coca: { x: 742, y: LEDGE_Y, w: 54, h: 164 },
-    tequila: { x: 688, y: LEDGE_Y, w: 52, h: 154 },
-    gin: { x: 638, y: LEDGE_Y, w: 52, h: 156 },
-    tonic: { x: 740, y: LEDGE_Y, w: 50, h: 160 },
-    campari: { x: 638, y: LEDGE_Y, w: 50, h: 158 },
-    orange: { x: 740, y: LEDGE_Y, w: 54, h: 156 }
+    lighter: { x: 44, y: LEDGE_Y, w: 22, h: 56 },
+    salt: { x: 132, y: LEDGE_Y, w: 36, h: 66 },
+    fernet: { x: 846, y: LEDGE_Y, w: 50, h: 158 },
+    coca: { x: 950, y: LEDGE_Y, w: 54, h: 164 },
+    water: { x: 902, y: LEDGE_Y, w: 52, h: 160 },
+    tequila: { x: 902, y: LEDGE_Y, w: 52, h: 154 },
+    gancia: { x: 846, y: LEDGE_Y, w: 52, h: 158 },
+    sprite: { x: 950, y: LEDGE_Y, w: 52, h: 162 },
+    gin: { x: 846, y: LEDGE_Y, w: 52, h: 156 },
+    tonic: { x: 950, y: LEDGE_Y, w: 50, h: 160 },
+    campari: { x: 846, y: LEDGE_Y, w: 50, h: 158 },
+    orange: { x: 950, y: LEDGE_Y, w: 54, h: 156 },
+    rum: { x: 846, y: LEDGE_Y, w: 52, h: 158 },
+    soda: { x: 950, y: LEDGE_Y, w: 52, h: 160 },
+    aperol: { x: 846, y: LEDGE_Y, w: 52, h: 158 },
+    prosecco: { x: 950, y: LEDGE_Y, w: 52, h: 164 },
+    vodka: { x: 846, y: LEDGE_Y, w: 50, h: 160 }
   };
 
   // ---------- Sintetizador Web Audio (con efecto de mareo auditivo y refresco de agua) ----------
@@ -350,14 +489,14 @@
           baseFreq = 2620;
           partialMult = 2.32;
           decay = 0.085;
-        } else if (drinkType === 'gintonic') {
-          // Copa balón de cristal fino: campana cristalina larga
+        } else if (drinkType === 'gintonic' || drinkType === 'aperol') {
+          // Copa balón / spritz de cristal fino: campana cristalina larga
           baseFreq = 2300;
           partialMult = 2.76;
           decay = 0.44;
-        } else if (drinkType === 'campari') {
+        } else if (['campari', 'gancia', 'mojito', 'destornillador', 'agua'].includes(drinkType)) {
           // Vaso trago largo pesado: timbre medio cálido
-          baseFreq = 1520;
+          baseFreq = drinkType === 'agua' ? 1680 : 1540;
           partialMult = 2.45;
           decay = 0.19;
         }
@@ -541,7 +680,7 @@
       }
 
       const now = ac.currentTime;
-      if (['coca', 'tonic'].includes(type)) {
+      if (['coca', 'tonic', 'sprite', 'soda', 'prosecco'].includes(type)) {
         this.pourFilter.frequency.setTargetAtTime(1450, now, 0.05);
         this.pourGain.gain.setTargetAtTime(0.064, now, 0.05);
       } else {
@@ -566,6 +705,27 @@
   // ---------- Estado Principal ----------
   const savedGuestBac = Math.max(0, Math.min(3.2, Number(sessionStorage.getItem('brindis_bac')) || 0));
 
+  function createBottleStateMap() {
+    const map = {};
+    Object.keys(TOOL_HOMES).forEach((key) => {
+      if (key === 'lighter' || key === 'salt') return;
+      const h = TOOL_HOMES[key];
+      map[key] = {
+        id: key,
+        x: h.x,
+        y: h.y,
+        homeX: h.x,
+        homeY: h.y,
+        w: h.w,
+        h: h.h,
+        angle: 0,
+        targetAngle: 0,
+        pouring: false
+      };
+    });
+    return map;
+  }
+
   const state = {
     myId: null,
     myName: 'Tu vaso',
@@ -580,7 +740,7 @@
     pendingDonationReport: null,
     latestDonationReceipt: null,
     pendingOpenDonateAfterLogin: false,
-    unlockedDrinks: new Set(['fernet', 'tequila']),
+    unlockedDrinks: new Set(['fernet', 'agua', 'tequila', 'gancia']),
     freeResetsLeft: 1,
     authTabMode: 'login',
     payments: {
@@ -605,7 +765,7 @@
     lastBacSyncMs: 0,
     lastDrankType: null,
 
-    drinkType: 'fernet', // 'fernet' | 'tequila' | 'gintonic' | 'campari'
+    drinkType: 'fernet',
     vesselMode: 'glass', // 'glass' | 'viajero'
     rimBurned: false,
     manualTilt: false,
@@ -619,8 +779,8 @@
     meltingAllIce: false,
 
     glass: {
-      x: 385,
-      y: LEDGE_Y,
+      x: 510,
+      y: LEDGE_Y - 12,
       vx: 0,
       vy: 0,
       bottomW: 68,
@@ -645,18 +805,23 @@
       // Campari con Naranja (VIP)
       campari: 0,
       orange: 0,
+      // Líquidos genéricos y fruta/guarnición para Agua, Gancia, Mojito, Aperol Spritz, Vodka con Naranja y demás tragos
+      primaryFill: 0,
+      mixerFill: 0,
+      hasGarnish: false,
+      byDrink: {},
       tippingAnim: 0,
       drinkingAnim: 0
     },
 
     iceBucket: {
-      x: 134,
+      x: 132,
       y: LEDGE_Y,
       grabbedOnce: false
     },
 
     limePlate: {
-      x: 206,
+      x: 236,
       y: LEDGE_Y
     },
 
@@ -669,6 +834,7 @@
       w: TOOL_HOMES.salt.w,
       h: TOOL_HOMES.salt.h,
       angle: 0,
+      targetAngle: 0,
       shaking: false
     },
 
@@ -682,92 +848,7 @@
       burnProgress: 0
     },
 
-    bottles: {
-      fernet: {
-        id: 'fernet',
-        x: TOOL_HOMES.fernet.x,
-        y: TOOL_HOMES.fernet.y,
-        homeX: TOOL_HOMES.fernet.x,
-        homeY: TOOL_HOMES.fernet.y,
-        w: TOOL_HOMES.fernet.w,
-        h: TOOL_HOMES.fernet.h,
-        angle: 0,
-        targetAngle: 0,
-        pouring: false
-      },
-      coca: {
-        id: 'coca',
-        x: TOOL_HOMES.coca.x,
-        y: TOOL_HOMES.coca.y,
-        homeX: TOOL_HOMES.coca.x,
-        homeY: TOOL_HOMES.coca.y,
-        w: TOOL_HOMES.coca.w,
-        h: TOOL_HOMES.coca.h,
-        angle: 0,
-        targetAngle: 0,
-        pouring: false
-      },
-      tequila: {
-        id: 'tequila',
-        x: TOOL_HOMES.tequila.x,
-        y: TOOL_HOMES.tequila.y,
-        homeX: TOOL_HOMES.tequila.x,
-        homeY: TOOL_HOMES.tequila.y,
-        w: TOOL_HOMES.tequila.w,
-        h: TOOL_HOMES.tequila.h,
-        angle: 0,
-        targetAngle: 0,
-        pouring: false
-      },
-      gin: {
-        id: 'gin',
-        x: TOOL_HOMES.gin.x,
-        y: TOOL_HOMES.gin.y,
-        homeX: TOOL_HOMES.gin.x,
-        homeY: TOOL_HOMES.gin.y,
-        w: TOOL_HOMES.gin.w,
-        h: TOOL_HOMES.gin.h,
-        angle: 0,
-        targetAngle: 0,
-        pouring: false
-      },
-      tonic: {
-        id: 'tonic',
-        x: TOOL_HOMES.tonic.x,
-        y: TOOL_HOMES.tonic.y,
-        homeX: TOOL_HOMES.tonic.x,
-        homeY: TOOL_HOMES.tonic.y,
-        w: TOOL_HOMES.tonic.w,
-        h: TOOL_HOMES.tonic.h,
-        angle: 0,
-        targetAngle: 0,
-        pouring: false
-      },
-      campari: {
-        id: 'campari',
-        x: TOOL_HOMES.campari.x,
-        y: TOOL_HOMES.campari.y,
-        homeX: TOOL_HOMES.campari.x,
-        homeY: TOOL_HOMES.campari.y,
-        w: TOOL_HOMES.campari.w,
-        h: TOOL_HOMES.campari.h,
-        angle: 0,
-        targetAngle: 0,
-        pouring: false
-      },
-      orange: {
-        id: 'orange',
-        x: TOOL_HOMES.orange.x,
-        y: TOOL_HOMES.orange.y,
-        homeX: TOOL_HOMES.orange.x,
-        homeY: TOOL_HOMES.orange.y,
-        w: TOOL_HOMES.orange.w,
-        h: TOOL_HOMES.orange.h,
-        angle: 0,
-        targetAngle: 0,
-        pouring: false
-      }
-    },
+    bottles: createBottleStateMap(),
 
     iceCubes: [],
     looseLimes: [],
@@ -1092,7 +1173,7 @@
     state.user = userObj || null;
     if (userObj) {
       state.isVip = Boolean(userObj.isVip);
-      state.unlockedDrinks = new Set(userObj.unlockedDrinks || ['fernet', 'tequila']);
+      state.unlockedDrinks = new Set(userObj.unlockedDrinks || ['fernet', 'agua', 'tequila', 'gancia']);
       state.freeResetsLeft = Number(userObj.freeResetsLeft ?? 1);
       if (typeof userObj.bacLevel === 'number' && userObj.bacLevel > state.bac) {
         state.bac = userObj.bacLevel;
@@ -1114,7 +1195,7 @@
       state.isVip = false;
       state.pendingDonationReport = null;
       state.latestDonationReceipt = null;
-      state.unlockedDrinks = new Set(['fernet', 'tequila']);
+      state.unlockedDrinks = new Set(['fernet', 'agua', 'tequila', 'gancia']);
       if (typeof guestFreeResets === 'number') {
         state.freeResetsLeft = guestFreeResets;
       }
@@ -1613,6 +1694,11 @@
     return DRINKS_CATALOG.find((d) => d.id === drinkType) || DRINKS_CATALOG[0];
   }
 
+  function getDrinkFruitMeta(drinkType = state.drinkType) {
+    const meta = getDrinkMeta(drinkType);
+    return meta.fruit ? FRUIT_META[meta.fruit] || null : null;
+  }
+
   function isDrinkUnlocked(drinkId) {
     if (!isPremiumModeActive()) return true;
     const meta = getDrinkMeta(drinkId);
@@ -1624,10 +1710,51 @@
   }
 
   function getActiveBottleKeysForDrink(drinkType = state.drinkType) {
-    if (drinkType === 'tequila') return ['tequila'];
-    if (drinkType === 'gintonic') return ['gin', 'tonic'];
-    if (drinkType === 'campari') return ['campari', 'orange'];
-    return ['fernet', 'coca'];
+    const meta = getDrinkMeta(drinkType);
+    return meta.bottles || ['fernet', 'coca'];
+  }
+
+  // Guarda y restaura el vaso de cada bebida para que cada trago conserve su propio nivel y su fruta
+  function saveDrinkSlotState(drinkType) {
+    const g = state.glass;
+    g.byDrink[drinkType] = {
+      primaryFill: g.primaryFill,
+      mixerFill: g.mixerFill,
+      hasGarnish: Boolean(g.hasGarnish)
+    };
+  }
+
+  function loadDrinkSlotState(drinkType) {
+    const g = state.glass;
+    const slot = g.byDrink[drinkType] || { primaryFill: 0, mixerFill: 0, hasGarnish: false };
+    g.primaryFill = slot.primaryFill || 0;
+    g.mixerFill = slot.mixerFill || 0;
+    g.hasGarnish = drinkType === 'tequila' ? Boolean(g.hasLime || slot.hasGarnish) : Boolean(slot.hasGarnish);
+    if (drinkType === 'tequila') g.hasLime = g.hasGarnish;
+  }
+
+  function syncContextualDockButtons() {
+    const meta = getDrinkMeta(state.drinkType);
+    const fruitMeta = getDrinkFruitMeta(state.drinkType);
+    const isFernet = state.drinkType === 'fernet';
+    const isTequila = state.drinkType === 'tequila';
+
+    document.querySelectorAll('.fernet-only-btn').forEach((el) => el.classList.toggle('hidden', !isFernet));
+    document.querySelectorAll('.tequila-only-btn').forEach((el) => el.classList.toggle('hidden', !isTequila));
+
+    if (btnQuickIce) {
+      btnQuickIce.classList.toggle('hidden', !meta.usesIce);
+    }
+    if (btnQuickFruit) {
+      if (fruitMeta) {
+        btnQuickFruit.textContent = fruitMeta.btnText;
+        btnQuickFruit.classList.remove('hidden');
+        btnQuickFruit.classList.toggle('active', Boolean(state.glass.hasGarnish));
+      } else {
+        btnQuickFruit.classList.add('hidden');
+        btnQuickFruit.classList.remove('active');
+      }
+    }
   }
 
   function syncMyVesselDimensions() {
@@ -1708,13 +1835,23 @@
 
   const QUICK_TIPS_BY_DRINK = {
     fernet:
-      '1️⃣ Arrastrá hielo al vaso · 2️⃣ Levantá el Fernet (30%) · 3️⃣ Completá con Coca · 💡 Chocá tu vaso con otros para brindar',
+      '1️⃣ Poné hielo (+Hielo o arrastrá) · 2️⃣ Serví Fernet (30%) · 3️⃣ Completá con Coca · 💡 Mové tu vaso por toda la mesa',
+    agua:
+      '1️⃣ Poné hielo fresco · 2️⃣ Serví Agua Mineral · 3️⃣ Sumá rodaja de limón del plato · 💡 Hidrata y baja un poquito el alcohol',
     tequila:
-      '1️⃣ Poné sal al borde · 2️⃣ Levantá el Tequila sobre el vasito · 3️⃣ Sumá limón · 💡 Chocá tu shot con cualquier vaso o copa',
+      '1️⃣ Escarchá con sal · 2️⃣ Serví el Tequila · 3️⃣ Sumá lima del plato · 💡 Chocá tu vasito con cualquier vaso o copa',
+    gancia:
+      '1️⃣ Poné abundante hielo · 2️⃣ Serví Gancia (35%) · 3️⃣ Completá con Sprite y sumá limón del plato',
     gintonic:
-      '1️⃣ Arrastrá hielo a la copa · 2️⃣ Serví Gin azul (30%) · 3️⃣ Completá con Agua Tónica · 💡 Chocá tu copa para escuchar el cristal',
+      '1️⃣ Enfriá la copa con hielo · 2️⃣ Serví Gin azul (30%) · 3️⃣ Agua Tónica + pepino y lima del plato',
     campari:
-      '1️⃣ Arrastrá hielo al vaso · 2️⃣ Serví Campari (30%) · 3️⃣ Completá con Jugo de Naranja · 💡 Chocá tu vaso con la sala'
+      '1️⃣ Poné 3 hielos · 2️⃣ Serví Campari (30%) · 3️⃣ Jugo de Naranja + rodaja de naranja del plato',
+    mojito:
+      '1️⃣ Llená con hielo · 2️⃣ Serví Ron blanco (30%) · 3️⃣ Completá con Soda y sumá lima y menta fresca',
+    aperol:
+      '1️⃣ Poné hielo en la copa · 2️⃣ Serví Aperol (40%) · 3️⃣ Completá con Prosecco y sumá naranja del plato',
+    destornillador:
+      '1️⃣ Poné hielo en el vaso · 2️⃣ Serví Vodka helado (30%) · 3️⃣ Jugo de Naranja + rodaja de naranja'
   };
 
   function updateQuickTips(drinkType = state.drinkType) {
@@ -1796,10 +1933,13 @@
       return;
     }
 
+    saveDrinkSlotState(state.drinkType);
     state.drinkType = nextType;
+    loadDrinkSlotState(nextType);
+
     if (nextType !== 'fernet' && state.vesselMode === 'viajero') {
       state.vesselMode = 'glass';
-      btnVesselMode.textContent = '🧴 Modo Viajero';
+      btnVesselMode.textContent = '🧴 Viajero';
       btnVesselMode.classList.remove('active');
     }
     syncMyVesselDimensions();
@@ -1808,36 +1948,36 @@
     currentDrinkLabel.textContent = selectedMeta.label;
     renderDrinkDropdownOptions();
 
-    mixWarningBanner.textContent = '⚠️ Ten cuidado al mezclar bebidas';
+    if (nextType === 'agua') {
+      mixWarningBanner.textContent = '💧 Buena idea: tomar agua hidrata y no sube el alcohol';
+    } else {
+      mixWarningBanner.textContent = '⚠️ Ten cuidado al mezclar bebidas';
+    }
     mixWarningBanner.classList.remove('hidden');
     if (mixWarnTimer) clearTimeout(mixWarnTimer);
     mixWarnTimer = setTimeout(() => {
       mixWarningBanner.classList.add('hidden');
-    }, 7000);
+    }, 6500);
 
-    const isFernet = nextType === 'fernet';
-    const isTequila = nextType === 'tequila';
-    document.querySelectorAll('.fernet-only-btn').forEach((el) => el.classList.toggle('hidden', !isFernet));
-    document.querySelectorAll('.tequila-only-btn').forEach((el) => el.classList.toggle('hidden', !isTequila));
-
-    if (!isFernet) {
+    if (nextType !== 'fernet') {
       state.manualTilt = false;
       canvas.classList.remove('stir-finger-cursor');
     }
 
-    if (isTequila) {
-      btnDrink.textContent = '🥃 ¡Fondo blanco!';
-      setSubtitle('Ten cuidado al mezclar bebidas · Vasito de tequila listo con sal y limón.');
-    } else if (nextType === 'gintonic') {
-      btnDrink.textContent = '🍸 Tomar trago';
-      setSubtitle('Ten cuidado al mezclar bebidas · Copa balón lista: poné hielo, Gin botánico y Agua Tónica.');
-    } else if (nextType === 'campari') {
-      btnDrink.textContent = '🍹 Tomar trago';
-      setSubtitle('Ten cuidado al mezclar bebidas · Poné hielo, 30% Campari y completá con Jugo de Naranja.');
-    } else {
-      btnDrink.textContent = '🥃 Tomar trago';
-      setSubtitle('Ten cuidado al mezclar bebidas · De vuelta al clásico Fernet con Coca.');
-    }
+    syncContextualDockButtons();
+
+    const switchSubtitles = {
+      fernet: 'De vuelta al clásico Fernet con Coca.',
+      agua: '💧 Vaso de agua fresca listo con hielo y plato de limón (0% alcohol).',
+      tequila: 'Ten cuidado al mezclar bebidas · Vasito caballito listo con sal y plato de lima.',
+      gancia: 'Ten cuidado al mezclar bebidas · Prepará un Gancia con Sprite, hielo y limón.',
+      gintonic: 'Ten cuidado al mezclar bebidas · Copa balón lista: hielo, Gin, Tónica, pepino y lima.',
+      campari: 'Ten cuidado al mezclar bebidas · Poné hielo, Campari, Jugo de Naranja y rodaja de naranja.',
+      mojito: 'Ten cuidado al mezclar bebidas · Prepará un Mojito con hielo, Ron, Soda, lima y menta.',
+      aperol: 'Ten cuidado al mezclar bebidas · Copa lista para tu Aperol Spritz con Prosecco y naranja.',
+      destornillador: 'Ten cuidado al mezclar bebidas · Vodka bien frío con Jugo de Naranja y rodaja de naranja.'
+    };
+    setSubtitle(switchSubtitles[nextType] || 'Bebida lista en la barra.');
 
     sfx.playClink(0.7);
     updateQuickTips(nextType);
@@ -1846,6 +1986,7 @@
   }
 
   renderDrinkDropdownOptions();
+  syncContextualDockButtons();
   updateBacUI();
   updateNameChip();
   updateQuickTips();
@@ -2269,11 +2410,17 @@
     };
   }
 
+  function getDrinkFillParts(obj = state.glass, drinkType = state.drinkType) {
+    if (drinkType === 'tequila') return { primary: obj.tequila || 0, mixer: 0 };
+    if (drinkType === 'fernet') return { primary: obj.fernet || 0, mixer: obj.coca || 0 };
+    if (drinkType === 'gintonic') return { primary: obj.gin || 0, mixer: obj.tonic || 0 };
+    if (drinkType === 'campari') return { primary: obj.campari || 0, mixer: obj.orange || 0 };
+    return { primary: obj.primaryFill || 0, mixer: obj.mixerFill || 0 };
+  }
+
   function getCurrentDrinkLiquidTotal(g = state.glass, drinkType = state.drinkType) {
-    if (drinkType === 'tequila') return g.tequila || 0;
-    if (drinkType === 'gintonic') return (g.gin || 0) + (g.tonic || 0);
-    if (drinkType === 'campari') return (g.campari || 0) + (g.orange || 0);
-    return (g.fernet || 0) + (g.coca || 0);
+    const parts = getDrinkFillParts(g, drinkType);
+    return parts.primary + parts.mixer;
   }
 
   // Caja 2D real de cualquier vaso, shot o copa para detectar choques en toda su altura y ancho
@@ -2302,6 +2449,13 @@
 
   function updateHUD() {
     const g = state.glass;
+    syncContextualDockButtons();
+    const fruitMeta = getDrinkFruitMeta(state.drinkType);
+    const fruitTag = fruitMeta
+      ? g.hasGarnish || (state.drinkType === 'tequila' && g.hasLime)
+        ? ` · ${fruitMeta.addedText}`
+        : ''
+      : '';
 
     if (state.drinkType === 'tequila') {
       btnDrink.textContent = '🥃 ¡Fondo blanco!';
@@ -2310,27 +2464,27 @@
       btnQuickLime.classList.toggle('active', g.hasLime);
 
       const saltTxt = g.hasSalt ? '🧂 Sal lista' : 'Sin sal';
-      const limeTxt = g.hasLime ? '🍋‍🟩 Limón listo' : 'Sin limón';
+      const limeTxt = g.hasLime || g.hasGarnish ? '🍋‍🟩 Lima lista' : 'Sin lima';
       const pct = Math.round(g.tequila * 100);
       ratioNumbers.textContent = `${saltTxt} · 🥃 ${pct}% Tequila · ${limeTxt}`;
 
       if (g.tequila < 0.08) {
         if (!g.hasSalt) {
-          verdictText.textContent = '1° Escarchá con sal el vasito · 2° Serví Tequila · 3° Limón';
+          verdictText.textContent = '1° Escarchá con sal · 2° Serví Tequila · 3° Lima del plato';
         } else {
           verdictText.textContent = '¡Borde con sal listo! Levantá la botella de Tequila para servir';
         }
-      } else if (g.hasSalt && g.hasLime && g.tequila >= 0.65) {
-        verdictText.textContent = '🇲🇽🔥 ¡Shot completo con sal y limón! Listo para fondo blanco';
-      } else if (!g.hasSalt || !g.hasLime) {
-        verdictText.textContent = '🥃 Tequila servido (podés sumarle sal y limón o mandarle a lo guapo)';
+      } else if (g.hasSalt && (g.hasLime || g.hasGarnish) && g.tequila >= 0.65) {
+        verdictText.textContent = '🇲🇽🔥 ¡Shot completo con sal y lima! Listo para fondo blanco';
+      } else if (!g.hasSalt || !(g.hasLime || g.hasGarnish)) {
+        verdictText.textContent = '🥃 Tequila servido (sumá sal y lima del plato o mandale a lo guapo)';
       } else {
         verdictText.textContent = '🥃 Un chorrito más y sale ese shot';
       }
       return;
     }
 
-    // Bebidas con hielo (Fernet, Gin Tonic, Campari)
+    // Bebidas con hielo (Agua, Fernet, Gancia, Gin Tonic, Campari, Mojito, Aperol, Destornillador)
     const iceCount = getMyIceCount();
     const liquid = getCurrentDrinkLiquidTotal(g, state.drinkType);
 
@@ -2339,7 +2493,26 @@
       btnDrink.textContent = '🧊 Agregá más hielo';
       ratioNumbers.textContent = `🧊 0 hielos · ${liquid > 0.02 ? 'Trago sin hielo' : 'Vaso vacío'}`;
       verdictText.textContent =
-        '🧊 Tomaste 2 veces y se derritió todo el hielo. ¡Agregá hielo nuevo para seguir!';
+        '🧊 Tomaste 2 veces y se derritió todo el hielo. ¡Tocá +Hielo o arrastrá de la hielera!';
+      return;
+    }
+
+    if (state.drinkType === 'agua') {
+      btnDrink.textContent = '💧 Tomar agua';
+      btnDrink.disabled = liquid < 0.08;
+      if (liquid < 0.02) {
+        ratioNumbers.textContent = `🧊 ${iceCount} hielos · Vaso vacío${fruitTag}`;
+        verdictText.textContent =
+          iceCount === 0
+            ? 'Poné unos hielos o serví Agua Mineral fresca (podés sumarle limón del plato)'
+            : '¡Vaso fresco! Levantá la botella de Agua Mineral para servirte';
+        return;
+      }
+      const pct = Math.min(100, Math.round(liquid * 100));
+      ratioNumbers.textContent = `🧊 ${iceCount} · 💧 ${pct}% Agua Mineral${fruitTag}`;
+      verdictText.textContent = g.hasGarnish
+        ? '💧🍋 ¡Agua helada con rodaja de limón! Hidrata y baja un poquito el mareo'
+        : '💧 Agua fresca 0% alcohol (no sube el alcoholímetro y te hidrata)';
       return;
     }
 
@@ -2347,16 +2520,16 @@
       btnDrink.textContent = '🍸 Tomar trago';
       btnDrink.disabled = liquid < 0.08;
       if (liquid < 0.02) {
-        ratioNumbers.textContent = `🧊 ${iceCount} hielos · Copa vacía`;
+        ratioNumbers.textContent = `🧊 ${iceCount} hielos · Copa vacía${fruitTag}`;
         verdictText.textContent =
           iceCount < 2
-            ? 'Arrastrá abundante hielo a la copa balón antes del Gin'
-            : '¡Copa fría! Serví 30% de Gin Azul y completá con Agua Tónica';
+            ? 'Poné abundante hielo en la copa balón antes del Gin'
+            : '¡Copa fría! Serví 30% de Gin Azul, Tónica y sumá pepino y lima del plato';
         return;
       }
       const gPct = Math.round((g.gin / liquid) * 100);
       const tPct = 100 - gPct;
-      ratioNumbers.textContent = `🧊 ${iceCount} · 🫐 ${gPct}% Gin / 🫧 ${tPct}% Tónica`;
+      ratioNumbers.textContent = `🧊 ${iceCount} · 🫐 ${gPct}% Gin / 🫧 ${tPct}% Tónica${fruitTag}`;
       if (gPct === 0) {
         verdictText.textContent = '🫧 Pura Agua Tónica sin alcohol (refresca sin subir el alcoholímetro)';
       } else if (iceCount === 0) {
@@ -2364,7 +2537,9 @@
       } else if (g.tonic < 0.03) {
         verdictText.textContent = '✨ Buen Gin botánico. Ahora tirale Agua Tónica bien fría';
       } else if (gPct >= 22 && gPct <= 36) {
-        verdictText.textContent = '🍸✨ ¡Gin Tonic de autor (70/30)! Fresco, cítrico y burbujeante';
+        verdictText.textContent = g.hasGarnish
+          ? '🍸🥒 ¡Gin Tonic botánico completo con pepino y lima! Un lujo'
+          : '🍸✨ ¡Gin Tonic 70/30! Sumale pepino y lima del plato para coronarlo';
       } else if (gPct > 36) {
         verdictText.textContent = '🔥 Gin Tonic cabezón... ojo con el alcoholímetro';
       } else {
@@ -2377,16 +2552,16 @@
       btnDrink.textContent = '🍹 Tomar trago';
       btnDrink.disabled = liquid < 0.08;
       if (liquid < 0.02) {
-        ratioNumbers.textContent = `🧊 ${iceCount} hielos · Vaso vacío`;
+        ratioNumbers.textContent = `🧊 ${iceCount} hielos · Vaso vacío${fruitTag}`;
         verdictText.textContent =
           iceCount < 2
-            ? 'Arrastrá 3 hielos al vaso antes de servir el Campari'
-            : '¡Hielo listo! Serví 30% de Campari y completá con Jugo de Naranja';
+            ? 'Poné 3 hielos al vaso antes de servir el Campari'
+            : '¡Hielo listo! Serví 30% Campari, Jugo de Naranja y rodaja de naranja';
         return;
       }
       const camPct = Math.round((g.campari / liquid) * 100);
       const oraPct = 100 - camPct;
-      ratioNumbers.textContent = `🧊 ${iceCount} · ❤️ ${camPct}% Campari / 🍊 ${oraPct}% Naranja`;
+      ratioNumbers.textContent = `🧊 ${iceCount} · ❤️ ${camPct}% Campari / 🍊 ${oraPct}% Naranja${fruitTag}`;
       if (camPct === 0) {
         verdictText.textContent = '🍊 Puro Jugo de Naranja exprimido (0% alcohol)';
       } else if (iceCount === 0) {
@@ -2394,11 +2569,96 @@
       } else if (g.orange < 0.03) {
         verdictText.textContent = '❤️ Campari servido. Completá con Jugo de Naranja exprimido';
       } else if (camPct >= 24 && camPct <= 36) {
-        verdictText.textContent = '🍹🍊 ¡Garibaldi perfecto (30/70)! Amargo y dulce en equilibrio';
+        verdictText.textContent = g.hasGarnish
+          ? '🍹🍊 ¡Garibaldi perfecto (30/70) con su rodaja de naranja!'
+          : '🍹 ¡Garibaldi 30/70! Sumale una rodaja de naranja del plato';
       } else if (camPct > 36) {
         verdictText.textContent = '😮‍💨 Bien amargo y potente como aperitivo de medianoche';
       } else {
         verdictText.textContent = '🍊 Juguito con un toque de Campari, ideal para arrancar';
+      }
+      return;
+    }
+
+    // Gancia con Sprite, Mojito Cubano, Aperol Spritz y Vodka con Naranja
+    const GENERIC_COCKTAIL_LABELS = {
+      gancia: {
+        btn: '🍋 Tomar trago',
+        pIcon: '🌿',
+        pName: 'Gancia',
+        mIcon: '🫧',
+        mName: 'Sprite',
+        idealMin: 26,
+        idealMax: 44,
+        emptyMsg: '¡Hielo listo! Serví Gancia (35%), completá con Sprite y sumá limón',
+        mixerOnlyMsg: '🫧 Pura Sprite helada sin alcohol (no sube el alcoholímetro)',
+        perfectMsg: '🍋✨ ¡Gancia batido con Sprite y limón bien argentino!'
+      },
+      mojito: {
+        btn: '🌿 Tomar trago',
+        pIcon: '🥃',
+        pName: 'Ron',
+        mIcon: '🫧',
+        mName: 'Soda',
+        idealMin: 22,
+        idealMax: 38,
+        emptyMsg: '¡Vaso frío! Serví Ron blanco (30%), Soda y sumá lima y menta fresca',
+        mixerOnlyMsg: '🫧 Pura Soda fresca con burbujas (0% alcohol)',
+        perfectMsg: '🌿🍋‍🟩 ¡Mojito cubano fresco con lima y hojas de menta!'
+      },
+      aperol: {
+        btn: '🍊 Tomar trago',
+        pIcon: '🍊',
+        pName: 'Aperol',
+        mIcon: '🥂',
+        mName: 'Prosecco',
+        idealMin: 32,
+        idealMax: 48,
+        emptyMsg: '¡Copa fría! Serví Aperol (40%), Prosecco espumante y naranja del plato',
+        mixerOnlyMsg: '🥂 Prosecco espumante solo... sumale Aperol para el Spritz',
+        perfectMsg: '🍊🥂 ¡Aperol Spritz de terraza perfecto con su rodaja de naranja!'
+      },
+      destornillador: {
+        btn: '🍊 Tomar trago',
+        pIcon: '❄️',
+        pName: 'Vodka',
+        mIcon: '🍊',
+        mName: 'Naranja',
+        idealMin: 22,
+        idealMax: 36,
+        emptyMsg: '¡Hielo listo! Serví Vodka helado (30%), Jugo de Naranja y rodaja de naranja',
+        mixerOnlyMsg: '🍊 Puro Jugo de Naranja exprimido (0% alcohol)',
+        perfectMsg: '🍊❄️ ¡Destornillador bien frío y peligroso!'
+      }
+    };
+
+    if (GENERIC_COCKTAIL_LABELS[state.drinkType]) {
+      const cfg = GENERIC_COCKTAIL_LABELS[state.drinkType];
+      btnDrink.textContent = cfg.btn;
+      btnDrink.disabled = liquid < 0.08;
+      if (liquid < 0.02) {
+        ratioNumbers.textContent = `🧊 ${iceCount} hielos · Vaso vacío${fruitTag}`;
+        verdictText.textContent =
+          iceCount < 2 ? 'Poné 2 o 3 hielos antes de preparar el trago' : cfg.emptyMsg;
+        return;
+      }
+      const pPct = Math.round((g.primaryFill / liquid) * 100);
+      const mPct = 100 - pPct;
+      ratioNumbers.textContent = `🧊 ${iceCount} · ${cfg.pIcon} ${pPct}% ${cfg.pName} / ${cfg.mIcon} ${mPct}% ${cfg.mName}${fruitTag}`;
+      if (pPct === 0) {
+        verdictText.textContent = cfg.mixerOnlyMsg;
+      } else if (iceCount === 0) {
+        verdictText.textContent = '⚠️ Agregale hielo (+Hielo) que tibio no va...';
+      } else if (g.mixerFill < 0.03) {
+        verdictText.textContent = `👌 ${cfg.pName} servido. Ahora completá con ${cfg.mName}`;
+      } else if (pPct >= cfg.idealMin && pPct <= cfg.idealMax) {
+        verdictText.textContent = g.hasGarnish
+          ? cfg.perfectMsg
+          : `${cfg.perfectMsg} (podés sumarle fruta del plato)`;
+      } else if (pPct > cfg.idealMax) {
+        verdictText.textContent = `🔥 Cargadito de ${cfg.pName}... va a subir rápido el alcoholímetro`;
+      } else {
+        verdictText.textContent = `🫧 Suave y refrescante para tomar tranqui`;
       }
       return;
     }
@@ -2412,7 +2672,7 @@
       if (state.vesselMode === 'viajero' && !state.rimBurned) {
         verdictText.textContent = 'Pasale el encendedor de la punta izquierda al borde cortado 🔥';
       } else if (iceCount === 0) {
-        verdictText.textContent = 'Arrastrá 3 o 4 hielos de la hielera a tu vaso';
+        verdictText.textContent = 'Poné 3 o 4 hielos (+Hielo o arrastrando de la hielera)';
       } else if (iceCount < 2) {
         verdictText.textContent = 'Metele al menos un rolito más que hace calor';
       } else {
@@ -2509,7 +2769,7 @@
 
     sfx.ensure();
     const pos = getCanvasPos(evt);
-    const pad = pos.isTouch ? 16 : 0;
+    const pad = pos.isTouch ? 24 : 0;
 
     state.pointer.down = true;
     state.pointer.x = pos.x;
@@ -2526,10 +2786,10 @@
       const key = activeBottles[bi];
       const b = state.bottles[key];
       if (
-        pos.x >= b.x - b.w * 0.66 - pad &&
-        pos.x <= b.x + b.w * 0.66 + pad &&
-        pos.y >= b.y - b.h - 12 - pad &&
-        pos.y <= b.y + 10 + pad
+        pos.x >= b.x - b.w * 0.68 - pad &&
+        pos.x <= b.x + b.w * 0.68 + pad &&
+        pos.y >= b.y - b.h - 14 - pad &&
+        pos.y <= b.y + 12 + pad
       ) {
         state.pointer.dragging = {
           kind: 'bottle',
@@ -2541,13 +2801,49 @@
         const tips = {
           fernet: 'Sostené la botella arriba de tu vaso para servir el 30% de Fernet...',
           coca: 'Acercá la Coca al borde de tu vaso para colarla a 45° sin que rebalse la espuma...',
+          water: '💧 Sostené el Agua Mineral arriba de tu vaso para hidratarte...',
           tequila: 'Sostené la botella de Tequila arriba de tu vasito...',
+          gancia: 'Serví una buena medida de Gancia sobre los hielos...',
+          sprite: 'Completá el vaso con Sprite bien fría y burbujeante...',
           gin: 'Serví una medida fresca de Gin botánico sobre los hielos...',
           tonic: 'Completá la copa con Agua Tónica bien burbujeante...',
           campari: 'Serví el 30% de Campari rojo intenso sobre el hielo...',
-          orange: 'Completá el vaso con Jugo de Naranja exprimido...'
+          orange: 'Completá el vaso con Jugo de Naranja exprimido...',
+          rum: 'Serví Ron blanco cubano sobre el hielo para tu Mojito...',
+          soda: 'Completá el Mojito con un golpe fresco de Soda...',
+          aperol: 'Serví Aperol naranja vibrante en la copa...',
+          prosecco: 'Completá la copa con Prosecco espumante bien frío...',
+          vodka: 'Serví Vodka helado sobre las rocas...'
         };
         setSubtitle(tips[key] || 'Sostené la botella arriba de tu vaso...');
+        return;
+      }
+    }
+
+    const currentMeta = getDrinkMeta(state.drinkType);
+    const currentFruit = getDrinkFruitMeta(state.drinkType);
+
+    // Plato de fruta / guarnición interactivo en la barra (Lima, Limón, Naranja, Menta o Pepino)
+    if (currentFruit) {
+      const lp = state.limePlate;
+      if (
+        pos.x >= lp.x - 50 - pad &&
+        pos.x <= lp.x + 50 + pad &&
+        pos.y >= lp.y - 48 - pad &&
+        pos.y <= lp.y + 12 + pad
+      ) {
+        const wedge = {
+          x: pos.x,
+          y: pos.y,
+          vx: 0,
+          vy: 0,
+          rot: -0.2,
+          fruitKey: currentFruit.key
+        };
+        state.looseLimes.push(wedge);
+        state.pointer.dragging = { kind: 'lime', ref: wedge, offsetX: 0, offsetY: 0 };
+        sfx.playPop();
+        setSubtitle(`${currentFruit.addedText}: soltala sobre tu vaso para decorar el trago.`);
         return;
       }
     }
@@ -2570,22 +2866,9 @@
         setSubtitle('🧂 Sacudí el salero arriba del borde de tu vasito...');
         return;
       }
+    }
 
-      const lp = state.limePlate;
-      if (
-        pos.x >= lp.x - 46 - pad &&
-        pos.x <= lp.x + 46 + pad &&
-        pos.y >= lp.y - 44 - pad &&
-        pos.y <= lp.y + 10 + pad
-      ) {
-        const wedge = { x: pos.x, y: pos.y, vx: 0, vy: 0, rot: -0.2 };
-        state.looseLimes.push(wedge);
-        state.pointer.dragging = { kind: 'lime', ref: wedge, offsetX: 0, offsetY: 0 };
-        sfx.playPop();
-        setSubtitle('🍋‍🟩 Apoyá el limón en el borde del vasito.');
-        return;
-      }
-    } else {
+    if (currentMeta.usesIce) {
       // Encendedor en la punta izquierda de la mesa (Fernet Modo Viajero)
       if (state.drinkType === 'fernet' && state.vesselMode === 'viajero') {
         const l = state.lighter;
@@ -2718,8 +3001,8 @@
     } else if (d.kind === 'glass') {
       const prevX = d.ref.x;
       const prevY = d.ref.y;
-      d.ref.x = Math.max(48, Math.min(W - 48, effX - d.offsetX));
-      d.ref.y = Math.max(115, Math.min(H - 12, effY - d.offsetY));
+      d.ref.x = Math.max(44, Math.min(W - 44, effX - d.offsetX));
+      d.ref.y = Math.max(104, Math.min(H - 10, effY - d.offsetY));
       d.ref.vx = d.ref.x - prevX;
       d.ref.vy = d.ref.y - prevY;
       sloshWaves(d.ref.vx * 0.22);
@@ -2875,12 +3158,106 @@
     }
   });
 
-  // ---------- Controles de la Botonera ----------
+  // ---------- Controles de la Botonera Ordenada Estilo App ----------
   function updateTiltButtonUI() {
     const tilted =
       state.drinkType === 'fernet' && (state.manualTilt || state.pointer.rightDown || state.autoTilt);
     btnTiltGlass.classList.toggle('active', tilted);
-    btnTiltGlass.textContent = tilted ? '📐 Vaso a 45°: SÍ' : '📐 Inclinar 45°';
+    btnTiltGlass.textContent = tilted ? '📐 45°: SÍ' : '📐 45°';
+  }
+
+  // Botón rápido "+Hielo" (ideal para jugar cómodo con una mano en celular)
+  if (btnQuickIce) {
+    btnQuickIce.addEventListener('click', () => {
+      unlockRoomAudioOnGesture();
+      const meta = getDrinkMeta(state.drinkType);
+      if (!meta.usesIce) return;
+
+      state.iceBucket.grabbedOnce = true;
+      const g = state.glass;
+      const insideNow = state.iceCubes.filter((c) => c.inGlass);
+
+      state.drinksSinceNewIce = 0;
+      state.needsMoreIce = false;
+      state.meltingAllIce = false;
+
+      if (insideNow.length >= 6) {
+        insideNow.forEach((c) => {
+          c.size = Math.max(c.size, 22);
+        });
+        sfx.playClink(0.75);
+        sloshWaves(0.9);
+        setSubtitle('🧊 ¡Vaso lleno de hielo bien frío!');
+      } else {
+        const cube = {
+          x: g.x,
+          y: g.y - g.height * 0.6,
+          vx: 0,
+          vy: 1.8,
+          size: 22 + Math.random() * 3,
+          rot: (Math.random() - 0.5) * 0.5,
+          vrot: 0,
+          inGlass: true,
+          relX: (Math.random() - 0.5) * (g.bottomW * 0.36),
+          relY: -g.height * 0.32,
+          alpha: 1
+        };
+        state.iceCubes.push(cube);
+        sfx.playClink(0.85);
+        sloshWaves((Math.random() - 0.5) * 1.4);
+        for (let s = 0; s < 5; s++) {
+          state.sparkles.push({
+            x: g.x + (Math.random() - 0.5) * 22,
+            y: g.y - g.height * 0.75,
+            vx: (Math.random() - 0.5) * 2.6,
+            vy: -1.6 - Math.random() * 2,
+            life: 1,
+            color: '#cdeeff'
+          });
+        }
+        setSubtitle(`🧊 ¡Hielo agregado al vaso (${insideNow.length + 1})!`);
+      }
+      state.syncDirty = true;
+      updateHUD();
+    });
+  }
+
+  // Botón rápido "+Fruta" (se adapta a Lima, Limón, Naranja, Menta o Pepino según el trago actual)
+  function triggerQuickFruitAction() {
+    unlockRoomAudioOnGesture();
+    const fruitMeta = getDrinkFruitMeta(state.drinkType);
+    if (!fruitMeta) return;
+    const g = state.glass;
+
+    if (!g.hasGarnish) {
+      g.hasGarnish = true;
+      if (state.drinkType === 'tequila') g.hasLime = true;
+      saveDrinkSlotState(state.drinkType);
+      g.limeBiteAnim = 0.7;
+      sfx.playPop();
+      setSubtitle(`${fruitMeta.addedText} agregada a tu vaso.`);
+    } else {
+      g.limeBiteAnim = 1;
+      sfx.playPop();
+      setSubtitle(`✨ Exprimiste un toque fresco de ${fruitMeta.label.toLowerCase()} en tu vaso.`);
+    }
+
+    for (let i = 0; i < 7; i++) {
+      state.sparkles.push({
+        x: g.x + (state.drinkType === 'tequila' ? -g.topW * 0.42 : g.topW * 0.36),
+        y: g.y - g.height,
+        vx: (Math.random() - 0.5) * 3.2,
+        vy: -1.5 - Math.random() * 2.2,
+        life: 1,
+        color: fruitMeta.sparkle
+      });
+    }
+    state.syncDirty = true;
+    updateHUD();
+  }
+
+  if (btnQuickFruit) {
+    btnQuickFruit.addEventListener('click', triggerQuickFruitAction);
   }
 
   btnTiltGlass.addEventListener('click', () => {
@@ -2905,7 +3282,7 @@
       btnVesselMode.classList.add('active');
       setSubtitle('✂️ ¡Modo Viajero! Agarrá el encendedor azul en la punta izquierda de la mesa para quemar el borde.');
     } else {
-      btnVesselMode.textContent = '🧴 Modo Viajero';
+      btnVesselMode.textContent = '🧴 Viajero';
       btnVesselMode.classList.remove('active');
       setSubtitle('🥃 Vaso de vidrio listo en la barra.');
     }
@@ -2929,36 +3306,12 @@
     updateHUD();
   });
 
-  btnQuickLime.addEventListener('click', () => {
-    if (state.drinkType !== 'tequila') return;
-    const g = state.glass;
-    if (!g.hasLime) {
-      g.hasLime = true;
-      sfx.playPop();
-      setSubtitle('🍋‍🟩 ¡Limón listo en el borde del vasito!');
-    } else {
-      g.limeBiteAnim = 1;
-      sfx.playPop();
-      for (let i = 0; i < 7; i++) {
-        state.sparkles.push({
-          x: g.x - g.topW * 0.42,
-          y: g.y - g.height,
-          vx: (Math.random() - 0.5) * 3.2,
-          vy: -1.5 - Math.random() * 2.2,
-          life: 1,
-          color: '#b9f668'
-        });
-      }
-      setSubtitle('😖🍋‍🟩 ¡Ufff qué ácido ese mordiscón de limón!');
-    }
-    state.syncDirty = true;
-    updateHUD();
-  });
+  btnQuickLime.addEventListener('click', triggerQuickFruitAction);
 
   btnSoundToggle.addEventListener('click', () => {
     sfx.enabled = !sfx.enabled;
     btnSoundToggle.classList.toggle('active', sfx.enabled);
-    btnSoundToggle.textContent = sfx.enabled ? '🔊 Sonidos' : '🔇 Silencio';
+    btnSoundToggle.textContent = sfx.enabled ? '🔊' : '🔇';
     if (!sfx.enabled) sfx.setPouring(null);
   });
 
@@ -3014,18 +3367,21 @@
   btnDrink.addEventListener('click', () => {
     unlockRoomAudioOnGesture();
     const g = state.glass;
+    const meta = getDrinkMeta(state.drinkType);
 
     if (state.drinkType === 'tequila') {
       if (g.tequila < 0.08) return;
       const amount = g.tequila;
       sfx.playDrink();
       g.drinkingAnim = 1;
-      const hadFullRitual = g.hasSalt && g.hasLime;
+      const hadFullRitual = g.hasSalt && (g.hasLime || g.hasGarnish);
       g.tequila = 0;
       g.hasSalt = false;
-      if (g.hasLime) {
+      if (g.hasLime || g.hasGarnish) {
         g.limeBiteAnim = 1;
         g.hasLime = false;
+        g.hasGarnish = false;
+        saveDrinkSlotState('tequila');
       }
       addAlcoholToBlood(0.32 + amount * 0.16);
       sloshWaves(1.1);
@@ -3033,7 +3389,7 @@
 
       if (hadFullRitual) {
         greetingTitle.textContent = '¡Arriba!';
-        setSubtitle('🧂🥃🍋‍🟩 ¡Sal, shot de Tequila al fondo blanco y limón! Sube el alcoholímetro.');
+        setSubtitle('🧂🥃🍋‍🟩 ¡Sal, shot de Tequila al fondo blanco y lima! Sube el alcoholímetro.');
       } else {
         greetingTitle.textContent = '¡Fuerte!';
         setSubtitle('🔥 ¡Fondo blanco de Tequila puro a lo guapo!');
@@ -3043,7 +3399,48 @@
     }
 
     if (state.needsMoreIce) {
-      setSubtitle('🧊 ¡Se derritió todo el hielo! Agregá hielo nuevo de la hielera para seguir tomando.');
+      setSubtitle('🧊 ¡Se derritió todo el hielo! Tocá "+Hielo" o arrastrá de la hielera para seguir.');
+      updateHUD();
+      return;
+    }
+
+    // ---------- Agua Mineral Fresca (0% alcohol, hidrata y baja suavemente el mareo) ----------
+    if (state.drinkType === 'agua') {
+      const totalWater = g.primaryFill + g.mixerFill;
+      if (totalWater < 0.05) return;
+      sfx.playDrink();
+      g.drinkingAnim = 1;
+      const consumedWater = totalWater < 0.3 ? totalWater : totalWater * 0.45;
+      const factor = totalWater < 0.3 ? 0 : 0.55;
+      g.primaryFill *= factor;
+      g.mixerFill *= factor;
+      if (g.primaryFill + g.mixerFill < 0.04) {
+        g.primaryFill = 0;
+        g.mixerFill = 0;
+      }
+      saveDrinkSlotState('agua');
+
+      if (state.bac > 0 && consumedWater >= 0.1) {
+        state.bac = Math.max(0, state.bac - consumedWater * 0.14);
+        sessionStorage.setItem('brindis_bac', state.bac.toFixed(3));
+        updateBacUI();
+        socket.emit('player:syncBac', { bac: state.bac });
+        sfx.playWaterRefresh();
+      }
+
+      if (getMyIceCount() > 0) {
+        applyIceSipConsumptionRule(g.primaryFill + g.mixerFill);
+      }
+      if (!state.needsMoreIce) {
+        greetingTitle.textContent = '¡Hidratado!';
+        setSubtitle(
+          state.bac > 0
+            ? `💧 Agua mineral bien fresca: hidrata y baja un poquito el alcohol (${state.bac.toFixed(2)} g/L).`
+            : '💧 Agua mineral helada (0% alcohol).'
+        );
+      }
+      sloshWaves(1.2);
+      state.syncDirty = true;
       updateHUD();
       return;
     }
@@ -3100,6 +3497,45 @@
         if (!state.needsMoreIce) {
           greetingTitle.textContent = '¡Pura vitamina!';
           setSubtitle('🍊 Tomaste Jugo de Naranja solo (0% alcohol, el alcoholímetro no sube).');
+        }
+      }
+      sloshWaves(1.3);
+      state.syncDirty = true;
+      updateHUD();
+      return;
+    }
+
+    // ---------- Gancia, Mojito, Aperol Spritz y Vodka con Naranja ----------
+    if (['gancia', 'mojito', 'aperol', 'destornillador'].includes(state.drinkType)) {
+      const total = g.primaryFill + g.mixerFill;
+      if (total < 0.05) return;
+      const prevPrimary = g.primaryFill;
+      const isProseccoMixer = state.drinkType === 'aperol';
+      const prevMixer = g.mixerFill;
+
+      sfx.playDrink();
+      g.drinkingAnim = 1;
+      const factor = total < 0.28 ? 0 : 0.6;
+      g.primaryFill *= factor;
+      g.mixerFill *= factor;
+      if (g.primaryFill + g.mixerFill < 0.04) {
+        g.primaryFill = 0;
+        g.mixerFill = 0;
+      }
+      saveDrinkSlotState(state.drinkType);
+
+      const consumedPrimary = Math.max(0, prevPrimary - g.primaryFill);
+      const consumedProsecco = isProseccoMixer ? Math.max(0, prevMixer - g.mixerFill) : 0;
+      const alcoholGain = consumedPrimary * (meta.abvFactor || 2.0) + consumedProsecco * 1.15;
+
+      if (alcoholGain > 0.003) {
+        addAlcoholToBlood(alcoholGain);
+        applyIceSipConsumptionRule(g.primaryFill + g.mixerFill);
+      } else {
+        applyIceSipConsumptionRule(g.primaryFill + g.mixerFill);
+        if (!state.needsMoreIce) {
+          greetingTitle.textContent = '¡Sin alcohol!';
+          setSubtitle('🫧 Tomaste solo bebida sin alcohol (el alcoholímetro no se mueve).');
         }
       }
       sloshWaves(1.3);
@@ -3176,6 +3612,10 @@
     g.tonic = 0;
     g.campari = 0;
     g.orange = 0;
+    g.primaryFill = 0;
+    g.mixerFill = 0;
+    g.hasGarnish = false;
+    g.byDrink = {};
     state.drinksSinceNewIce = 0;
     state.needsMoreIce = false;
     state.meltingAllIce = false;
@@ -3268,10 +3708,7 @@
       rb.y += (rb.targetY - rb.y) * lerp;
       rb.angle += (rb.targetAngle - rb.angle) * 0.22;
 
-      if (
-        rb.pouring &&
-        ['fernet', 'coca', 'tequila', 'gin', 'tonic', 'campari', 'orange'].includes(rb.tool)
-      ) {
+      if (rb.pouring && TOOL_HOMES[rb.tool] && !['lighter', 'salt'].includes(rb.tool)) {
         const h = TOOL_HOMES[rb.tool].h;
         const pivotY = rb.y - h * 0.52;
         const ly = -h * 0.52;
@@ -3424,22 +3861,34 @@
     for (let i = state.looseLimes.length - 1; i >= 0; i--) {
       const lw = state.looseLimes[i];
       const isHeld = p.dragging && p.dragging.kind === 'lime' && p.dragging.ref === lw;
-      if (isHeld) continue;
-
-      lw.vy += 0.4;
-      lw.x += lw.vx;
-      lw.y += lw.vy;
-
       const loc = worldToGlassLocal(lw.x, lw.y);
-      if (state.drinkType === 'tequila' && Math.abs(loc.lx) < g.topW * 0.85 && Math.abs(loc.ly + g.height * 0.5) < 24) {
-        g.hasLime = true;
+      const fruitMeta = getDrinkFruitMeta(state.drinkType);
+
+      // Si suelta o acerca la fruta al borde / boca de cualquier vaso o copa que lleve fruta, la engancha
+      if (
+        !isHeld &&
+        fruitMeta &&
+        Math.abs(loc.lx) < Math.max(32, g.topW * 0.75) &&
+        loc.ly > -g.height * 0.68 &&
+        loc.ly < g.height * 0.25
+      ) {
+        g.hasGarnish = true;
+        if (state.drinkType === 'tequila') g.hasLime = true;
+        saveDrinkSlotState(state.drinkType);
+        g.limeBiteAnim = 0.7;
         sfx.playPop();
-        setSubtitle('🍋‍🟩 ¡Limón calzado en el borde del vasito!');
+        setSubtitle(`${fruitMeta.addedText} lista en tu vaso.`);
         state.syncDirty = true;
         updateHUD();
         state.looseLimes.splice(i, 1);
         continue;
       }
+
+      if (isHeld) continue;
+
+      lw.vy += 0.4;
+      lw.x += lw.vx;
+      lw.y += lw.vy;
 
       if (lw.y > LEDGE_Y) {
         state.looseLimes.splice(i, 1);
@@ -3530,6 +3979,7 @@
           : glassWidthAtLocalY(loc.ly) * 0.48;
 
       if (Math.abs(loc.lx) < catchHalfW && loc.ly > -g.height * 0.58 && loc.ly >= surfaceLocalY) {
+        const drinkBottles = getActiveBottleKeysForDrink(state.drinkType);
         if (d.kind === 'tequila' && state.drinkType === 'tequila') {
           if (g.tequila < 0.94) g.tequila = Math.min(0.94, g.tequila + 0.0075);
         } else if (state.drinkType === 'gintonic') {
@@ -3551,6 +4001,27 @@
           if (g.campari + g.orange < 0.96) {
             if (d.kind === 'campari') g.campari += 0.0024;
             else if (d.kind === 'orange') g.orange += 0.0024;
+          }
+        } else if (['agua', 'gancia', 'mojito', 'aperol', 'destornillador'].includes(state.drinkType)) {
+          if (g.primaryFill + g.mixerFill < 0.96) {
+            if (d.kind === drinkBottles[0]) {
+              g.primaryFill += state.drinkType === 'agua' ? 0.0028 : 0.0024;
+            } else if (drinkBottles[1] && d.kind === drinkBottles[1]) {
+              g.mixerFill += 0.0024;
+            }
+            saveDrinkSlotState(state.drinkType);
+            if (
+              ['sprite', 'soda', 'prosecco', 'water'].includes(d.kind) &&
+              state.foamBubbles.length < 52 &&
+              Math.random() < (d.kind === 'water' ? 0.22 : 0.58)
+            ) {
+              state.foamBubbles.push({
+                lx: loc.lx + (Math.random() - 0.5) * 20,
+                ly: Math.min(g.height * 0.4, surfaceLocalY + 18 + Math.random() * 40),
+                r: 1.1 + Math.random() * 1.8,
+                speed: 0.6 + Math.random() * 0.85
+              });
+            }
           }
         } else if (state.drinkType === 'fernet') {
           const tilted = Math.abs(g.angle) > 0.2;
@@ -3607,8 +4078,11 @@
       }
     }
 
-    // Burbujeo continuo sutil de la tónica en Gin Tonic
-    if (state.drinkType === 'gintonic' && g.tonic > 0.08 && state.foamBubbles.length < 36 && Math.random() < 0.25) {
+    // Burbujeo continuo sutil en bebidas gasificadas (Gin Tonic, Gancia+Sprite, Mojito+Soda, Aperol+Prosecco)
+    const hasFizzyMixer =
+      (state.drinkType === 'gintonic' && g.tonic > 0.08) ||
+      (['gancia', 'mojito', 'aperol'].includes(state.drinkType) && g.mixerFill > 0.08);
+    if (hasFizzyMixer && state.foamBubbles.length < 36 && Math.random() < 0.25) {
       state.foamBubbles.push({
         lx: (Math.random() - 0.5) * g.bottomW * 0.7,
         ly: g.height * 0.42,
@@ -3848,6 +4322,9 @@
         tonic: g.tonic,
         campari: g.campari,
         orange: g.orange,
+        primaryFill: g.primaryFill,
+        mixerFill: g.mixerFill,
+        hasGarnish: g.hasGarnish,
         bac: state.bac
       });
     }
@@ -3931,7 +4408,57 @@
     ctx.restore();
   }
 
-  function drawLimeWedge(x, y, rot = 0, scale = 1, isOrange = false) {
+  function drawMintSprig(x, y, rot = 0, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(scale, scale);
+    [
+      { ang: -0.45, len: 13 },
+      { ang: 0.35, len: 12 },
+      { ang: -0.05, len: 15 }
+    ].forEach((lf) => {
+      ctx.save();
+      ctx.rotate(lf.ang);
+      ctx.beginPath();
+      ctx.ellipse(0, -lf.len * 0.55, 5.2, lf.len * 0.55, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#2ecc71';
+      ctx.fill();
+      ctx.strokeStyle = '#1e8449';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  function drawCucumberWheel(x, y, rot = 0, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(scale, scale);
+    ctx.beginPath();
+    ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#267339';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#d4f5c7';
+    ctx.fill();
+    ctx.fillStyle = 'rgba(120, 190, 110, 0.55)';
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * 4.5, Math.sin(a) * 4.5, 2.2, 1.1, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawFruitPiece(x, y, rot = 0, scale = 1, fruitKey = 'lime') {
+    const fm = FRUIT_META[fruitKey] || FRUIT_META.lime;
+    if (fm.hasCucumber) {
+      drawCucumberWheel(x - 5 * scale, y, rot * 0.7, scale * 0.9);
+    }
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
@@ -3940,16 +4467,16 @@
     ctx.beginPath();
     ctx.arc(0, 0, 15, 0, Math.PI);
     ctx.closePath();
-    ctx.fillStyle = isOrange ? '#e06d1b' : '#3ca638';
+    ctx.fillStyle = fm.outer;
     ctx.fill();
 
     ctx.beginPath();
     ctx.arc(0, 0, 12, 0.06, Math.PI - 0.06);
     ctx.closePath();
-    ctx.fillStyle = isOrange ? '#ffb347' : '#a8e85f';
+    ctx.fillStyle = fm.inner;
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(255, 255, 240, 0.7)';
+    ctx.strokeStyle = 'rgba(255, 255, 240, 0.72)';
     ctx.lineWidth = 1;
     [0.7, 1.57, 2.4].forEach((ang) => {
       ctx.beginPath();
@@ -3959,6 +4486,14 @@
     });
 
     ctx.restore();
+
+    if (fm.hasMint) {
+      drawMintSprig(x + 7 * scale, y - 4 * scale, rot + 0.2, scale * 0.85);
+    }
+  }
+
+  function drawLimeWedge(x, y, rot = 0, scale = 1, isOrange = false) {
+    drawFruitPiece(x, y, rot, scale, isOrange ? 'orange' : 'lime');
   }
 
   function drawSaltRim(topW, topY) {
@@ -4014,27 +4549,28 @@
     }
   }
 
-  function drawLimePlate() {
+  function drawFruitPlate(fruitKey = 'lime') {
+    const fm = FRUIT_META[fruitKey] || FRUIT_META.lime;
     const lp = state.limePlate;
     ctx.save();
     ctx.translate(lp.x, lp.y);
 
     ctx.beginPath();
-    ctx.ellipse(0, -3, 42, 8, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#45433c';
+    ctx.ellipse(0, -3, 46, 9, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#47423a';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = 1.3;
     ctx.stroke();
 
-    drawLimeWedge(-14, -12, -0.25, 0.92);
-    drawLimeWedge(12, -12, 0.22, 0.92);
-    drawLimeWedge(0, -18, -0.05, 0.95);
+    drawFruitPiece(-15, -12, -0.25, 0.9, fruitKey);
+    drawFruitPiece(13, -12, 0.22, 0.9, fruitKey);
+    drawFruitPiece(0, -19, -0.05, 0.94, fruitKey);
 
-    ctx.fillStyle = '#cfe8b0';
-    ctx.font = '600 9.5px Inter, sans-serif';
+    ctx.fillStyle = fm.inner;
+    ctx.font = '700 9.5px Inter, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('LIMÓN', 0, -36);
+    ctx.fillText(fm.label, 0, -38);
 
     ctx.restore();
   }
@@ -4057,10 +4593,48 @@
 
   function fillCocktailLiquidGradient(ctxTarget, drinkType, data, surfaceY, botY) {
     const lGrad = ctxTarget.createLinearGradient(0, surfaceY, 0, botY);
+    if (drinkType === 'agua') {
+      lGrad.addColorStop(0, 'rgba(220, 248, 255, 0.42)');
+      lGrad.addColorStop(0.55, 'rgba(176, 232, 252, 0.5)');
+      lGrad.addColorStop(1, 'rgba(135, 208, 245, 0.58)');
+      return lGrad;
+    }
     if (drinkType === 'gintonic') {
       lGrad.addColorStop(0, 'rgba(218, 246, 255, 0.52)');
       lGrad.addColorStop(0.6, 'rgba(176, 228, 248, 0.62)');
       lGrad.addColorStop(1, 'rgba(130, 204, 238, 0.72)');
+      return lGrad;
+    }
+    if (drinkType === 'gancia') {
+      lGrad.addColorStop(0, 'rgba(248, 245, 198, 0.62)');
+      lGrad.addColorStop(0.6, 'rgba(232, 218, 138, 0.74)');
+      lGrad.addColorStop(1, 'rgba(205, 182, 92, 0.84)');
+      return lGrad;
+    }
+    if (drinkType === 'mojito') {
+      lGrad.addColorStop(0, 'rgba(224, 252, 220, 0.56)');
+      lGrad.addColorStop(0.6, 'rgba(182, 236, 178, 0.68)');
+      lGrad.addColorStop(1, 'rgba(132, 208, 136, 0.78)');
+      return lGrad;
+    }
+    if (drinkType === 'aperol') {
+      const parts = getDrinkFillParts(data, 'aperol');
+      const total = Math.max(0.001, parts.primary + parts.mixer);
+      const apRatio = parts.primary / total;
+      if (apRatio < 0.08) {
+        lGrad.addColorStop(0, 'rgba(252, 242, 190, 0.68)');
+        lGrad.addColorStop(1, 'rgba(235, 212, 132, 0.8)');
+      } else {
+        lGrad.addColorStop(0, 'rgba(255, 148, 42, 0.86)');
+        lGrad.addColorStop(0.55, 'rgba(244, 92, 24, 0.91)');
+        lGrad.addColorStop(1, 'rgba(212, 52, 16, 0.95)');
+      }
+      return lGrad;
+    }
+    if (drinkType === 'destornillador') {
+      lGrad.addColorStop(0, 'rgba(255, 202, 68, 0.88)');
+      lGrad.addColorStop(0.6, 'rgba(248, 158, 34, 0.93)');
+      lGrad.addColorStop(1, 'rgba(226, 118, 16, 0.96)');
       return lGrad;
     }
     if (drinkType === 'campari') {
@@ -4131,7 +4705,7 @@
         ctx.quadraticCurveTo(0, botY + 3, botW * 0.5, botY - 10);
         ctx.bezierCurveTo(botW * 0.55, 20, topW * 0.52, -15, topW * 0.5, topY);
       } else {
-        const cr = isTequila ? 4 : pDrink === 'gintonic' ? 14 : 7;
+        const cr = isTequila ? 4 : pDrink === 'gintonic' || pDrink === 'aperol' ? 14 : 7;
         ctx.moveTo(-topW * 0.5, topY);
         ctx.lineTo(-botW * 0.5, botY - cr);
         ctx.quadraticCurveTo(-botW * 0.5, botY, -botW * 0.5 + cr, botY);
@@ -4193,10 +4767,13 @@
     ctx.lineWidth = isTequila ? 1.8 : 2;
     ctx.stroke();
 
+    const peerFruit = getDrinkFruitMeta(pDrink);
+    const peerHasFruit = Boolean(peer.hasGarnish || peer.hasLime);
     if (isTequila && peer.hasSalt) drawSaltRim(topW, topY);
-    if (isTequila && peer.hasLime) drawLimeWedge(-topW * 0.48, topY - 1, -0.5, 0.56);
-    if (pDrink === 'gintonic') drawLimeWedge(topW * 0.44, topY + 2, 0.4, 0.68, false);
-    if (pDrink === 'campari') drawLimeWedge(topW * 0.44, topY + 2, 0.4, 0.68, true);
+    if (isTequila && peerHasFruit) drawFruitPiece(-topW * 0.48, topY - 1, -0.5, 0.56, 'lime');
+    else if (!isTequila && peerFruit && peerHasFruit) {
+      drawFruitPiece(topW * 0.44, topY + 2, 0.4, 0.68, peerFruit.key);
+    }
 
     drawMaskingTapeLabel(peer.name, false, isTequila, Boolean(peer.isVip));
     ctx.restore();
@@ -4318,7 +4895,8 @@
 
     ctx.beginPath();
     if (isTequila || state.drinkType !== 'fernet' || state.vesselMode === 'glass') {
-      const cr = isTequila ? 4 : state.drinkType === 'gintonic' ? 15 : 7;
+      const cr =
+        isTequila ? 4 : state.drinkType === 'gintonic' || state.drinkType === 'aperol' ? 15 : 7;
       ctx.moveTo(-topHalf, topY);
       ctx.lineTo(-botHalf, botY - cr);
       ctx.quadraticCurveTo(-botHalf, botY, -botHalf + cr, botY);
@@ -4436,17 +5014,21 @@
         ctx.fillStyle = fillCocktailLiquidGradient(ctx, state.drinkType, g, surfaceY, botY);
         ctx.fill();
 
-        // Rodaja botánica sumergida en Gin Tonic o Campari
-        if (state.drinkType === 'gintonic' && totalFill > 0.25) {
-          drawLimeWedge(14, Math.min(botY - 26, surfaceY + 24), 0.35 + Math.sin(now * 0.002) * 0.08, 0.85, false);
-        } else if (state.drinkType === 'campari' && totalFill > 0.25) {
-          drawLimeWedge(-14, Math.min(botY - 26, surfaceY + 22), -0.3 + Math.sin(now * 0.002) * 0.08, 0.88, true);
+        // Fruta / menta / pepino sumergido dentro del trago cuando el jugador agregó guarnición
+        const myFruit = getDrinkFruitMeta(state.drinkType);
+        if (myFruit && g.hasGarnish && totalFill > 0.24) {
+          drawFruitPiece(
+            12,
+            Math.min(botY - 26, surfaceY + 24),
+            0.32 + Math.sin(now * 0.002) * 0.08,
+            0.84,
+            myFruit.key
+          );
         }
 
-        ctx.fillStyle =
-          state.drinkType === 'gintonic'
-            ? 'rgba(235, 252, 255, 0.68)'
-            : 'rgba(245, 215, 175, 0.42)';
+        ctx.fillStyle = ['gintonic', 'agua', 'gancia', 'mojito', 'aperol'].includes(state.drinkType)
+          ? 'rgba(235, 252, 255, 0.68)'
+          : 'rgba(245, 215, 175, 0.42)';
         state.foamBubbles.forEach((fb) => {
           ctx.beginPath();
           ctx.arc(fb.lx, fb.ly, fb.r, 0, Math.PI * 2);
@@ -4544,13 +5126,14 @@
     ctx.lineCap = 'round';
     ctx.stroke();
 
+    const activeFruit = getDrinkFruitMeta(state.drinkType);
+    const squeezeScale = 1 - Math.sin(g.limeBiteAnim * Math.PI) * 0.26;
     if (isTequila && g.hasSalt) drawSaltRim(g.topW, topY);
-    if (isTequila && g.hasLime) {
-      const squeezeScale = 1 - Math.sin(g.limeBiteAnim * Math.PI) * 0.28;
-      drawLimeWedge(-g.topW * 0.48, topY - 1, -0.5, 0.58 * squeezeScale);
+    if (isTequila && (g.hasLime || g.hasGarnish)) {
+      drawFruitPiece(-g.topW * 0.48, topY - 1, -0.5, 0.58 * squeezeScale, 'lime');
+    } else if (!isTequila && activeFruit && g.hasGarnish) {
+      drawFruitPiece(g.topW * 0.45, topY + 2, 0.42, 0.74 * squeezeScale, activeFruit.key);
     }
-    if (state.drinkType === 'gintonic') drawLimeWedge(g.topW * 0.46, topY + 2, 0.42, 0.74, false);
-    if (state.drinkType === 'campari') drawLimeWedge(g.topW * 0.46, topY + 2, 0.42, 0.74, true);
 
     drawMaskingTapeLabel(state.myName, true, isTequila, state.isVip);
 
@@ -4653,6 +5236,42 @@
   }
 
   const VIP_BOTTLE_THEMES = {
+    water: {
+      c0: 'rgba(175, 226, 250, 0.62)',
+      c1: 'rgba(232, 250, 255, 0.82)',
+      c2: 'rgba(146, 206, 238, 0.68)',
+      cap: '#2980b9',
+      labelBg: '#e8f7ff',
+      labelBorder: '#3498db',
+      title: 'AGUA',
+      sub: 'MINERAL',
+      titleColor: '#0f4c75',
+      subColor: '#2980b9'
+    },
+    gancia: {
+      c0: 'rgba(24, 68, 34, 0.92)',
+      c1: 'rgba(46, 118, 58, 0.94)',
+      c2: 'rgba(18, 52, 26, 0.94)',
+      cap: '#d4af37',
+      labelBg: '#fdf8e8',
+      labelBorder: '#c0392b',
+      title: 'GANCIA',
+      sub: 'AMERICANO',
+      titleColor: '#a92219',
+      subColor: '#2c5e3b'
+    },
+    sprite: {
+      c0: 'rgba(16, 118, 56, 0.88)',
+      c1: 'rgba(42, 184, 92, 0.92)',
+      c2: 'rgba(12, 96, 44, 0.9)',
+      cap: '#f1c40f',
+      labelBg: '#0b8a42',
+      labelBorder: '#f1c40f',
+      title: 'SPRITE',
+      sub: 'LIMA LIMÓN',
+      titleColor: '#ffffff',
+      subColor: '#ffeaa7'
+    },
     gin: {
       c0: 'rgba(18, 88, 138, 0.9)',
       c1: 'rgba(56, 168, 224, 0.92)',
@@ -4700,6 +5319,66 @@
       sub: 'EXPRIMIDO',
       titleColor: '#c95908',
       subColor: '#2e7d32'
+    },
+    rum: {
+      c0: 'rgba(210, 222, 228, 0.65)',
+      c1: 'rgba(246, 252, 255, 0.82)',
+      c2: 'rgba(186, 202, 212, 0.68)',
+      cap: '#b03a2e',
+      labelBg: '#fffaf0',
+      labelBorder: '#c0392b',
+      title: 'RON',
+      sub: 'HABANA',
+      titleColor: '#8e1b12',
+      subColor: '#b7950b'
+    },
+    soda: {
+      c0: 'rgba(42, 128, 198, 0.72)',
+      c1: 'rgba(116, 196, 248, 0.84)',
+      c2: 'rgba(28, 104, 172, 0.76)',
+      cap: '#ecf0f1',
+      labelBg: '#eef8ff',
+      labelBorder: '#2980b9',
+      title: 'SODA',
+      sub: 'SIFÓN',
+      titleColor: '#154360',
+      subColor: '#2980b9'
+    },
+    aperol: {
+      c0: 'rgba(204, 62, 12, 0.93)',
+      c1: 'rgba(255, 112, 32, 0.96)',
+      c2: 'rgba(182, 48, 8, 0.94)',
+      cap: '#1f3a60',
+      labelBg: '#fff7eb',
+      labelBorder: '#e65100',
+      title: 'APEROL',
+      sub: '1919',
+      titleColor: '#d84315',
+      subColor: '#1f3a60'
+    },
+    prosecco: {
+      c0: 'rgba(20, 52, 28, 0.94)',
+      c1: 'rgba(42, 92, 50, 0.95)',
+      c2: 'rgba(14, 38, 20, 0.95)',
+      cap: '#d4af37',
+      labelBg: '#f9f3e3',
+      labelBorder: '#c5a03f',
+      title: 'PROSECCO',
+      sub: 'SPUMANTE',
+      titleColor: '#2c2416',
+      subColor: '#9a7b2c'
+    },
+    vodka: {
+      c0: 'rgba(205, 224, 238, 0.62)',
+      c1: 'rgba(244, 250, 255, 0.84)',
+      c2: 'rgba(182, 206, 226, 0.66)',
+      cap: '#1b4f72',
+      labelBg: '#f4f9ff',
+      labelBorder: '#2e86c1',
+      title: 'VODKA',
+      sub: 'HELADO',
+      titleColor: '#154360',
+      subColor: '#2e86c1'
     }
   };
 
@@ -4928,13 +5607,21 @@
   }
 
   const STREAM_COLORS = {
+    water: 'rgba(204, 242, 255, 0.85)',
     tequila: '#e8c468',
     fernet: '#3a1808',
     coca: '#65210e',
+    gancia: 'rgba(240, 224, 150, 0.88)',
+    sprite: 'rgba(232, 255, 242, 0.85)',
     gin: 'rgba(195, 240, 255, 0.85)',
     tonic: 'rgba(235, 252, 255, 0.85)',
     campari: '#cf192b',
-    orange: '#ffa424'
+    orange: '#ffa424',
+    rum: 'rgba(238, 248, 252, 0.86)',
+    soda: 'rgba(212, 246, 255, 0.86)',
+    aperol: '#ff5e1a',
+    prosecco: 'rgba(250, 232, 162, 0.88)',
+    vodka: 'rgba(228, 244, 255, 0.86)'
   };
 
   function drawStreamsAndDrips() {
@@ -4986,27 +5673,51 @@
   }
 
   function drawSceneContents(now) {
-    const shadowGrad = ctx.createLinearGradient(0, LEDGE_Y - 5, 0, LEDGE_Y + 6);
+    // Superficie amplia de madera cálida de la mesa del bar para apoyar y mover vasos libremente
+    const woodGrad = ctx.createLinearGradient(0, TABLE_TOP_Y, 0, H);
+    woodGrad.addColorStop(0, 'rgba(42, 28, 19, 0.52)');
+    woodGrad.addColorStop(0.55, 'rgba(54, 35, 23, 0.78)');
+    woodGrad.addColorStop(0.88, 'rgba(38, 24, 16, 0.92)');
+    woodGrad.addColorStop(1, 'rgba(24, 15, 10, 0.97)');
+    ctx.fillStyle = woodGrad;
+    ctx.fillRect(0, TABLE_TOP_Y, W, H - TABLE_TOP_Y);
+
+    // Borde superior sutil de la barra de madera
+    ctx.beginPath();
+    ctx.moveTo(0, TABLE_TOP_Y);
+    ctx.lineTo(W, TABLE_TOP_Y);
+    ctx.strokeStyle = 'rgba(224, 177, 94, 0.16)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    const shadowGrad = ctx.createLinearGradient(0, LEDGE_Y - 5, 0, LEDGE_Y + 7);
     shadowGrad.addColorStop(0, 'rgba(0,0,0,0)');
-    shadowGrad.addColorStop(0.5, 'rgba(0,0,0,0.28)');
+    shadowGrad.addColorStop(0.5, 'rgba(0,0,0,0.32)');
     shadowGrad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = shadowGrad;
-    ctx.fillRect(16, LEDGE_Y - 5, W - 32, 10);
+    ctx.fillRect(14, LEDGE_Y - 5, W - 28, 12);
 
-    if (state.drinkType === 'tequila') {
-      drawLimePlate();
-      drawSaltShaker(state.saltShaker);
-    } else {
+    const meta = getDrinkMeta(state.drinkType);
+    const fruitMeta = getDrinkFruitMeta(state.drinkType);
+
+    if (meta.usesIce) {
       drawIceBucket();
       if (state.drinkType === 'fernet' && state.vesselMode === 'viajero') {
         drawLighter(state.lighter.x, state.lighter.y, state.lighter.lit);
       }
+    }
+    if (state.drinkType === 'tequila') {
+      drawSaltShaker(state.saltShaker);
+    }
+    if (fruitMeta) {
+      drawFruitPlate(fruitMeta.key);
     }
 
     const sortedPeers = Array.from(state.peers.values()).sort((a, b) => a.y - b.y);
     sortedPeers.forEach((peer) => drawPeerGlass(peer, now));
 
     for (const rb of state.remoteBottles.values()) {
+      if (!TOOL_HOMES[rb.tool]) continue;
       ctx.save();
       ctx.globalAlpha = 0.88;
       const tempObj = {
@@ -5029,7 +5740,9 @@
       if (!c.inGlass) drawRoundedCube(c.x, c.y, c.size, c.rot, c.alpha);
     });
 
-    state.looseLimes.forEach((lw) => drawLimeWedge(lw.x, lw.y, lw.rot, 0.72));
+    state.looseLimes.forEach((lw) =>
+      drawFruitPiece(lw.x, lw.y, lw.rot, 0.78, lw.fruitKey || (fruitMeta ? fruitMeta.key : 'lime'))
+    );
 
     const activeBottleKeys = getActiveBottleKeysForDrink(state.drinkType);
     const heldBottle =

@@ -339,11 +339,16 @@
     </div>
   </div>
 
-  <!-- Barra superior agrupada y clara -->
+  <!-- Barra superior estilo App moderna y compacta -->
   <header class="topbar">
     <div class="topbar-left">
-      <span class="brand-name">Brindis</span>
-      <span id="roomPill" class="badge-room" title="Sala actual y personas conectadas">🌐 Sala: comunitaria-1 (1/10)</span>
+      <div class="brand-cluster">
+        <span class="brand-name">🥂 Brindis</span>
+        <span class="jay-subtle-greeting">✨ Jay les desea felices fiestas</span>
+      </div>
+      <span id="roomPill" class="badge-room" title="Tocá para cambiar de sala">🌐 comunitaria-1 (1/10)</span>
+    </div>
+    <div class="topbar-right">
       <button
         id="btnOpenRoomModal"
         class="nav-btn nav-btn-accent"
@@ -362,8 +367,6 @@
       >
         🔗 Invitar
       </button>
-    </div>
-    <div class="topbar-right">
       <button
         id="btnOpenAuthModal"
         class="nav-btn hidden"
@@ -389,17 +392,16 @@
         aria-label="Activar o silenciar sonidos de barra"
         title="Activar o silenciar sonidos de barra"
       >
-        🔊 Sonidos
+        🔊
       </button>
     </div>
   </header>
 
   <main class="workspace">
     <section class="hero-stage" aria-label="Barra interactiva de tragos">
-      <!-- Saludo sutil + Chip directo para cambiar el nombre del vaso + Título -->
-      <div class="greeting-layer">
-        <span class="jay-subtle-greeting">✨ Jay les desea felices fiestas</span>
-
+      <!-- Barra superior de jugador: Nombre en el vaso + Selector de Trago + Alcoholímetro -->
+      <div class="player-control-bar">
+        <!-- 1. Nombre en tu vaso -->
         <div class="name-chip-area">
           <button
             id="btnNameChip"
@@ -407,9 +409,9 @@
             class="name-chip"
             title="Tocá acá para escribir o cambiar el nombre en la cinta de tu vaso"
           >
-            <span class="name-chip-prefix">🏷️ Tu vaso:</span>
+            <span class="name-chip-prefix">🏷️ Vaso:</span>
             <strong id="nameChipValue">Tu vaso</strong>
-            <span class="name-chip-edit">✏️ Cambiar nombre</span>
+            <span class="name-chip-edit">✏️ Cambiar</span>
           </button>
 
           <form id="inlineNameForm" class="inline-name-form hidden" autocomplete="off">
@@ -417,151 +419,168 @@
               id="inlineNameInput"
               type="text"
               maxlength="16"
-              placeholder="Escribí tu nombre (ej: Jay)"
+              placeholder="Tu nombre..."
               aria-label="Nombre escrito en tu vaso"
               autocomplete="off"
             />
-            <button type="submit" class="modal-btn primary-btn">Guardar</button>
+            <button type="submit" class="modal-btn primary-btn">OK</button>
             <button id="btnInlineNameCancel" type="button" class="modal-btn" title="Cancelar">✕</button>
           </form>
           <span id="inlineNameError" class="inline-name-error hidden" role="alert"></span>
         </div>
 
-        <h1 id="greetingTitle">Buenas, fiera</h1>
-        <p id="statusSubtitle" class="greeting-sub">
-          Arrastrá hielo, serví el Fernet y tirale Coca despacito mientras suena un buen tema en la sala.
-        </p>
-      </div>
+        <!-- 2. Selector desplegable de bebidas y agua -->
+        <div id="drinkDropdown" class="drink-dropdown">
+          <button
+            id="drinkDropdownBtn"
+            type="button"
+            class="drink-dropdown-btn"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+          >
+            <span class="dd-prefix">Trago:</span>
+            <span id="currentDrinkLabel" class="dd-value">🥃 Fernet con Coca</span>
+            <span class="dd-arrow" aria-hidden="true">▾</span>
+          </button>
+          <div id="drinkDropdownMenu" class="drink-dropdown-menu hidden" role="listbox" aria-label="Bebidas disponibles"></div>
+        </div>
 
-      <!-- Menú desplegable escalable de bebidas + Alcoholímetro con 1 Reset Gratis -->
-      <div class="drink-selector-wrap">
-        <div class="drink-and-bac-row">
-          <div id="drinkDropdown" class="drink-dropdown">
-            <button
-              id="drinkDropdownBtn"
-              type="button"
-              class="drink-dropdown-btn"
-              aria-haspopup="listbox"
-              aria-expanded="false"
-            >
-              <span class="dd-prefix">Trago:</span>
-              <span id="currentDrinkLabel" class="dd-value">🥃 Fernet con Coca</span>
-              <span class="dd-arrow" aria-hidden="true">▾</span>
-            </button>
-            <div id="drinkDropdownMenu" class="drink-dropdown-menu hidden" role="listbox" aria-label="Bebidas disponibles"></div>
-          </div>
-
-          <!-- Contador de Alcohol en Sangre (afecta el pulso al agarrar objetos y cómo escuchás la música) -->
-          <div id="bacCard" class="bac-card" aria-live="polite">
-            <div class="bac-main-col">
-              <div class="bac-top-line">
-                <span class="bac-label">🥴 Alcohol en sangre:</span>
-                <strong id="bacValueText" class="bac-value">0.00 g/L · Sobrio</strong>
-              </div>
-              <div class="bac-bar-track" aria-hidden="true">
-                <div id="bacMeterFill" class="bac-bar-fill"></div>
-              </div>
-              <span id="bacEffectHint" class="bac-hint">Pulso firme · Música nítida</span>
+        <!-- 3. Alcoholímetro compacto con 1 Reset Gratis -->
+        <div id="bacCard" class="bac-card" aria-live="polite">
+          <div class="bac-main-col">
+            <div class="bac-top-line">
+              <span class="bac-label">🥴 Alcohol:</span>
+              <strong id="bacValueText" class="bac-value">0.00 g/L · Sobrio</strong>
             </div>
-            <button
-              id="btnBacReset"
-              type="button"
-              class="bac-reset-btn"
-              title="Bajar alcohol en sangre a 0.00 g/L (1 reset gratuito incluido)"
-            >
-              💧 1 Reset Gratis
-            </button>
+            <div class="bac-bar-track" aria-hidden="true">
+              <div id="bacMeterFill" class="bac-bar-fill"></div>
+            </div>
+            <span id="bacEffectHint" class="bac-hint">Pulso firme · Música nítida</span>
           </div>
-        </div>
-
-        <!-- Guía rápida paso a paso según el trago elegido (se puede ocultar) -->
-        <div id="quickTips" class="quick-tips-strip" role="note">
-          <span id="quickTipsText" class="quick-tips-text">
-            1️⃣ Arrastrá hielo al vaso · 2️⃣ Levantá el Fernet (30%) · 3️⃣ Completá con Coca · 💡 Chocá tu vaso con otros para brindar
-          </span>
-          <button id="btnCloseQuickTips" type="button" class="quick-tips-close" title="Ocultar guía rápida" aria-label="Ocultar guía rápida">✕</button>
-        </div>
-
-        <div id="mixWarningBanner" class="mix-warning hidden" role="status">
-          ⚠️ Ten cuidado al mezclar bebidas
+          <button
+            id="btnBacReset"
+            type="button"
+            class="bac-reset-btn"
+            title="Bajar alcohol en sangre a 0.00 g/L (1 reset gratuito incluido)"
+          >
+            💧 1 Reset
+          </button>
         </div>
       </div>
 
-      <!-- Escenario Canvas + Panel de botones grandes e intuitivos debajo -->
+      <!-- Escenario amplio para mover vasos libremente + HUD flotante + Dock estilo App -->
       <div class="stage-and-bar">
-        <canvas id="fernetCanvas" width="840" height="340"></canvas>
+        <div class="canvas-stage-frame">
+          <!-- HUD superior flotante sobre el escenario (no quita espacio de mesa) -->
+          <div class="stage-overlay-top">
+            <div class="stage-toast-pill">
+              <strong id="greetingTitle" class="stage-greeting-tag">Buenas, fiera</strong>
+              <span class="dot-sep">·</span>
+              <span id="statusSubtitle" class="stage-sub-text">
+                Arrastrá hielo o botellas en la mesa, o usá los botones rápidos abajo.
+              </span>
+            </div>
+            <div id="mixWarningBanner" class="mix-warning hidden" role="status">
+              ⚠️ Ten cuidado al mezclar bebidas
+            </div>
+          </div>
 
+          <canvas id="fernetCanvas" width="1040" height="480"></canvas>
+        </div>
+
+        <!-- Panel inferior estilo aplicación móvil: estado + botones ordenados y cómodos para pulgar -->
         <div class="bar-ledge-card">
-          <!-- Medidor y veredicto actual bien visible -->
           <div class="status-strip">
             <div class="ratio-pill">
               <span id="ratioNumbers">🧊 0 hielos · Vaso vacío</span>
               <span class="dot-sep">·</span>
-              <span id="verdictText">Arrastrá unos rolitos de la hielera...</span>
+              <span id="verdictText">Agregá hielo para empezar...</span>
             </div>
             <span id="floatingQuote" class="leo-quote">«¡Ay amor! Qué lindo momento para brindar...»</span>
           </div>
 
-          <!-- Botonera principal agrupada con jerarquía visual clara -->
-          <div class="action-dock">
-            <div class="dock-group dock-group-main">
-              <span class="dock-group-label">Acciones</span>
-              <div class="dock-group-btns">
-                <button id="btnDrink" class="dock-btn dock-btn-primary" type="button" disabled>
-                  🥃 Tomar trago
-                </button>
+          <!-- Guía rápida paso a paso (ocultable) -->
+          <div id="quickTips" class="quick-tips-strip" role="note">
+            <span id="quickTipsText" class="quick-tips-text">
+              1️⃣ Poné hielo · 2️⃣ Serví la bebida · 3️⃣ Sumá fruta si lleva · 💡 Mové tu vaso por toda la mesa y chocalo para brindar
+            </span>
+            <button id="btnCloseQuickTips" type="button" class="quick-tips-close" title="Ocultar guía rápida" aria-label="Ocultar guía rápida">✕</button>
+          </div>
 
-                <button id="btnToast" class="dock-btn dock-btn-gold" type="button">
-                  🥂 ¡Brindar!
-                </button>
-              </div>
+          <!-- Dock de botones ordenado estilo App (Acciones principales grandes + Herramientas contextuales) -->
+          <div class="app-dock">
+            <div class="app-dock-primary">
+              <button id="btnDrink" class="dock-btn dock-btn-primary" type="button" disabled>
+                🥃 Tomar trago
+              </button>
+
+              <button id="btnToast" class="dock-btn dock-btn-gold" type="button">
+                🥂 ¡Brindar!
+              </button>
             </div>
 
-            <div class="dock-group dock-group-tools">
-              <span class="dock-group-label">Preparación</span>
-              <div class="dock-group-btns">
-                <!-- Controles propios del Fernet -->
-                <button
-                  id="btnTiltGlass"
-                  class="dock-btn fernet-only-btn"
-                  type="button"
-                  title="Incliná tu vaso a 45° para que no rebalse la espuma al servir Coca"
-                >
-                  📐 Inclinar 45°
-                </button>
+            <div class="app-dock-tools">
+              <!-- Botón rápido de hielo (comodísimo en celular además de poder arrastrar de la hielera) -->
+              <button
+                id="btnQuickIce"
+                class="dock-btn ice-tool-btn"
+                type="button"
+                title="Agregar un hielo al vaso (también podés arrastrarlo de la hielera)"
+              >
+                🧊 +Hielo
+              </button>
 
-                <button
-                  id="btnVesselMode"
-                  class="dock-btn fernet-only-btn"
-                  type="button"
-                  title="Cambiar entre vaso de vidrio y botella cortada con encendedor"
-                >
-                  🧴 Modo Viajero
-                </button>
+              <!-- Botón rápido de fruta/guarnición (se adapta a Lima, Limón, Naranja, Menta o Pepino según el trago) -->
+              <button
+                id="btnQuickFruit"
+                class="dock-btn fruit-tool-btn hidden"
+                type="button"
+                title="Agregar fruta o guarnición al vaso (también podés arrastrarla del plato)"
+              >
+                🍋‍🟩 +Fruta
+              </button>
 
-                <!-- Controles rápidos del ritual del Tequila -->
-                <button
-                  id="btnQuickSalt"
-                  class="dock-btn tequila-only-btn hidden"
-                  type="button"
-                  title="Poner sal en el borde del vasito (o arrastrá el salero)"
-                >
-                  🧂 Poner Sal
-                </button>
+              <!-- Controles propios del Fernet -->
+              <button
+                id="btnTiltGlass"
+                class="dock-btn fernet-only-btn"
+                type="button"
+                title="Incliná tu vaso a 45° para que no rebalse la espuma al servir Coca"
+              >
+                📐 45°
+              </button>
 
-                <button
-                  id="btnQuickLime"
-                  class="dock-btn tequila-only-btn hidden"
-                  type="button"
-                  title="Poner o morder el limón (o arrastrá una rodaja)"
-                >
-                  🍋‍🟩 Limón
-                </button>
+              <button
+                id="btnVesselMode"
+                class="dock-btn fernet-only-btn"
+                type="button"
+                title="Cambiar entre vaso de vidrio y botella cortada con encendedor"
+              >
+                🧴 Viajero
+              </button>
 
-                <button id="btnReset" class="dock-btn dock-btn-subtle" type="button">
-                  🫗 Vaciar vaso
-                </button>
-              </div>
+              <!-- Controles del Tequila -->
+              <button
+                id="btnQuickSalt"
+                class="dock-btn tequila-only-btn hidden"
+                type="button"
+                title="Escarchar con sal el borde del vasito (o arrastrá el salero)"
+              >
+                🧂 Sal
+              </button>
+
+              <button
+                id="btnQuickLime"
+                class="dock-btn hidden"
+                type="button"
+                aria-hidden="true"
+              >
+                🍋‍🟩 Limón
+              </button>
+
+              <button id="btnReset" class="dock-btn dock-btn-subtle" type="button" title="Vaciar el contenido de tu vaso">
+                🫗 Vaciar
+              </button>
             </div>
           </div>
         </div>
