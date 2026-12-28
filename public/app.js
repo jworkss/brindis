@@ -218,13 +218,58 @@
     return { status: res.status, ok: res.ok, data };
   }
 
+  // ---------- Iconos SVG Uniformes (cero emojis en botones de interfaz) ----------
+  const UI_ICONS = {
+    toast: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 22h8M12 15v7M6 3h12l-1.6 7.4a4.4 4.4 0 0 1-8.8 0L6 3Z"/><path d="M7 7h10"/></svg>',
+    ice: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8v8M8 12h8"/></svg>',
+    pour: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h4v4l-3 3-1 9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2l1-9 7-7Z"/><path d="M5 19c0-2 1.5-3.5 3.5-3.5"/></svg>',
+    sip: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l-1.2 14.5a2 2 0 0 1-2 1.8h-3.6a2 2 0 0 1-2-1.8L7 4Z"/><path d="M7.6 10h8.8"/></svg>',
+    fruit: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a7 7 0 0 0 14 0H5Z"/><path d="M12 14v7M12 14l4.5 4.5M12 14l-4.5 4.5"/></svg>',
+    tilt: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h8l-2.5 16a2 2 0 0 1-2 1.7H9.5a2 2 0 0 1-2-2.3L9 3Z" transform="rotate(22 12 12)"/></svg>',
+    viajero: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9c1.5 1.2 3-1.2 4.5 0s3-1.2 5.5 0l-1 10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2L7 9Z"/></svg>',
+    salt: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7a3 3 0 0 1 6 0l1.5 12a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2L9 7Z"/><path d="M10 4h4"/></svg>',
+    share: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
+    check: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>',
+    soundOn: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>',
+    soundOff: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/></svg>',
+    play: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none"/></svg>',
+    pause: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></svg>',
+    drop: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.7 6 11a6 6 0 0 1-12 0c0-4.3 6-11 6-11Z"/></svg>',
+    user: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
+    heart: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7-4.4-7-10.2a4.3 4.3 0 0 1 7-3.3 4.3 4.3 0 0 1 7 3.3c0 5.8-7 10.2-7 10.2Z"/></svg>'
+  };
+
+  function setBtnSvgLabel(btn, iconKey, labelText) {
+    if (!btn) return;
+    const svg = UI_ICONS[iconKey] || '';
+    btn.innerHTML = labelText ? `${svg}<span>${escapeHtml(labelText)}</span>` : svg;
+  }
+
+  const reducedMotionMedia = window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : { matches: false };
+  function isReducedMotion() {
+    return Boolean(reducedMotionMedia && reducedMotionMedia.matches);
+  }
+
   // ---------- Referencias DOM ----------
   const ambientCanvas = document.getElementById('ambientCanvas');
   const ambientCtx = ambientCanvas.getContext('2d');
   const canvas = document.getElementById('fernetCanvas');
   const ctx = canvas.getContext('2d');
+  const workspaceEl = document.querySelector('.workspace');
+
+  // Bienvenida
+  const welcomeScreen = document.getElementById('welcomeScreen');
+  const welcomeLiveCount = document.getElementById('welcomeLiveCount');
+  const welcomeCountdown = document.getElementById('welcomeCountdown');
+  const welcomeForm = document.getElementById('welcomeForm');
+  const welcomeNameInput = document.getElementById('welcomeNameInput');
 
   const roomPill = document.getElementById('roomPill');
+  const roomPillText = document.getElementById('roomPillText');
+  const btnMobileMenuToggle = document.getElementById('btnMobileMenuToggle');
+  const topbarMenuDrawer = document.getElementById('topbarMenuDrawer');
   const btnOpenAuthModal = document.getElementById('btnOpenAuthModal');
   const btnOpenDonateModal = document.getElementById('btnOpenDonateModal');
   const btnCopyRoom = document.getElementById('btnCopyRoom');
@@ -312,6 +357,7 @@
   const bacEffectHint = document.getElementById('bacEffectHint');
   const btnBacReset = document.getElementById('btnBacReset');
 
+  const btnSmartAction = document.getElementById('btnSmartAction');
   const btnDrink = document.getElementById('btnDrink');
   const btnToast = document.getElementById('btnToast');
   const btnQuickIce = document.getElementById('btnQuickIce');
@@ -321,6 +367,17 @@
   const btnQuickSalt = document.getElementById('btnQuickSalt');
   const btnQuickLime = document.getElementById('btnQuickLime');
   const btnReset = document.getElementById('btnReset');
+  const socialToastBanner = document.getElementById('socialToastBanner');
+
+  // Barra inferior fija móvil y mini reproductor
+  const btnMiniOpenRocola = document.getElementById('btnMiniOpenRocola');
+  const miniLiveBadge = document.getElementById('miniLiveBadge');
+  const miniNowPlayingTitle = document.getElementById('miniNowPlayingTitle');
+  const miniNowPlayingSub = document.getElementById('miniNowPlayingSub');
+  const btnMiniPlayPause = document.getElementById('btnMiniPlayPause');
+  const btnMiniMute = document.getElementById('btnMiniMute');
+  const tabBtnMesa = document.getElementById('tabBtnMesa');
+  const tabBtnRocola = document.getElementById('tabBtnRocola');
 
   const roomModal = document.getElementById('roomModal');
   const btnCloseModal = document.getElementById('btnCloseModal');
@@ -852,6 +909,9 @@
     autoTilt: false,
     musicPlaying: false,
     toastingUntil: 0,
+    hasToastedCurrentFill: false,
+    assistedPour: null,
+    hasEnteredPatio: false,
 
     // Regla de hielos: mínimo 2 hielos en derretimiento pasivo; a los 2 tragos sin agregar hielo nuevo se derrite todo y exige hielo
     drinksSinceNewIce: 0,
@@ -1027,19 +1087,21 @@
 
     const compactBtn = window.innerWidth <= 680;
     if (state.isVip && isPremiumModeActive()) {
-      btnBacReset.textContent = compactBtn ? '💧 Reset ∞' : '💧 Agua / Café (∞)';
+      setBtnSvgLabel(btnBacReset, 'drop', compactBtn ? 'Reset ∞' : 'Agua (∞)');
       btnBacReset.classList.remove('exhausted');
     } else if (state.freeResetsLeft > 0) {
-      btnBacReset.textContent = compactBtn
-        ? `💧 ${state.freeResetsLeft} Reset`
-        : `💧 ${state.freeResetsLeft} Reset Gratis`;
+      setBtnSvgLabel(
+        btnBacReset,
+        'drop',
+        compactBtn ? `${state.freeResetsLeft} Reset` : `${state.freeResetsLeft} Reset Gratis`
+      );
       btnBacReset.classList.remove('exhausted');
     } else {
-      btnBacReset.textContent = isPremiumModeActive()
-        ? '❤️ Reset ∞'
-        : compactBtn
-        ? '💧 Usado'
-        : '💧 Reset gratis usado';
+      setBtnSvgLabel(
+        btnBacReset,
+        isPremiumModeActive() ? 'heart' : 'drop',
+        isPremiumModeActive() ? 'Reset ∞' : compactBtn ? 'Usado' : 'Reset usado'
+      );
       btnBacReset.classList.add('exhausted');
     }
   }
@@ -1268,8 +1330,8 @@
         state.bac = userObj.bacLevel;
       }
 
-      btnOpenAuthModal.textContent = `👤 ${userObj.displayName}`;
-      btnOpenDonateModal.textContent = state.isVip ? '❤️ Donante' : '❤️ Donar';
+      setBtnSvgLabel(btnOpenAuthModal, 'user', userObj.displayName);
+      setBtnSvgLabel(btnOpenDonateModal, 'heart', state.isVip ? 'Donante' : 'Donar');
       btnOpenDonateModal.classList.toggle('donor-active', state.isVip);
       donateActiveUserLabel.textContent = `@${userObj.displayName}`;
 
@@ -1289,8 +1351,8 @@
         state.freeResetsLeft = guestFreeResets;
       }
 
-      btnOpenAuthModal.textContent = '👤 Ingresar';
-      btnOpenDonateModal.textContent = '❤️ Donar';
+      setBtnSvgLabel(btnOpenAuthModal, 'user', 'Cuenta');
+      setBtnSvgLabel(btnOpenDonateModal, 'heart', 'Donar');
       btnOpenDonateModal.classList.remove('donor-active');
 
       authLoggedOutBox.classList.remove('hidden');
@@ -1836,13 +1898,72 @@
     }
     if (btnQuickFruit) {
       if (fruitMeta) {
-        btnQuickFruit.textContent = fruitMeta.btnText;
+        const cleanFruitName = fruitMeta.label.charAt(0) + fruitMeta.label.slice(1).toLowerCase();
+        setBtnSvgLabel(btnQuickFruit, 'fruit', cleanFruitName);
         btnQuickFruit.classList.remove('hidden');
         btnQuickFruit.classList.toggle('active', Boolean(state.glass.hasGarnish));
       } else {
         btnQuickFruit.classList.add('hidden');
         btnQuickFruit.classList.remove('active');
       }
+    }
+  }
+
+  // Máquina de estados del Botón Principal Inteligente ("Poner hielo" -> "Servir" -> "¡Brindar!" -> "Tomar")
+  function computeSmartActionState() {
+    const meta = getDrinkMeta(state.drinkType);
+    const g = state.glass;
+    const iceCount = getMyIceCount();
+    const parts = getDrinkFillParts(g, state.drinkType);
+    const total = parts.primary + parts.mixer;
+
+    if (meta.usesIce && (state.needsMoreIce || (iceCount === 0 && total < 0.08))) {
+      return { step: 'ice', icon: 'ice', label: 'Poner hielo' };
+    }
+    if (state.drinkType === 'tequila' && !g.hasSalt && total < 0.08) {
+      return { step: 'salt', icon: 'salt', label: 'Poner sal' };
+    }
+    if (state.drinkType === 'tequila' && total < 0.45) {
+      return { step: 'pour', icon: 'pour', label: 'Servir' };
+    }
+    if (state.drinkType === 'agua' && total < 0.32) {
+      return { step: 'pour', icon: 'pour', label: 'Servir agua' };
+    }
+    if (meta.bottles && meta.bottles.length >= 2) {
+      if (parts.primary < 0.16 && parts.mixer < 0.12) {
+        return { step: 'pour', icon: 'pour', label: 'Servir' };
+      }
+      if (parts.primary >= 0.16 && parts.mixer < 0.08 && total < 0.72) {
+        return { step: 'pour', icon: 'pour', label: 'Servir' };
+      }
+    }
+    if (total < 0.12) {
+      return { step: 'pour', icon: 'pour', label: 'Servir' };
+    }
+    if (state.drinkType !== 'agua' && !state.hasToastedCurrentFill) {
+      return { step: 'toast', icon: 'toast', label: '¡Brindar!' };
+    }
+    return {
+      step: 'drink',
+      icon: 'sip',
+      label: state.drinkType === 'agua' ? 'Tomar agua' : 'Tomar'
+    };
+  }
+
+  function syncSmartPrimaryButton() {
+    if (!btnSmartAction) return;
+    const next = computeSmartActionState();
+    if (
+      btnSmartAction.dataset.step !== next.step ||
+      btnSmartAction.dataset.label !== next.label
+    ) {
+      btnSmartAction.dataset.step = next.step;
+      btnSmartAction.dataset.label = next.label;
+      setBtnSvgLabel(btnSmartAction, next.icon, next.label);
+    }
+    // Si el botón principal ya muestra "¡Brindar!", evitamos duplicarlo en la fila secundaria
+    if (btnToast) {
+      btnToast.classList.toggle('hidden', next.step === 'toast');
     }
   }
 
@@ -2028,13 +2149,15 @@
 
     if (nextType !== 'fernet' && state.vesselMode === 'viajero') {
       state.vesselMode = 'glass';
-      btnVesselMode.textContent = '🧴 Viajero';
+      setBtnSvgLabel(btnVesselMode, 'viajero', 'Viajero');
       btnVesselMode.classList.remove('active');
     }
+    state.assistedPour = null;
+    state.hasToastedCurrentFill = false;
     syncMyVesselDimensions();
 
     const selectedMeta = getDrinkMeta(nextType);
-    currentDrinkLabel.textContent = selectedMeta.label;
+    currentDrinkLabel.textContent = selectedMeta.label.replace(/^[^\wÁÉÍÓÚÑáéíóúñ]+\s*/, '');
     renderDrinkDropdownOptions();
 
     if (nextType === 'agua') {
@@ -2080,24 +2203,160 @@
   updateNameChip();
   updateQuickTips();
 
-  // ---------- Socket.IO ----------
+  // ---------- Aviso Social de Brindis ("¡Fulano brindó con vos!") ----------
+  let socialToastTimer = null;
+  function showSocialToastBanner(message) {
+    if (!socialToastBanner || !message) return;
+    socialToastBanner.innerHTML = `${UI_ICONS.toast}<span>${escapeHtml(message)}</span>`;
+    socialToastBanner.classList.remove('hidden');
+    if (socialToastTimer) clearTimeout(socialToastTimer);
+    socialToastTimer = setTimeout(() => {
+      socialToastBanner.classList.add('hidden');
+    }, 3800);
+  }
+
+  // ---------- Menú Móvil y Pestañas Inferiores (Mesa / Rocola) ----------
+  function closeMobileTopMenu() {
+    if (!topbarMenuDrawer || !btnMobileMenuToggle) return;
+    topbarMenuDrawer.classList.remove('open');
+    btnMobileMenuToggle.setAttribute('aria-expanded', 'false');
+  }
+
+  if (btnMobileMenuToggle && topbarMenuDrawer) {
+    btnMobileMenuToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !topbarMenuDrawer.classList.contains('open');
+      topbarMenuDrawer.classList.toggle('open', willOpen);
+      btnMobileMenuToggle.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    window.addEventListener('click', (e) => {
+      if (!topbarMenuDrawer.contains(e.target) && e.target !== btnMobileMenuToggle) {
+        closeMobileTopMenu();
+      }
+    });
+  }
+
+  function setMobileTab(tabName) {
+    const isMesa = tabName !== 'rocola';
+    if (workspaceEl) {
+      workspaceEl.dataset.mobileTab = isMesa ? 'mesa' : 'rocola';
+    }
+    if (tabBtnMesa) {
+      tabBtnMesa.classList.toggle('active', isMesa);
+      tabBtnMesa.setAttribute('aria-selected', String(isMesa));
+    }
+    if (tabBtnRocola) {
+      tabBtnRocola.classList.toggle('active', !isMesa);
+      tabBtnRocola.setAttribute('aria-selected', String(!isMesa));
+    }
+    if (isMesa) {
+      setupHiDPICanvas();
+    }
+  }
+
+  if (tabBtnMesa) tabBtnMesa.addEventListener('click', () => setMobileTab('mesa'));
+  if (tabBtnRocola) tabBtnRocola.addEventListener('click', () => setMobileTab('rocola'));
+  if (btnMiniOpenRocola) btnMiniOpenRocola.addEventListener('click', () => setMobileTab('rocola'));
+
+  // ---------- Socket.IO + Pantalla de Bienvenida ----------
   const socket = window.io({ withCredentials: true });
   let hasJoinedOnce = false;
   const urlParams = new URLSearchParams(window.location.search);
   const initialUrlRoom = (urlParams.get('sala') || '').trim();
   const paymentReturnState = (urlParams.get('pago') || '').trim();
+  const bypassWelcomeByLink = Boolean(initialUrlRoom) || Boolean(paymentReturnState);
+  state.hasEnteredPatio = bypassWelcomeByLink;
+
+  // Cuenta regresiva en vivo al 1 de enero (00:00 hs hora local)
+  function updateNewYearCountdown() {
+    if (!welcomeCountdown) return;
+    const nowDate = new Date();
+    const year = nowDate.getFullYear();
+    // Si ya es 1 de enero en la primera hora, festejar Año Nuevo
+    if (nowDate.getMonth() === 0 && nowDate.getDate() === 1 && nowDate.getHours() === 0) {
+      welcomeCountdown.textContent = '¡Feliz Año Nuevo! Ya son las 12';
+      return;
+    }
+    const targetJan1 = new Date(year + 1, 0, 1, 0, 0, 0, 0);
+    const diffMs = Math.max(0, targetJan1.getTime() - nowDate.getTime());
+    const totalSec = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad2 = (n) => String(n).padStart(2, '0');
+    welcomeCountdown.textContent = `${pad2(days)}d : ${pad2(hours)}h : ${pad2(mins)}m : ${pad2(secs)}s`;
+  }
+
+  async function refreshWelcomeRoomPreview() {
+    if (!welcomeLiveCount || state.hasEnteredPatio) return;
+    try {
+      const qs = initialUrlRoom ? `?sala=${encodeURIComponent(initialUrlRoom)}` : '';
+      const res = await fetch(`/api/rooms/preview${qs}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.ok) {
+        const c = Number(data.count) || 0;
+        if (c === 0) {
+          welcomeLiveCount.textContent = `Mesa ${data.roomId} lista (0/${data.maxPlayers}) · Estrená la sala`;
+        } else if (c === 1) {
+          welcomeLiveCount.textContent = `1 persona en ${data.roomId} (${c}/${data.maxPlayers})`;
+        } else {
+          welcomeLiveCount.textContent = `${c} personas en ${data.roomId} (${c}/${data.maxPlayers})`;
+        }
+      }
+    } catch {
+      welcomeLiveCount.textContent = 'Sala comunitaria lista (máx. 10 personas)';
+    }
+  }
+
+  if (!bypassWelcomeByLink && welcomeScreen) {
+    const savedWelcomeName = (localStorage.getItem('fernet_glass_name') || '').trim();
+    if (welcomeNameInput && savedWelcomeName) {
+      welcomeNameInput.value = savedWelcomeName;
+    }
+    welcomeScreen.classList.remove('hidden');
+    updateNewYearCountdown();
+    refreshWelcomeRoomPreview();
+    setInterval(updateNewYearCountdown, 1000);
+    setInterval(refreshWelcomeRoomPreview, 8000);
+  }
+
+  if (welcomeForm) {
+    welcomeForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const typedName = welcomeNameInput ? welcomeNameInput.value.trim() : '';
+      if (typedName) {
+        localStorage.setItem('fernet_glass_name', typedName);
+      }
+      state.hasEnteredPatio = true;
+      if (welcomeScreen) welcomeScreen.classList.add('hidden');
+      sfx.ensure();
+      unlockRoomAudioOnGesture();
+      requestJoinRoom({
+        autoCommunity: !initialUrlRoom,
+        roomId: initialUrlRoom || '',
+        playerName: typedName,
+        explicitName: Boolean(typedName)
+      });
+    });
+  }
 
   if (paymentReturnState === 'exito') {
-    setSubtitle('🎉 ¡Pago recibido! Verificando acreditación de tus tragos VIP...');
+    setSubtitle('Pago recibido. Verificando acreditación de tus tragos...');
   }
 
   function updateRoomBadgeUI() {
     const totalCount = 1 + state.peers.size;
-    const prefix = state.isCommunity ? '🌐' : '🔑';
     const compactRoom = window.innerWidth <= 680;
-    roomPill.textContent = compactRoom
-      ? `${prefix} ${state.roomId} (${totalCount}/${state.roomMax})`
-      : `${prefix} Sala: ${state.roomId} (${totalCount}/${state.roomMax})`;
+    const label = compactRoom
+      ? `${state.roomId} (${totalCount}/${state.roomMax})`
+      : `Sala ${state.roomId} · ${totalCount}/${state.roomMax}`;
+    if (roomPillText) {
+      roomPillText.textContent = label;
+    } else if (roomPill) {
+      roomPill.textContent = label;
+    }
   }
 
   function applyServerRoom(roomSnap, initialPlacement = false) {
@@ -2203,6 +2462,10 @@
   }
 
   socket.on('connect', () => {
+    if (!state.hasEnteredPatio) {
+      refreshWelcomeRoomPreview();
+      return;
+    }
     if (!hasJoinedOnce) {
       if (initialUrlRoom) requestJoinRoom({ autoCommunity: false, roomId: initialUrlRoom });
       else requestJoinRoom({ autoCommunity: true });
@@ -2241,6 +2504,11 @@
     }
   });
 
+  socket.on('glass:toasted', (data) => {
+    if (!data || data.actorId === state.myId) return;
+    showSocialToastBanner(`¡${data.actorName || 'Alguien'} brindó con vos!`);
+  });
+
   // Choque sonoro recibido de otro integrante de la sala para que ambos escuchen el brindis según los vasos
   socket.on('glass:bumped', (data) => {
     if (!data || data.aId === state.myId) return;
@@ -2251,6 +2519,12 @@
       data.aVessel || 'glass',
       data.bVessel || 'glass'
     );
+
+    if (data.bId === state.myId) {
+      state.hasToastedCurrentFill = true;
+      showSocialToastBanner(`¡${data.aName || 'Alguien'} brindó con vos!`);
+      syncSmartPrimaryButton();
+    }
 
     const getPos = (id) => {
       if (id === state.myId) {
@@ -2372,7 +2646,10 @@
     inputCustomRoom.focus();
   }
 
-  btnOpenRoomModal.addEventListener('click', openRoomSwitcherModal);
+  btnOpenRoomModal.addEventListener('click', () => {
+    closeMobileTopMenu();
+    openRoomSwitcherModal();
+  });
   roomPill.style.cursor = 'pointer';
   roomPill.addEventListener('click', openRoomSwitcherModal);
 
@@ -2437,12 +2714,13 @@
   });
 
   btnCopyRoom.addEventListener('click', async () => {
+    closeMobileTopMenu();
     const shareUrl = `${window.location.origin}/?sala=${encodeURIComponent(state.roomId)}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      btnCopyRoom.innerHTML = '✅<span class="hide-xs"> Copiado</span>';
+      setBtnSvgLabel(btnCopyRoom, 'check', 'Copiado');
       setTimeout(() => {
-        btnCopyRoom.innerHTML = '🔗<span class="hide-xs"> Invitar</span>';
+        setBtnSvgLabel(btnCopyRoom, 'share', 'Invitar');
       }, 2200);
     } catch {
       window.prompt('Compartí este enlace o el nombre de la sala:', shareUrl);
@@ -2542,6 +2820,7 @@
   function updateHUD() {
     const g = state.glass;
     syncContextualDockButtons();
+    syncSmartPrimaryButton();
     const fruitMeta = getDrinkFruitMeta(state.drinkType);
     const fruitTag = fruitMeta
       ? g.hasGarnish || (state.drinkType === 'tequila' && g.hasLime)
@@ -3161,17 +3440,21 @@
           const contactY =
             (Math.max(myBounds.top, peerBounds.top) + Math.min(myBounds.bottom, peerBounds.bottom)) * 0.5;
 
-          for (let s = 0; s < 7; s++) {
+          const sparkleCount = isReducedMotion() ? 2 : 8;
+          for (let s = 0; s < sparkleCount; s++) {
             state.sparkles.push({
               x: contactX + (Math.random() - 0.5) * 18,
               y: contactY + (Math.random() - 0.5) * 12,
               vx: (Math.random() - 0.5) * 3,
               vy: -1.5 - Math.random() * 2.4,
               life: 1,
-              color: '#ffd27d'
+              color: '#FFC94A'
             });
           }
 
+          state.hasToastedCurrentFill = true;
+          showSocialToastBanner(`¡Brindaste con ${peer.name || 'la mesa'}!`);
+          syncSmartPrimaryButton();
           socket.emit('glass:bump', { targetId: peer.id, intensity });
           break;
         }
@@ -3278,7 +3561,65 @@
     const tilted =
       state.drinkType === 'fernet' && (state.manualTilt || state.pointer.rightDown || state.autoTilt);
     btnTiltGlass.classList.toggle('active', tilted);
-    btnTiltGlass.textContent = tilted ? '📐 45°: SÍ' : '📐 45°';
+    setBtnSvgLabel(btnTiltGlass, 'tilt', tilted ? '45° activo' : '45°');
+  }
+
+  // Servido asistido al tocar el botón principal inteligente en el paso "Servir"
+  function startAssistedPour() {
+    const meta = getDrinkMeta(state.drinkType);
+    const bottles = meta.bottles || ['fernet', 'coca'];
+    const parts = getDrinkFillParts(state.glass, state.drinkType);
+    let chosenTool = bottles[0];
+    let durationMs = 1250;
+
+    if (bottles.length >= 2) {
+      const targetPrimary = state.drinkType === 'aperol' ? 0.34 : 0.27;
+      if (parts.primary < targetPrimary) {
+        chosenTool = bottles[0];
+        durationMs = 1150;
+      } else {
+        chosenTool = bottles[1];
+        durationMs = 1450;
+      }
+    } else {
+      chosenTool = bottles[0];
+      durationMs = state.drinkType === 'tequila' ? 950 : 1350;
+    }
+
+    state.assistedPour = {
+      tool: chosenTool,
+      untilMs: performance.now() + durationMs
+    };
+    sfx.playPop();
+    setSubtitle('Sirviendo en tu vaso... También podés arrastrar cualquier botella a mano.');
+  }
+
+  if (btnSmartAction) {
+    btnSmartAction.addEventListener('click', () => {
+      unlockRoomAudioOnGesture();
+      sfx.ensure();
+      const current = computeSmartActionState();
+      if (current.step === 'ice') {
+        if (btnQuickIce) {
+          btnQuickIce.click();
+          if (getMyIceCount() === 1) btnQuickIce.click();
+        }
+      } else if (current.step === 'salt') {
+        if (btnQuickSalt) btnQuickSalt.click();
+      } else if (current.step === 'pour') {
+        startAssistedPour();
+      } else if (current.step === 'toast') {
+        state.hasToastedCurrentFill = true;
+        if (btnToast) btnToast.click();
+        syncSmartPrimaryButton();
+      } else {
+        if (btnDrink) btnDrink.click();
+        if (getCurrentDrinkLiquidTotal(state.glass, state.drinkType) < 0.09) {
+          state.hasToastedCurrentFill = false;
+        }
+        syncSmartPrimaryButton();
+      }
+    });
   }
 
   // Botón rápido "+Hielo" (ideal para jugar cómodo con una mano en celular)
@@ -3393,13 +3734,13 @@
     if (state.vesselMode === 'viajero') {
       state.rimBurned = false;
       state.lighter.burnProgress = 0;
-      btnVesselMode.textContent = '🧴 Viajero: SÍ';
+      setBtnSvgLabel(btnVesselMode, 'viajero', 'Viajero activo');
       btnVesselMode.classList.add('active');
-      setSubtitle('✂️ ¡Modo Viajero! Agarrá el encendedor azul en la punta izquierda de la mesa para quemar el borde.');
+      setSubtitle('Modo Viajero: agarrá el encendedor azul a la izquierda de la mesa para quemar el borde.');
     } else {
-      btnVesselMode.textContent = '🧴 Viajero';
+      setBtnSvgLabel(btnVesselMode, 'viajero', 'Viajero');
       btnVesselMode.classList.remove('active');
-      setSubtitle('🥃 Vaso de vidrio listo en la barra.');
+      setSubtitle('Vaso de vidrio listo en la mesa.');
     }
     state.syncDirty = true;
     updateHUD();
@@ -3426,17 +3767,31 @@
   btnSoundToggle.addEventListener('click', () => {
     sfx.enabled = !sfx.enabled;
     btnSoundToggle.classList.toggle('active', sfx.enabled);
-    btnSoundToggle.textContent = sfx.enabled ? '🔊' : '🔇';
+    setBtnSvgLabel(btnSoundToggle, sfx.enabled ? 'soundOn' : 'soundOff', sfx.enabled ? 'Sonido' : 'Mudo');
     if (!sfx.enabled) sfx.setPouring(null);
   });
 
   btnToast.addEventListener('click', () => {
     unlockRoomAudioOnGesture();
     state.toastingUntil = Date.now() + 3600;
+    state.hasToastedCurrentFill = true;
     sfx.playToastCheer();
     socket.emit('glass:toast');
     greetingTitle.textContent = '¡Salud!';
-    setSubtitle('🥂 Brindando con toda la sala. ¡Felices fiestas!');
+    setSubtitle('Brindando con toda la mesa. ¡Felices fiestas!');
+    if (!isReducedMotion()) {
+      for (let s = 0; s < 10; s++) {
+        state.sparkles.push({
+          x: state.glass.x + (Math.random() - 0.5) * 44,
+          y: state.glass.y - state.glass.height - 8,
+          vx: (Math.random() - 0.5) * 3.4,
+          vy: -1.8 - Math.random() * 2.6,
+          life: 1,
+          color: s % 2 === 0 ? '#FFC94A' : '#5EE0B5'
+        });
+      }
+    }
+    syncSmartPrimaryButton();
   });
 
   function applyIceSipConsumptionRule(remainingLiquid) {
@@ -3735,6 +4090,8 @@
     state.needsMoreIce = false;
     state.meltingAllIce = false;
     state.manualTilt = false;
+    state.hasToastedCurrentFill = false;
+    state.assistedPour = null;
     state.syncDirty = true;
     updateTiltButtonUI();
     greetingTitle.textContent = 'Buenas, fiera';
@@ -3748,10 +4105,11 @@
 
   // ---------- Motor de Físicas ----------
   function sloshWaves(impulse) {
+    const scale = isReducedMotion() ? 0.25 : 1;
     const mid = Math.floor(state.waveVels.length / 2);
     for (let i = 0; i < state.waveVels.length; i++) {
       const offset = (i - mid) / mid;
-      state.waveVels[i] += impulse * offset * 1.4;
+      state.waveVels[i] += impulse * scale * offset * 1.4;
     }
   }
 
@@ -3852,13 +4210,32 @@
     const activeBottleKeys = getActiveBottleKeysForDrink(state.drinkType);
     const sway = getDrunkHandOffset(now);
 
+    if (state.assistedPour && now >= state.assistedPour.untilMs) {
+      socket.emit('bar:bottleRelease', { tool: state.assistedPour.tool });
+      state.assistedPour = null;
+    }
+
     for (const key of Object.keys(state.bottles)) {
       const b = state.bottles[key];
-      const isHeld =
+      const isManualHeld =
         activeBottleKeys.includes(key) &&
         p.dragging &&
         p.dragging.kind === 'bottle' &&
         p.dragging.ref === b;
+      const isAssistedHeld =
+        !isManualHeld &&
+        state.assistedPour &&
+        state.assistedPour.tool === key &&
+        activeBottleKeys.includes(key);
+
+      if (isAssistedHeld) {
+        const targetPourX = Math.min(W - 42, g.x + Math.max(54, g.topW * 0.72));
+        const targetPourY = Math.max(72, g.y - g.height + b.h * 0.34);
+        b.x += (targetPourX - b.x) * 0.24;
+        b.y += (targetPourY - b.y) * 0.24;
+      }
+
+      const isHeld = isManualHeld || isAssistedHeld;
 
       if (!isHeld) {
         b.x += (b.homeX - b.x) * 0.18;
@@ -4274,15 +4651,16 @@
             sloshWaves((Math.random() - 0.5) * 1.5);
             state.syncDirty = true;
 
-            if (currentLiquidFill > 0.12) {
-              for (let s = 0; s < 5; s++) {
+            if (!isReducedMotion()) {
+              const splashColor = currentLiquidFill > 0.12 ? '#FFC94A' : '#cdeeff';
+              for (let s = 0; s < 6; s++) {
                 state.sparkles.push({
-                  x: c.x + (Math.random() - 0.5) * 16,
+                  x: c.x + (Math.random() - 0.5) * 18,
                   y: c.y,
                   vx: (Math.random() - 0.5) * 3,
-                  vy: -2 - Math.random() * 2.5,
+                  vy: -2 - Math.random() * 2.4,
                   life: 1,
-                  color: '#d9b382'
+                  color: splashColor
                 });
               }
             }
@@ -5827,7 +6205,63 @@
     ctx.restore();
   }
 
+  // Guirnalda de luces cálidas de patio nocturno (decoración de cielo DETRÁS de todos los objetos)
+  function drawPatioGarland(now) {
+    const reduced = isReducedMotion();
+    const swayY = reduced ? 0 : Math.sin(now * 0.0016) * 2.2;
+    const sag = isMobileStage ? 18 : 24;
+    const yEnds = 6;
+    const bulbCount = isMobileStage ? 7 : 12;
+    const palette = ['#FFC94A', '#FFF8EA', '#FF4F7B', '#FFC94A', '#5EE0B5', '#FFF8EA'];
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, yEnds);
+    ctx.quadraticCurveTo(W * 0.5, yEnds + sag + swayY, W, yEnds + 2);
+    ctx.strokeStyle = 'rgba(255, 248, 234, 0.22)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    for (let i = 1; i <= bulbCount; i++) {
+      const t = i / (bulbCount + 1);
+      const bx = W * t;
+      const curveY =
+        (1 - t) * (1 - t) * yEnds +
+        2 * (1 - t) * t * (yEnds + sag + swayY) +
+        t * t * (yEnds + 2);
+      const by = curveY + 4;
+      const col = palette[(i - 1) % palette.length];
+      const pulse = reduced ? 0.85 : 0.72 + 0.24 * Math.sin(now * 0.003 + i * 1.1);
+
+      ctx.beginPath();
+      ctx.moveTo(bx, curveY);
+      ctx.lineTo(bx, by - 2);
+      ctx.strokeStyle = 'rgba(255, 248, 234, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.globalAlpha = 0.24 * pulse;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(bx, by + 1, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = 0.94;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(bx, by + 1, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function drawSceneContents(now) {
+    drawPatioGarland(now);
+
     // En celular dibujamos una repisa superior del bar (SHELF_Y) para botellas, hielera y frutas,
     // dejando toda la mesa frontal despejada y con objetos al doble de escala visual.
     if (isMobileStage) {
@@ -5979,8 +6413,11 @@
     }
   }
 
-  // ---------- Fondo Ambiente ----------
+  // ---------- Fondo Ambiente: Burbujas Nocturnas + Fuegos Artificiales a las 00:00 ----------
   const embers = [];
+  const fireworks = [];
+  let lastFireworkLaunchMs = 0;
+
   function resizeAmbient() {
     ambientCanvas.width = window.innerWidth;
     ambientCanvas.height = window.innerHeight;
@@ -5988,40 +6425,96 @@
   resizeAmbient();
   window.addEventListener('resize', resizeAmbient);
 
-  for (let i = 0; i < 38; i++) {
+  for (let i = 0; i < 36; i++) {
     embers.push({
       x: Math.random() * window.innerWidth,
       y: Math.random() * window.innerHeight,
-      r: 1 + Math.random() * 2.1,
-      vx: (Math.random() - 0.5) * 0.28,
-      vy: -0.15 - Math.random() * 0.35,
-      phase: Math.random() * Math.PI * 2
+      r: 1.2 + Math.random() * 2.4,
+      vx: (Math.random() - 0.5) * 0.26,
+      vy: -0.16 - Math.random() * 0.36,
+      phase: Math.random() * Math.PI * 2,
+      tint: i % 5 === 0 ? '#5EE0B5' : i % 4 === 0 ? '#FF4F7B' : '#FFC94A'
     });
+  }
+
+  function spawnPatioFireworkBurst(cx, cy) {
+    if (isReducedMotion()) return;
+    const colors = ['#FFC94A', '#FF4F7B', '#5EE0B5', '#FFF8EA'];
+    const baseColor = colors[Math.floor(Math.random() * colors.length)];
+    const count = 26;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.14;
+      const spd = 1.6 + Math.random() * 3.2;
+      fireworks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 1,
+        decay: 0.014 + Math.random() * 0.01,
+        color: i % 4 === 0 ? '#FFF8EA' : baseColor
+      });
+    }
   }
 
   function renderAmbient(now) {
     const aw = ambientCanvas.width;
     const ah = ambientCanvas.height;
     ambientCtx.clearRect(0, 0, aw, ah);
+    const reduced = isReducedMotion();
+
+    // Fuegos artificiales automáticos a las 00:00 hs (medianoche)
+    const clock = new Date();
+    const isMidnightMinute = clock.getHours() === 0 && clock.getMinutes() === 0;
+    if (isMidnightMinute && !reduced && now - lastFireworkLaunchMs > 750) {
+      lastFireworkLaunchMs = now;
+      spawnPatioFireworkBurst(
+        aw * (0.15 + Math.random() * 0.7),
+        ah * (0.1 + Math.random() * 0.34)
+      );
+    }
 
     embers.forEach((e) => {
-      e.x += e.vx + Math.sin(now * 0.0007 + e.phase) * 0.14;
-      e.y += state.musicPlaying ? e.vy * 1.45 : e.vy;
-      if (e.y < -10) {
-        e.y = ah + 10;
-        e.x = Math.random() * aw;
+      if (!reduced) {
+        e.x += e.vx + Math.sin(now * 0.0007 + e.phase) * 0.14;
+        e.y += state.musicPlaying ? e.vy * 1.45 : e.vy;
+        if (e.y < -10) {
+          e.y = ah + 10;
+          e.x = Math.random() * aw;
+        }
+        if (e.x < -10) e.x = aw + 10;
+        if (e.x > aw + 10) e.x = -10;
       }
-      if (e.x < -10) e.x = aw + 10;
-      if (e.x > aw + 10) e.x = -10;
 
-      const alpha = 0.18 + 0.2 * Math.sin(now * 0.002 + e.phase);
+      const alpha = reduced ? 0.22 : 0.16 + 0.18 * Math.sin(now * 0.002 + e.phase);
+      ambientCtx.save();
+      ambientCtx.globalAlpha = Math.max(0.05, alpha);
       ambientCtx.beginPath();
       ambientCtx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-      ambientCtx.fillStyle = state.musicPlaying
-        ? `rgba(217, 135, 87, ${alpha + 0.12})`
-        : `rgba(235, 226, 205, ${alpha})`;
+      ambientCtx.fillStyle = state.musicPlaying ? e.tint : '#FFF8EA';
       ambientCtx.fill();
+      ambientCtx.restore();
     });
+
+    for (let i = fireworks.length - 1; i >= 0; i--) {
+      const fw = fireworks[i];
+      fw.x += fw.vx;
+      fw.y += fw.vy;
+      fw.vy += 0.045;
+      fw.vx *= 0.985;
+      fw.life -= fw.decay;
+      if (fw.life <= 0) {
+        fireworks.splice(i, 1);
+        continue;
+      }
+      ambientCtx.save();
+      ambientCtx.globalAlpha = Math.max(0, fw.life);
+      ambientCtx.fillStyle = fw.color;
+      ambientCtx.beginPath();
+      ambientCtx.arc(fw.x, fw.y, 2.2, 0, Math.PI * 2);
+      ambientCtx.fill();
+      ambientCtx.restore();
+    }
   }
 
   function escapeHtml(str) {
@@ -6124,7 +6617,15 @@
   function updateMuteButtonUI() {
     const effectivelyMuted = isMutedLocal || userVolume === 0;
     btnMuteToggle.classList.toggle('muted', effectivelyMuted);
-    btnMuteToggle.textContent = effectivelyMuted ? '🔈 Activar mi audio' : '🔇 Silenciar para mí';
+    setBtnSvgLabel(
+      btnMuteToggle,
+      effectivelyMuted ? 'soundOff' : 'soundOn',
+      effectivelyMuted ? 'Activar audio' : 'Silenciar'
+    );
+    if (btnMiniMute) {
+      btnMiniMute.classList.toggle('muted', effectivelyMuted);
+      btnMiniMute.innerHTML = effectivelyMuted ? UI_ICONS.soundOff : UI_ICONS.soundOn;
+    }
     volumeLabel.textContent = effectivelyMuted ? 'Mudo' : `${userVolume}%`;
   }
 
@@ -6202,15 +6703,25 @@
     if (tr) {
       nowPlayingTitle.textContent = tr.title;
       const byInfo = tr.addedBy || jukebox.lastActionBy;
-      nowPlayingChannel.textContent = `${tr.channel || 'YouTube'}${byInfo ? ` · Elegido por ${byInfo}` : ''}`;
+      const subLine = `${tr.channel || 'YouTube'}${byInfo ? ` · Elegido por ${byInfo}` : ''}`;
+      nowPlayingChannel.textContent = subLine;
       btnOpenYoutube.href = `https://www.youtube.com/watch?v=${encodeURIComponent(tr.videoId)}`;
       if (tr.quote) floatingQuote.textContent = tr.quote;
+      if (miniNowPlayingTitle) miniNowPlayingTitle.textContent = tr.title;
+      if (miniNowPlayingSub) miniNowPlayingSub.textContent = subLine;
     }
 
     state.musicPlaying = Boolean(jukebox.isPlaying);
     eqBars.classList.toggle('paused', !jukebox.isPlaying);
     nowPlayingLabel.textContent = jukebox.isPlaying ? 'EN VIVO PARA TODA LA SALA' : 'EN PAUSA';
-    btnPlayPause.textContent = jukebox.isPlaying ? '⏸ Pausa' : '▶ Play';
+    setBtnSvgLabel(btnPlayPause, jukebox.isPlaying ? 'pause' : 'play', jukebox.isPlaying ? 'Pausa' : 'Play');
+    if (btnMiniPlayPause) {
+      btnMiniPlayPause.innerHTML = jukebox.isPlaying ? UI_ICONS.pause : UI_ICONS.play;
+    }
+    if (miniLiveBadge) {
+      miniLiveBadge.textContent = jukebox.isPlaying ? 'VIVO' : 'PAUSA';
+      miniLiveBadge.classList.toggle('paused', !jukebox.isPlaying);
+    }
     if (jukebox.isPlaying && audioUnlockedByGesture) playerOverlayHint.classList.add('hidden');
     renderPlaylist();
   }
@@ -6342,7 +6853,7 @@
     })
     .catch(() => {});
 
-  btnPlayPause.addEventListener('click', () => {
+  function triggerRoomPlayToggle() {
     audioUnlockedByGesture = true;
     playerOverlayHint.classList.add('hidden');
     applyLocalVolume();
@@ -6350,7 +6861,11 @@
     if (ytReady && ytPlayer && !jukebox.isPlaying) {
       ytPlayer.playVideo();
     }
-  });
+  }
+
+  btnPlayPause.addEventListener('click', triggerRoomPlayToggle);
+  if (btnMiniPlayPause) btnMiniPlayPause.addEventListener('click', triggerRoomPlayToggle);
+  if (btnMiniMute) btnMiniMute.addEventListener('click', () => btnMuteToggle.click());
 
   btnPrevTrack.addEventListener('click', () => {
     audioUnlockedByGesture = true;

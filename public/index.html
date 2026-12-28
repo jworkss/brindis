@@ -4,15 +4,74 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>Brindis — Fernet, Tequila, Tragos &amp; Leo Mattioli</title>
+  <title>Brindis — Brindar a distancia esperando las 12</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Figtree:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <!-- Partículas nocturnas suaves -->
+  <!-- Partículas nocturnas suaves y fuegos artificiales de las 00:00 -->
   <canvas id="ambientCanvas" aria-hidden="true"></canvas>
+
+  <!-- Pantalla de Bienvenida (se omite automáticamente si el usuario entra por link de invitación ?sala=...) -->
+  <div id="welcomeScreen" class="welcome-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="welcome-card">
+      <svg class="welcome-garland" viewBox="0 0 420 28" fill="none" aria-hidden="true">
+        <path d="M0 5 Q105 23 210 7 T420 8" stroke="#FFF8EA" stroke-opacity="0.26" stroke-width="1.5" />
+        <circle cx="42" cy="11" r="4.2" fill="#FFC94A" />
+        <circle cx="106" cy="15" r="4.2" fill="#FFF8EA" />
+        <circle cx="170" cy="10" r="4.2" fill="#FF4F7B" />
+        <circle cx="242" cy="9" r="4.2" fill="#FFC94A" />
+        <circle cx="314" cy="15" r="4.2" fill="#5EE0B5" />
+        <circle cx="378" cy="11" r="4.2" fill="#FFC94A" />
+      </svg>
+
+      <div id="welcomeLiveBadge" class="welcome-live-pill" aria-live="polite">
+        <span class="mint-live-dot" aria-hidden="true"></span>
+        <span id="welcomeLiveCount">Conectando con la mesa...</span>
+      </div>
+
+      <div class="welcome-brand-icon" aria-hidden="true">
+        <svg class="ui-ico ui-ico-lg" viewBox="0 0 24 24">
+          <path d="M8 22h8M12 15v7M6 3h12l-1.6 7.4a4.4 4.4 0 0 1-8.8 0L6 3Z" />
+          <path d="M7 7h10" />
+        </svg>
+      </div>
+
+      <h1 id="welcomeTitle" class="welcome-title">Brindis</h1>
+      <p class="welcome-pitch">
+        Prepará tu trago en la mesa, compartí música en la rocola y chocá tu vaso a distancia esperando las 12.
+      </p>
+
+      <div class="welcome-countdown-box" aria-live="polite">
+        <span class="countdown-kicker">Cuenta regresiva al 1 de enero</span>
+        <strong id="welcomeCountdown" class="countdown-digits">--d : --h : --m : --s</strong>
+      </div>
+
+      <form id="welcomeForm" class="welcome-form" autocomplete="off">
+        <label class="welcome-label" for="welcomeNameInput">Tu nombre (opcional)</label>
+        <input
+          id="welcomeNameInput"
+          type="text"
+          maxlength="16"
+          placeholder="Ej: Jay, Mili, Fede..."
+          autocomplete="nickname"
+        />
+        <button id="btnWelcomeEnter" type="submit" class="btn-main-cta welcome-enter-btn">
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 22h8M12 15v7M6 3h12l-1.6 7.4a4.4 4.4 0 0 1-8.8 0L6 3Z" />
+            <path d="M7 7h10" />
+          </svg>
+          <span>Entrar a brindar</span>
+        </button>
+      </form>
+
+      <p class="welcome-responsible">
+        Jay les desea felices fiestas · Consumo responsable (+18) · Si tomás, no manejes.
+      </p>
+    </div>
+  </div>
 
   <!-- Modal para cambiar el nombre del vaso o entrar/crear salas -->
   <div id="roomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="roomModalTitle">
@@ -339,25 +398,26 @@
     </div>
   </div>
 
-  <!-- Barra superior estilo App moderna y compacta -->
+  <!-- Encabezado compacto: logo, sala activa y menú con íconos SVG de 48 px+ -->
   <header class="topbar">
     <div class="topbar-left">
       <div class="brand-cluster">
-        <span class="brand-name">🥂 Brindis</span>
-        <span class="jay-subtle-greeting">✨ Jay les desea felices fiestas</span>
+        <span class="brand-name">
+          <svg class="ui-ico brand-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 22h8M12 15v7M6 3h12l-1.6 7.4a4.4 4.4 0 0 1-8.8 0L6 3Z" />
+            <path d="M7 7h10" />
+          </svg>
+          <span>Brindis</span>
+        </span>
+        <span class="jay-subtle-greeting">Jay les desea felices fiestas</span>
       </div>
-      <span id="roomPill" class="badge-room" title="Tocá para cambiar de sala">🌐 comunitaria-1 (1/10)</span>
-    </div>
-    <div class="topbar-right">
-      <button
-        id="btnOpenRoomModal"
-        class="nav-btn nav-btn-accent"
-        type="button"
-        aria-label="Cambiar o crear una sala"
-        title="Entrar a otra sala o abrir una sala nueva"
-      >
-        🚪 Salas
+      <button id="roomPill" type="button" class="badge-room" title="Tocá para cambiar o crear una sala">
+        <span class="mint-live-dot" aria-hidden="true"></span>
+        <span id="roomPillText">comunitaria-1 (1/10)</span>
       </button>
+    </div>
+
+    <div class="topbar-right">
       <button
         id="btnCopyRoom"
         type="button"
@@ -365,43 +425,112 @@
         aria-label="Copiar enlace para invitar amigos a esta sala"
         title="Copiar enlace de esta sala para invitar amigos"
       >
-        🔗<span class="hide-xs"> Invitar</span>
+        <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="18" cy="5" r="3" />
+          <circle cx="6" cy="12" r="3" />
+          <circle cx="18" cy="19" r="3" />
+          <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+        </svg>
+        <span>Invitar</span>
       </button>
+
       <button
-        id="btnOpenAuthModal"
-        class="nav-btn hidden"
+        id="btnMobileMenuToggle"
         type="button"
-        aria-label="Iniciar sesión o crear tu usuario"
-        title="Iniciar sesión o crear tu usuario"
+        class="nav-btn mobile-menu-btn"
+        aria-expanded="false"
+        aria-controls="topbarMenuDrawer"
+        aria-label="Abrir menú de salas y opciones"
       >
-        👤 Ingresar
+        <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+        <span>Menú</span>
       </button>
-      <button
-        id="btnOpenDonateModal"
-        class="nav-btn nav-btn-donate hidden"
-        type="button"
-        aria-label="Hacer una donación para desbloquear más tragos"
-        title="Hacer una donación para desbloquear más tragos"
-      >
-        ❤️ Donar
-      </button>
-      <button
-        id="btnSoundToggle"
-        class="nav-btn active"
-        type="button"
-        aria-label="Activar o silenciar sonidos de barra"
-        title="Activar o silenciar sonidos de barra"
-      >
-        🔊
-      </button>
+
+      <div id="topbarMenuDrawer" class="topbar-menu-drawer">
+        <button
+          id="btnOpenRoomModal"
+          class="nav-btn nav-btn-accent"
+          type="button"
+          aria-label="Cambiar o crear una sala"
+          title="Entrar a otra sala o abrir una sala nueva"
+        >
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" />
+            <path d="M3 12h12m0 0-4-4m4 4-4 4" />
+          </svg>
+          <span>Salas</span>
+        </button>
+        <button
+          id="btnOpenAuthModal"
+          class="nav-btn hidden"
+          type="button"
+          aria-label="Iniciar sesión o crear tu usuario"
+          title="Iniciar sesión o crear tu usuario"
+        >
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M5 20a7 7 0 0 1 14 0" />
+          </svg>
+          <span>Cuenta</span>
+        </button>
+        <button
+          id="btnOpenDonateModal"
+          class="nav-btn nav-btn-donate hidden"
+          type="button"
+          aria-label="Hacer una donación para desbloquear más tragos"
+          title="Hacer una donación para desbloquear más tragos"
+        >
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 20.5s-7-4.4-7-10.2a4.3 4.3 0 0 1 7-3.3 4.3 4.3 0 0 1 7 3.3c0 5.8-7 10.2-7 10.2Z" />
+          </svg>
+          <span>Donar</span>
+        </button>
+        <button
+          id="btnSoundToggle"
+          class="nav-btn active"
+          type="button"
+          aria-label="Activar o silenciar sonidos de barra"
+          title="Activar o silenciar sonidos de barra"
+        >
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
+          </svg>
+          <span>Sonido</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="workspace">
-    <section class="hero-stage" aria-label="Barra interactiva de tragos">
-      <!-- Barra superior de jugador: Nombre en el vaso + Selector de Trago + Alcoholímetro -->
+  <main class="workspace" data-mobile-tab="mesa">
+    <section id="mesaSection" class="hero-stage" aria-label="Barra interactiva de tragos">
+      <!-- Cinta contextual: Selector de Trago + Nombre en el vaso + Alcoholímetro -->
       <div class="player-control-bar">
-        <!-- 1. Nombre en tu vaso -->
+        <!-- 1. Selector desplegable de bebidas y agua -->
+        <div id="drinkDropdown" class="drink-dropdown">
+          <button
+            id="drinkDropdownBtn"
+            type="button"
+            class="drink-dropdown-btn"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+          >
+            <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 3h10l-1 15a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2L7 3Z" />
+              <path d="M7.5 9h9" />
+            </svg>
+            <span class="dd-prefix hide-xs">Trago:</span>
+            <span id="currentDrinkLabel" class="dd-value">Fernet con Coca</span>
+            <svg class="ui-ico dd-arrow" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div id="drinkDropdownMenu" class="drink-dropdown-menu hidden" role="listbox" aria-label="Bebidas disponibles"></div>
+        </div>
+
+        <!-- 2. Nombre en tu vaso -->
         <div class="name-chip-area">
           <button
             id="btnNameChip"
@@ -409,9 +538,10 @@
             class="name-chip"
             title="Tocá acá para escribir o cambiar el nombre en la cinta de tu vaso"
           >
-            <span class="name-chip-prefix">🏷️<span class="hide-xs"> Vaso:</span></span>
+            <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z" />
+            </svg>
             <strong id="nameChipValue">Tu vaso</strong>
-            <span class="name-chip-edit">✏️<span class="hide-xs"> Cambiar</span></span>
           </button>
 
           <form id="inlineNameForm" class="inline-name-form hidden" autocomplete="off">
@@ -423,33 +553,17 @@
               aria-label="Nombre escrito en tu vaso"
               autocomplete="off"
             />
-            <button type="submit" class="modal-btn primary-btn">OK</button>
-            <button id="btnInlineNameCancel" type="button" class="modal-btn" title="Cancelar">✕</button>
+            <button type="submit" class="modal-btn primary-btn">Guardar</button>
+            <button id="btnInlineNameCancel" type="button" class="modal-btn" title="Cancelar" aria-label="Cancelar">✕</button>
           </form>
           <span id="inlineNameError" class="inline-name-error hidden" role="alert"></span>
-        </div>
-
-        <!-- 2. Selector desplegable de bebidas y agua -->
-        <div id="drinkDropdown" class="drink-dropdown">
-          <button
-            id="drinkDropdownBtn"
-            type="button"
-            class="drink-dropdown-btn"
-            aria-haspopup="listbox"
-            aria-expanded="false"
-          >
-            <span class="dd-prefix hide-xs">Trago:</span>
-            <span id="currentDrinkLabel" class="dd-value">🥃 Fernet con Coca</span>
-            <span class="dd-arrow" aria-hidden="true">▾</span>
-          </button>
-          <div id="drinkDropdownMenu" class="drink-dropdown-menu hidden" role="listbox" aria-label="Bebidas disponibles"></div>
         </div>
 
         <!-- 3. Alcoholímetro compacto con 1 Reset Gratis -->
         <div id="bacCard" class="bac-card" aria-live="polite">
           <div class="bac-main-col">
             <div class="bac-top-line">
-              <span class="bac-label">🥴<span class="hide-xs"> Alcohol:</span></span>
+              <span class="bac-label hide-xs">Alcohol:</span>
               <strong id="bacValueText" class="bac-value">0.00 g/L · Sobrio</strong>
             </div>
             <div class="bac-bar-track" aria-hidden="true">
@@ -463,156 +577,220 @@
             class="bac-reset-btn"
             title="Bajar alcohol en sangre a 0.00 g/L (1 reset gratuito incluido)"
           >
-            💧 1 Reset
+            <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3s6 6.7 6 11a6 6 0 0 1-12 0c0-4.3 6-11 6-11Z" />
+            </svg>
+            <span>1 Reset</span>
           </button>
         </div>
       </div>
 
-      <!-- Escenario amplio para mover vasos libremente + HUD flotante + Dock estilo App -->
+      <!-- La Mesa Protagonista (~50% de la pantalla en celular) + Botón Inteligente + Acciones Secundarias -->
       <div class="stage-and-bar">
         <div class="canvas-stage-frame">
-          <!-- HUD superior flotante sobre el escenario (no quita espacio de mesa) -->
+          <!-- HUD superior flotante sobre el patio -->
           <div class="stage-overlay-top">
+            <div id="socialToastBanner" class="social-toast-banner hidden" role="status" aria-live="polite"></div>
             <div class="stage-toast-pill">
-              <strong id="greetingTitle" class="stage-greeting-tag">Buenas, fiera</strong>
+              <strong id="greetingTitle" class="stage-greeting-tag">Noche de brindis</strong>
               <span class="dot-sep">·</span>
               <span id="statusSubtitle" class="stage-sub-text">
-                Arrastrá hielo o botellas en la mesa, o usá los botones rápidos abajo.
+                Arrastrá hielo y botellas a tu vaso o tocá el botón dorado abajo.
               </span>
             </div>
             <div id="mixWarningBanner" class="mix-warning hidden" role="status">
-              ⚠️ Ten cuidado al mezclar bebidas
+              Ten cuidado al mezclar bebidas
             </div>
           </div>
 
           <canvas id="fernetCanvas" width="1040" height="480"></canvas>
         </div>
 
-        <!-- Panel inferior estilo aplicación móvil: estado + botones ordenados y cómodos para pulgar -->
+        <!-- Controles inferiores: 1 solo botón principal inteligente + fila secundaria SVG con Vaciar separado -->
         <div class="bar-ledge-card">
           <div class="status-strip">
             <div class="ratio-pill">
-              <span id="ratioNumbers">🧊 0 hielos · Vaso vacío</span>
+              <span id="ratioNumbers">0 hielos · Vaso vacío</span>
               <span class="dot-sep">·</span>
-              <span id="verdictText">Agregá hielo para empezar...</span>
+              <span id="verdictText">Poné hielo para empezar</span>
             </div>
             <span id="floatingQuote" class="leo-quote">«¡Ay amor! Qué lindo momento para brindar...»</span>
           </div>
 
-          <!-- Guía rápida paso a paso (ocultable) -->
-          <div id="quickTips" class="quick-tips-strip" role="note">
-            <span id="quickTipsText" class="quick-tips-text">
-              1️⃣ Poné hielo · 2️⃣ Serví la bebida · 3️⃣ Sumá fruta si lleva · 💡 Mové tu vaso por toda la mesa y chocalo para brindar
-            </span>
+          <!-- Guía rápida opcional (conservada para compatibilidad DOM) -->
+          <div id="quickTips" class="quick-tips-strip hidden" role="note">
+            <span id="quickTipsText" class="quick-tips-text"></span>
             <button id="btnCloseQuickTips" type="button" class="quick-tips-close" title="Ocultar guía rápida" aria-label="Ocultar guía rápida">✕</button>
           </div>
 
-          <!-- Dock de botones ordenado estilo App (Acciones principales grandes + Herramientas contextuales) -->
           <div class="app-dock">
+            <!-- 3. UN SOLO BOTÓN PRINCIPAL INTELIGENTE ("Poner hielo" -> "Servir" -> "¡Brindar!" -> "Tomar") -->
             <div class="app-dock-primary">
-              <button id="btnDrink" class="dock-btn dock-btn-primary" type="button" disabled>
-                🥃 Tomar trago
+              <button id="btnSmartAction" class="btn-main-cta" type="button" data-step="ice">
+                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="4" y="4" width="16" height="16" rx="3.5" />
+                  <path d="M8 9h3M9 15h6" />
+                </svg>
+                <span>Poner hielo</span>
               </button>
 
-              <button id="btnToast" class="dock-btn dock-btn-gold" type="button">
-                🥂 ¡Brindar!
+              <!-- Botón clásico Tomar (oculto visualmente, delegado por #btnSmartAction para preservar lógica e ID) -->
+              <button id="btnDrink" class="dock-btn hidden" type="button" disabled aria-hidden="true">
+                Tomar
               </button>
             </div>
 
+            <!-- 4. FILA DE ACCIONES SECUNDARIAS (solo las del trago elegido, SVG + texto) + VACIAR SEPARADO -->
             <div class="app-dock-tools">
-              <!-- Botón rápido de hielo (comodísimo en celular además de poder arrastrar de la hielera) -->
-              <button
-                id="btnQuickIce"
-                class="dock-btn ice-tool-btn"
-                type="button"
-                title="Agregar un hielo al vaso (también podés arrastrarlo de la hielera)"
-              >
-                🧊 +Hielo
-              </button>
+              <div class="secondary-tools-group">
+                <button
+                  id="btnQuickIce"
+                  class="dock-btn ice-tool-btn"
+                  type="button"
+                  title="Agregar un hielo al vaso (también podés arrastrarlo de la hielera)"
+                >
+                  <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="4" y="4" width="16" height="16" rx="3.5" />
+                    <path d="M12 8v8M8 12h8" />
+                  </svg>
+                  <span>Hielo</span>
+                </button>
 
-              <!-- Botón rápido de fruta/guarnición (se adapta a Lima, Limón, Naranja, Menta o Pepino según el trago) -->
-              <button
-                id="btnQuickFruit"
-                class="dock-btn fruit-tool-btn hidden"
-                type="button"
-                title="Agregar fruta o guarnición al vaso (también podés arrastrarla del plato)"
-              >
-                🍋‍🟩 +Fruta
-              </button>
+                <button
+                  id="btnQuickFruit"
+                  class="dock-btn fruit-tool-btn hidden"
+                  type="button"
+                  title="Agregar fruta o guarnición al vaso (también podés arrastrarla del plato)"
+                >
+                  <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 14a7 7 0 0 0 14 0H5Z" />
+                    <path d="M12 14v7M12 14l4.5 4.5M12 14l-4.5 4.5" />
+                  </svg>
+                  <span>Fruta</span>
+                </button>
 
-              <!-- Controles propios del Fernet -->
-              <button
-                id="btnTiltGlass"
-                class="dock-btn fernet-only-btn"
-                type="button"
-                title="Incliná tu vaso a 45° para que no rebalse la espuma al servir Coca"
-              >
-                📐 45°
-              </button>
+                <button
+                  id="btnTiltGlass"
+                  class="dock-btn fernet-only-btn"
+                  type="button"
+                  title="Incliná tu vaso a 45° para que no rebalse la espuma al servir Coca"
+                >
+                  <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 3h8l-2.5 16a2 2 0 0 1-2 1.7H9.5a2 2 0 0 1-2-2.3L9 3Z" transform="rotate(22 12 12)" />
+                  </svg>
+                  <span>45°</span>
+                </button>
 
-              <button
-                id="btnVesselMode"
-                class="dock-btn fernet-only-btn"
-                type="button"
-                title="Cambiar entre vaso de vidrio y botella cortada con encendedor"
-              >
-                🧴 Viajero
-              </button>
+                <button
+                  id="btnVesselMode"
+                  class="dock-btn fernet-only-btn"
+                  type="button"
+                  title="Cambiar entre vaso de vidrio y botella cortada con encendedor"
+                >
+                  <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 9c1.5 1.2 3-1.2 4.5 0s3-1.2 5.5 0l-1 10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2L7 9Z" />
+                  </svg>
+                  <span>Viajero</span>
+                </button>
 
-              <!-- Controles del Tequila -->
-              <button
-                id="btnQuickSalt"
-                class="dock-btn tequila-only-btn hidden"
-                type="button"
-                title="Escarchar con sal el borde del vasito (o arrastrá el salero)"
-              >
-                🧂 Sal
-              </button>
+                <button
+                  id="btnQuickSalt"
+                  class="dock-btn tequila-only-btn hidden"
+                  type="button"
+                  title="Escarchar con sal el borde del vasito (o arrastrá el salero)"
+                >
+                  <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 7a3 3 0 0 1 6 0l1.5 12a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2L9 7Z" />
+                    <path d="M10 4h4" />
+                  </svg>
+                  <span>Sal</span>
+                </button>
 
-              <button
-                id="btnQuickLime"
-                class="dock-btn hidden"
-                type="button"
-                aria-hidden="true"
-              >
-                🍋‍🟩 Limón
-              </button>
+                <button
+                  id="btnQuickLime"
+                  class="dock-btn hidden"
+                  type="button"
+                  aria-hidden="true"
+                >
+                  Lima
+                </button>
 
-              <button id="btnReset" class="dock-btn dock-btn-subtle" type="button" title="Vaciar el contenido de tu vaso">
-                🫗 Vaciar
-              </button>
+                <button
+                  id="btnToast"
+                  class="dock-btn dock-btn-gold"
+                  type="button"
+                  title="Levantar tu vaso y brindar con toda la sala"
+                >
+                  <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 22h8M12 15v7M6 3h12l-1.6 7.4a4.4 4.4 0 0 1-8.8 0L6 3Z" />
+                    <path d="M7 7h10" />
+                  </svg>
+                  <span>Brindar</span>
+                </button>
+              </div>
+
+              <!-- Acción destructiva "Vaciar" separada a la derecha para no tocarla sin querer -->
+              <div class="secondary-danger-slot">
+                <button
+                  id="btnReset"
+                  class="dock-btn dock-btn-discreet"
+                  type="button"
+                  title="Vaciar el contenido de tu vaso"
+                >
+                  <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h16M9 7V4h6v3M7 7l1 12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-12" />
+                  </svg>
+                  <span>Vaciar</span>
+                </button>
+              </div>
             </div>
           </div>
+
+          <p class="responsible-footer">
+            Consumo responsable (+18) · Si tomás, no manejes · Prohibida su venta a menores de 18 años.
+          </p>
         </div>
       </div>
     </section>
 
-    <!-- Rockola sincronizada para toda la sala con volumen inicial al 10% -->
-    <section class="jukebox-section" aria-label="Rockola compartida de la sala">
+    <!-- Rocola sincronizada para toda la sala con volumen inicial al 10% (35% derecha en PC / Pestaña Rocola en Celular) -->
+    <section id="rocolaSection" class="jukebox-section" aria-label="Rocola compartida de la sala">
       <div class="jukebox-header">
         <div class="jukebox-title-group">
-          <h2>🦁 Rockola de la Sala · Leo Mattioli &amp; YouTube</h2>
-          <span id="ytSourceBadge" class="yt-source-badge">● Sincronizada con la sala</span>
+          <h2>
+            <svg class="ui-ico raspberry-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 18V5l12-2v13" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="18" cy="16" r="3" />
+            </svg>
+            <span>Rocola de la Sala · Leo Mattioli &amp; YouTube</span>
+          </h2>
+          <span id="ytSourceBadge" class="yt-source-badge">EN VIVO CON LA SALA</span>
         </div>
 
         <form id="ytSearchForm" class="yt-search-form" autocomplete="off">
           <input
             id="ytSearchInput"
             type="text"
-            placeholder="🔗 Pegá un link de YouTube o buscá un tema para la sala..."
+            placeholder="Pegá un link de YouTube o buscá un tema..."
             aria-label="Pegar enlace de YouTube o buscar canción para la sala"
           />
-          <button type="submit" class="yt-search-btn">▶ Poner en sala</button>
+          <button type="submit" class="yt-search-btn">
+            <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none" />
+            </svg>
+            <span>Poner</span>
+          </button>
         </form>
       </div>
 
       <div class="jukebox-grid">
-        <!-- Reproductor embebido de YouTube + controles + volumen inicial al 10% -->
+        <!-- Reproductor embebido de YouTube + controles SVG >= 48px + volumen inicial al 10% -->
         <div class="player-card">
           <div class="video-frame-wrap">
             <div id="ytPlayerContainer"></div>
             <div id="playerOverlayHint" class="player-overlay-hint">
-              Tocá Play ▶ para escuchar en tiempo real con la sala (inicia suave al 10%)
+              Tocá Play para escuchar en tiempo real con la sala (inicia suave al 10%)
             </div>
           </div>
 
@@ -628,10 +806,27 @@
           </div>
 
           <div class="player-controls">
-            <button id="btnPrevTrack" type="button" class="ctrl-btn" title="Tema anterior">⏮</button>
-            <button id="btnPlayPause" type="button" class="ctrl-btn ctrl-play" title="Reproducir o pausar en la sala">▶ Play</button>
-            <button id="btnNextTrack" type="button" class="ctrl-btn" title="Siguiente tema">⏭</button>
-            <button id="btnShuffle" type="button" class="ctrl-btn" title="Tema al azar para la sala">🔀</button>
+            <button id="btnPrevTrack" type="button" class="ctrl-btn" title="Tema anterior" aria-label="Tema anterior">
+              <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 5v14M18 5 8 12l10 7V5Z" />
+              </svg>
+            </button>
+            <button id="btnPlayPause" type="button" class="ctrl-btn ctrl-play" title="Reproducir o pausar en la sala">
+              <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none" />
+              </svg>
+              <span>Play</span>
+            </button>
+            <button id="btnNextTrack" type="button" class="ctrl-btn" title="Siguiente tema" aria-label="Siguiente tema">
+              <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18 5v14M6 5l10 7-10 7V5Z" />
+              </svg>
+            </button>
+            <button id="btnShuffle" type="button" class="ctrl-btn" title="Tema al azar para la sala" aria-label="Tema al azar">
+              <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+              </svg>
+            </button>
             <a
               id="btnOpenYoutube"
               href="https://www.youtube.com/results?search_query=Leo+Mattioli"
@@ -639,15 +834,22 @@
               rel="noopener noreferrer"
               class="ctrl-btn yt-ext-link"
               title="Abrir en YouTube"
+              aria-label="Abrir en YouTube"
             >
-              ↗ YT
+              <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 4h6v6M20 4l-9 9M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />
+              </svg>
             </a>
           </div>
 
           <!-- Control de volumen individual que arranca en 10% -->
           <div class="volume-row">
             <button id="btnMuteToggle" type="button" class="vol-mute-btn" title="Silenciar o activar la música solo para vos">
-              🔇 Silenciar para mí
+              <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+                <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              </svg>
+              <span>Silenciar</span>
             </button>
             <input
               id="volumeSlider"
@@ -670,6 +872,50 @@
       </div>
     </section>
   </main>
+
+  <!-- 5. Barra inferior fija en celular: Mini reproductor siempre visible + dos pestañas (Mesa y Rocola) -->
+  <nav id="mobileBottomShell" class="mobile-bottom-shell" aria-label="Navegación principal y mini reproductor">
+    <div id="miniPlayerBar" class="mini-player-bar">
+      <button id="btnMiniOpenRocola" type="button" class="mini-track-btn" title="Ver la rocola de la sala">
+        <span id="miniLiveBadge" class="mini-live-badge">VIVO</span>
+        <span class="mini-track-texts">
+          <strong id="miniNowPlayingTitle">Leo Mattioli · Rocola</strong>
+          <span id="miniNowPlayingSub">Tocá para abrir la rocola</span>
+        </span>
+      </button>
+      <div class="mini-player-actions">
+        <button id="btnMiniPlayPause" type="button" class="mini-ctrl-btn" aria-label="Reproducir o pausar música de la sala">
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+        <button id="btnMiniMute" type="button" class="mini-ctrl-btn" aria-label="Silenciar o activar mi audio">
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-tabs-row" role="tablist">
+      <button id="tabBtnMesa" type="button" role="tab" aria-selected="true" class="mobile-tab-btn active">
+        <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 22h8M12 15v7M6 3h12l-1.6 7.4a4.4 4.4 0 0 1-8.8 0L6 3Z" />
+          <path d="M7 7h10" />
+        </svg>
+        <span>Mesa</span>
+      </button>
+      <button id="tabBtnRocola" type="button" role="tab" aria-selected="false" class="mobile-tab-btn">
+        <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </svg>
+        <span>Rocola</span>
+      </button>
+    </div>
+  </nav>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://www.youtube.com/iframe_api" async></script>

@@ -772,6 +772,23 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, rooms: rooms.size });
     }
 
+    // ---------- Vista Previa de Sala en Tiempo Real para la Pantalla de Bienvenida ----------
+    if (pathname === '/api/rooms/preview' && req.method === 'GET') {
+      const rawSala = (parsedUrl.searchParams.get('sala') || '').trim();
+      const targetId = rawSala ? sanitizeRoomId(rawSala) : findAvailableCommunityRoomId();
+      const targetRoom = rooms.get(targetId);
+      let totalOnline = 0;
+      for (const r of rooms.values()) totalOnline += r.players.length;
+      return sendJson(res, 200, {
+        ok: true,
+        roomId: targetId,
+        isCommunity: isCommunityRoomId(targetId),
+        count: targetRoom ? targetRoom.players.length : 0,
+        maxPlayers: MAX_PLAYERS_PER_ROOM,
+        totalOnline
+      });
+    }
+
     // ---------- Estado de Sesión, Reset Gratis y Configuración de Donación ----------
     if (pathname === '/api/auth/me' && req.method === 'GET') {
       const { user } = getAuthSession(req.headers.cookie);
@@ -1709,6 +1726,10 @@ io.on('connection', (socket) => {
     if (!room || !me) return;
     me.toastingUntil = Date.now() + 3600;
     io.to(room.id).emit('glass:updated', serializePlayer(me));
+    socket.to(room.id).emit('glass:toasted', {
+      actorId: me.id,
+      actorName: me.name
+    });
   });
 
   // Choque sonoro en tiempo real entre cualesquiera dos vasos, shots o copas de la sala
@@ -1726,6 +1747,8 @@ io.on('connection', (socket) => {
     socket.to(room.id).emit('glass:bumped', {
       aId: me.id,
       bId: target.id,
+      aName: me.name,
+      bName: target.name,
       aType: me.drinkType || 'fernet',
       bType: target.drinkType || 'fernet',
       aVessel: me.vesselMode || 'glass',
