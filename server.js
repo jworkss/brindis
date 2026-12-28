@@ -1607,6 +1607,29 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('glass:updated', serializePlayer(me));
   });
 
+  // Choque sonoro en tiempo real entre cualesquiera dos vasos, shots o copas de la sala
+  socket.on('glass:bump', (data) => {
+    const { room, me } = getRoomAndMe();
+    if (!room || !me || !data) return;
+    const now = Date.now();
+    if (now - (socket.data.lastBumpAt || 0) < 220) return;
+    socket.data.lastBumpAt = now;
+
+    const target = room.players.find((p) => p.id === String(data.targetId || ''));
+    if (!target || target.id === me.id) return;
+    const intensity = Math.max(0.2, Math.min(1, Number(data.intensity) || 0.65));
+
+    socket.to(room.id).emit('glass:bumped', {
+      aId: me.id,
+      bId: target.id,
+      aType: me.drinkType || 'fernet',
+      bType: target.drinkType || 'fernet',
+      aVessel: me.vesselMode || 'glass',
+      bVessel: target.vesselMode || 'glass',
+      intensity
+    });
+  });
+
   // ---------- Rockola Sincronizada en Tiempo Real de la Sala ----------
   function emitRoomJukebox(room) {
     io.to(room.id).emit('jukebox:sync', serializeJukebox(room));

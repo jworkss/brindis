@@ -316,26 +316,56 @@
     </div>
   </div>
 
-  <!-- Barra superior limpia con botón de Ingresar y botón independiente de Donar -->
+  <!-- Barra superior agrupada y clara -->
   <header class="topbar">
     <div class="topbar-left">
       <span class="brand-name">Brindis</span>
-      <span id="roomPill" class="badge-room">🌐 Sala: comunitaria-1 (1/10)</span>
-    </div>
-    <div class="topbar-right">
-      <button id="btnOpenAuthModal" class="nav-btn" type="button" title="Iniciar sesión o crear tu usuario">
-        👤 Ingresar
+      <span id="roomPill" class="badge-room" title="Sala actual y personas conectadas">🌐 Sala: comunitaria-1 (1/10)</span>
+      <button
+        id="btnOpenRoomModal"
+        class="nav-btn nav-btn-accent"
+        type="button"
+        aria-label="Cambiar o crear una sala"
+        title="Entrar a otra sala o abrir una sala nueva"
+      >
+        🚪 Salas
       </button>
-      <button id="btnOpenDonateModal" class="nav-btn nav-btn-donate" type="button" title="Hacer una donación para desbloquear más tragos">
-        ❤️ Donar
-      </button>
-      <button id="btnOpenRoomModal" class="nav-btn nav-btn-accent" type="button">
-        ✏️ Nombre / Salas
-      </button>
-      <button id="btnCopyRoom" type="button" class="nav-btn" title="Copiar enlace de esta sala para invitar amigos">
+      <button
+        id="btnCopyRoom"
+        type="button"
+        class="nav-btn"
+        aria-label="Copiar enlace para invitar amigos a esta sala"
+        title="Copiar enlace de esta sala para invitar amigos"
+      >
         🔗 Invitar
       </button>
-      <button id="btnSoundToggle" class="nav-btn active" type="button" title="Activar o silenciar sonidos de barra">
+    </div>
+    <div class="topbar-right">
+      <button
+        id="btnOpenAuthModal"
+        class="nav-btn"
+        type="button"
+        aria-label="Iniciar sesión o crear tu usuario"
+        title="Iniciar sesión o crear tu usuario"
+      >
+        👤 Ingresar
+      </button>
+      <button
+        id="btnOpenDonateModal"
+        class="nav-btn nav-btn-donate"
+        type="button"
+        aria-label="Hacer una donación para desbloquear más tragos"
+        title="Hacer una donación para desbloquear más tragos"
+      >
+        ❤️ Donar
+      </button>
+      <button
+        id="btnSoundToggle"
+        class="nav-btn active"
+        type="button"
+        aria-label="Activar o silenciar sonidos de barra"
+        title="Activar o silenciar sonidos de barra"
+      >
         🔊 Sonidos
       </button>
     </div>
@@ -343,9 +373,37 @@
 
   <main class="workspace">
     <section class="hero-stage" aria-label="Barra interactiva de tragos">
-      <!-- Saludo sutil + Título -->
+      <!-- Saludo sutil + Chip directo para cambiar el nombre del vaso + Título -->
       <div class="greeting-layer">
         <span class="jay-subtle-greeting">✨ Jay les desea felices fiestas</span>
+
+        <div class="name-chip-area">
+          <button
+            id="btnNameChip"
+            type="button"
+            class="name-chip"
+            title="Tocá acá para escribir o cambiar el nombre en la cinta de tu vaso"
+          >
+            <span class="name-chip-prefix">🏷️ Tu vaso:</span>
+            <strong id="nameChipValue">Tu vaso</strong>
+            <span class="name-chip-edit">✏️ Cambiar nombre</span>
+          </button>
+
+          <form id="inlineNameForm" class="inline-name-form hidden" autocomplete="off">
+            <input
+              id="inlineNameInput"
+              type="text"
+              maxlength="16"
+              placeholder="Escribí tu nombre (ej: Jay)"
+              aria-label="Nombre escrito en tu vaso"
+              autocomplete="off"
+            />
+            <button type="submit" class="modal-btn primary-btn">Guardar</button>
+            <button id="btnInlineNameCancel" type="button" class="modal-btn" title="Cancelar">✕</button>
+          </form>
+          <span id="inlineNameError" class="inline-name-error hidden" role="alert"></span>
+        </div>
+
         <h1 id="greetingTitle">Buenas, fiera</h1>
         <p id="statusSubtitle" class="greeting-sub">
           Arrastrá hielo, serví el Fernet y tirale Coca despacito mientras suena un buen tema en la sala.
@@ -363,7 +421,7 @@
               aria-haspopup="listbox"
               aria-expanded="false"
             >
-              <span class="dd-prefix">Bebida:</span>
+              <span class="dd-prefix">Trago:</span>
               <span id="currentDrinkLabel" class="dd-value">🥃 Fernet con Coca</span>
               <span class="dd-arrow" aria-hidden="true">▾</span>
             </button>
@@ -393,6 +451,14 @@
           </div>
         </div>
 
+        <!-- Guía rápida paso a paso según el trago elegido (se puede ocultar) -->
+        <div id="quickTips" class="quick-tips-strip" role="note">
+          <span id="quickTipsText" class="quick-tips-text">
+            1️⃣ Arrastrá hielo al vaso · 2️⃣ Levantá el Fernet (30%) · 3️⃣ Completá con Coca · 💡 Chocá tu vaso con otros para brindar
+          </span>
+          <button id="btnCloseQuickTips" type="button" class="quick-tips-close" title="Ocultar guía rápida" aria-label="Ocultar guía rápida">✕</button>
+        </div>
+
         <div id="mixWarningBanner" class="mix-warning hidden" role="status">
           ⚠️ Ten cuidado al mezclar bebidas
         </div>
@@ -413,57 +479,67 @@
             <span id="floatingQuote" class="leo-quote">«¡Ay amor! Qué lindo momento para brindar...»</span>
           </div>
 
-          <!-- Botonera principal intuitiva y cómoda para dedo (móvil/tablet) y mouse -->
+          <!-- Botonera principal agrupada con jerarquía visual clara -->
           <div class="action-dock">
-            <button id="btnDrink" class="dock-btn dock-btn-primary" type="button" disabled>
-              🥃 Tomar trago
-            </button>
+            <div class="dock-group dock-group-main">
+              <span class="dock-group-label">Acciones</span>
+              <div class="dock-group-btns">
+                <button id="btnDrink" class="dock-btn dock-btn-primary" type="button" disabled>
+                  🥃 Tomar trago
+                </button>
 
-            <button id="btnToast" class="dock-btn dock-btn-gold" type="button">
-              🥂 ¡Brindar!
-            </button>
+                <button id="btnToast" class="dock-btn dock-btn-gold" type="button">
+                  🥂 ¡Brindar!
+                </button>
+              </div>
+            </div>
 
-            <!-- Controles propios del Fernet -->
-            <button
-              id="btnTiltGlass"
-              class="dock-btn fernet-only-btn"
-              type="button"
-              title="Incliná tu vaso a 45° para que no rebalse la espuma al servir Coca"
-            >
-              📐 Inclinar 45°
-            </button>
+            <div class="dock-group dock-group-tools">
+              <span class="dock-group-label">Preparación</span>
+              <div class="dock-group-btns">
+                <!-- Controles propios del Fernet -->
+                <button
+                  id="btnTiltGlass"
+                  class="dock-btn fernet-only-btn"
+                  type="button"
+                  title="Incliná tu vaso a 45° para que no rebalse la espuma al servir Coca"
+                >
+                  📐 Inclinar 45°
+                </button>
 
-            <button
-              id="btnVesselMode"
-              class="dock-btn fernet-only-btn"
-              type="button"
-              title="Cambiar entre vaso de vidrio y botella cortada con encendedor"
-            >
-              🧴 Modo Viajero
-            </button>
+                <button
+                  id="btnVesselMode"
+                  class="dock-btn fernet-only-btn"
+                  type="button"
+                  title="Cambiar entre vaso de vidrio y botella cortada con encendedor"
+                >
+                  🧴 Modo Viajero
+                </button>
 
-            <!-- Controles rápidos del ritual del Tequila -->
-            <button
-              id="btnQuickSalt"
-              class="dock-btn tequila-only-btn hidden"
-              type="button"
-              title="Poner sal en el borde del vasito (o arrastrá el salero)"
-            >
-              🧂 Poner Sal
-            </button>
+                <!-- Controles rápidos del ritual del Tequila -->
+                <button
+                  id="btnQuickSalt"
+                  class="dock-btn tequila-only-btn hidden"
+                  type="button"
+                  title="Poner sal en el borde del vasito (o arrastrá el salero)"
+                >
+                  🧂 Poner Sal
+                </button>
 
-            <button
-              id="btnQuickLime"
-              class="dock-btn tequila-only-btn hidden"
-              type="button"
-              title="Poner o morder el limón (o arrastrá una rodaja)"
-            >
-              🍋‍🟩 Limón
-            </button>
+                <button
+                  id="btnQuickLime"
+                  class="dock-btn tequila-only-btn hidden"
+                  type="button"
+                  title="Poner o morder el limón (o arrastrá una rodaja)"
+                >
+                  🍋‍🟩 Limón
+                </button>
 
-            <button id="btnReset" class="dock-btn dock-btn-subtle" type="button">
-              🫗 Vaciar vaso
-            </button>
+                <button id="btnReset" class="dock-btn dock-btn-subtle" type="button">
+                  🫗 Vaciar vaso
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

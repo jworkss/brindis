@@ -195,6 +195,15 @@
 
   const greetingTitle = document.getElementById('greetingTitle');
   const statusSubtitle = document.getElementById('statusSubtitle');
+  const btnNameChip = document.getElementById('btnNameChip');
+  const nameChipValue = document.getElementById('nameChipValue');
+  const inlineNameForm = document.getElementById('inlineNameForm');
+  const inlineNameInput = document.getElementById('inlineNameInput');
+  const btnInlineNameCancel = document.getElementById('btnInlineNameCancel');
+  const inlineNameError = document.getElementById('inlineNameError');
+  const quickTips = document.getElementById('quickTips');
+  const quickTipsText = document.getElementById('quickTipsText');
+  const btnCloseQuickTips = document.getElementById('btnCloseQuickTips');
   const ratioNumbers = document.getElementById('ratioNumbers');
   const verdictText = document.getElementById('verdictText');
   const floatingQuote = document.getElementById('floatingQuote');
@@ -247,6 +256,7 @@
       this.drunkOsc = null;
       this.drunkGain = null;
       this.lastClink = 0;
+      this.lastVesselClink = 0;
     }
 
     ensure() {
@@ -287,6 +297,79 @@
     playToastCheer() {
       this.playClink(0.95);
       setTimeout(() => this.playClink(0.8), 95);
+    }
+
+    // Sonido acústico diferenciado al chocar cualesquiera dos vasos, shots, botellas viajeras o copas
+    playVesselClink(typeA, typeB, intensity = 0.7, vesselA = 'glass', vesselB = 'glass') {
+      const nowMs = performance.now();
+      if (nowMs - this.lastVesselClink < 90) return;
+      this.lastVesselClink = nowMs;
+
+      const ac = this.ensure();
+      if (!ac) return;
+      const baseTime = ac.currentTime;
+
+      const triggerSingleVessel = (drinkType, vesselMode, timeOffset) => {
+        const t = baseTime + timeOffset;
+        const detune = 1 + (Math.random() - 0.5) * 0.04;
+
+        // Botella plástica cortada (Modo Viajero): golpe hueco grave filtrado
+        if (drinkType === 'fernet' && vesselMode === 'viajero') {
+          const osc = ac.createOscillator();
+          const filter = ac.createBiquadFilter();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(420 * detune, t);
+          osc.frequency.exponentialRampToValueAtTime(210, t + 0.08);
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(900, t);
+          gain.gain.setValueAtTime(Math.min(0.18, 0.11 * intensity), t);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.085);
+          osc.connect(filter).connect(gain).connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.095);
+          return;
+        }
+
+        // Perfiles acústicos por tipo de vidrio / cristal
+        let baseFreq = 1750;
+        let partialMult = 2.42;
+        let decay = 0.15;
+        if (drinkType === 'tequila') {
+          // Vasito caballito de vidrio grueso: agudo y seco
+          baseFreq = 2620;
+          partialMult = 2.32;
+          decay = 0.085;
+        } else if (drinkType === 'gintonic') {
+          // Copa balón de cristal fino: campana cristalina larga
+          baseFreq = 2300;
+          partialMult = 2.76;
+          decay = 0.44;
+        } else if (drinkType === 'campari') {
+          // Vaso trago largo pesado: timbre medio cálido
+          baseFreq = 1520;
+          partialMult = 2.45;
+          decay = 0.19;
+        }
+
+        const freqs = [baseFreq * detune, baseFreq * partialMult * detune];
+        freqs.forEach((f, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = idx === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(f, t);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.985, t + decay);
+          const peak = Math.min(0.16, (idx === 0 ? 0.085 : 0.055) * intensity);
+          gain.gain.setValueAtTime(peak, t);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t + (idx === 0 ? decay : decay * 0.65));
+          osc.connect(gain).connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + decay + 0.02);
+        });
+      };
+
+      triggerSingleVessel(typeA || 'fernet', vesselA || 'glass', 0);
+      triggerSingleVessel(typeB || 'fernet', vesselB || 'glass', 0.014);
     }
 
     playWaterRefresh() {
@@ -693,6 +776,8 @@
     lastMoveEmit: 0,
     lastBottleEmit: 0,
     lastBumpClink: 0,
+    lastTapeTapAt: 0,
+    touchingPeers: new Set(),
 
     pointer: {
       x: 0,
@@ -1505,6 +1590,89 @@
 
   let mixWarnTimer = null;
 
+  const QUICK_TIPS_BY_DRINK = {
+    fernet:
+      '1️⃣ Arrastrá hielo al vaso · 2️⃣ Levantá el Fernet (30%) · 3️⃣ Completá con Coca · 💡 Chocá tu vaso con otros para brindar',
+    tequila:
+      '1️⃣ Poné sal al borde · 2️⃣ Levantá el Tequila sobre el vasito · 3️⃣ Sumá limón · 💡 Chocá tu shot con cualquier vaso o copa',
+    gintonic:
+      '1️⃣ Arrastrá hielo a la copa · 2️⃣ Serví Gin azul (30%) · 3️⃣ Completá con Agua Tónica · 💡 Chocá tu copa para escuchar el cristal',
+    campari:
+      '1️⃣ Arrastrá hielo al vaso · 2️⃣ Serví Campari (30%) · 3️⃣ Completá con Jugo de Naranja · 💡 Chocá tu vaso con la sala'
+  };
+
+  function updateQuickTips(drinkType = state.drinkType) {
+    if (!quickTips || !quickTipsText) return;
+    if (localStorage.getItem('brindis_tips_hidden') === '1') {
+      quickTips.classList.add('hidden');
+      return;
+    }
+    quickTipsText.textContent = QUICK_TIPS_BY_DRINK[drinkType] || QUICK_TIPS_BY_DRINK.fernet;
+    quickTips.classList.remove('hidden');
+  }
+
+  if (btnCloseQuickTips) {
+    btnCloseQuickTips.addEventListener('click', () => {
+      localStorage.setItem('brindis_tips_hidden', '1');
+      quickTips.classList.add('hidden');
+    });
+  }
+
+  function updateNameChip() {
+    if (nameChipValue) {
+      nameChipValue.textContent = state.myName || 'Tu vaso';
+    }
+  }
+
+  function openInlineNameEditor() {
+    if (!inlineNameForm || !btnNameChip) return;
+    const saved = (localStorage.getItem('fernet_glass_name') || '').trim();
+    inlineNameInput.value = saved || (!/^Vaso \d+$/i.test(state.myName) ? state.myName : '');
+    inlineNameError.classList.add('hidden');
+    btnNameChip.classList.add('hidden');
+    inlineNameForm.classList.remove('hidden');
+    inlineNameInput.focus();
+    inlineNameInput.select();
+  }
+
+  function closeInlineNameEditor() {
+    if (!inlineNameForm || !btnNameChip) return;
+    inlineNameForm.classList.add('hidden');
+    inlineNameError.classList.add('hidden');
+    btnNameChip.classList.remove('hidden');
+  }
+
+  if (btnNameChip) {
+    btnNameChip.addEventListener('click', () => openInlineNameEditor());
+  }
+  if (btnInlineNameCancel) {
+    btnInlineNameCancel.addEventListener('click', () => closeInlineNameEditor());
+  }
+  if (inlineNameInput) {
+    inlineNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeInlineNameEditor();
+    });
+  }
+  if (inlineNameForm) {
+    inlineNameForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const desired = inlineNameInput.value.trim();
+      socket.emit('player:setName', { playerName: desired }, (res) => {
+        if (!res || !res.ok) {
+          inlineNameError.textContent = (res && res.error) || 'No se pudo cambiar el nombre.';
+          inlineNameError.classList.remove('hidden');
+          return;
+        }
+        if (desired) localStorage.setItem('fernet_glass_name', desired);
+        else localStorage.removeItem('fernet_glass_name');
+        state.myName = res.name;
+        updateNameChip();
+        closeInlineNameEditor();
+        setSubtitle(`🏷️ Tu vaso ahora dice "${res.name}".`);
+      });
+    });
+  }
+
   function switchDrinkType(nextType) {
     if (state.drinkType === nextType) return;
     if (!isDrinkUnlocked(nextType)) {
@@ -1556,12 +1724,15 @@
     }
 
     sfx.playClink(0.7);
+    updateQuickTips(nextType);
     state.syncDirty = true;
     updateHUD();
   }
 
   renderDrinkDropdownOptions();
   updateBacUI();
+  updateNameChip();
+  updateQuickTips();
 
   // ---------- Socket.IO ----------
   const socket = window.io({ withCredentials: true });
@@ -1589,6 +1760,7 @@
     (roomSnap.players || []).forEach((p) => {
       if (p.id === state.myId) {
         state.myName = p.name;
+        updateNameChip();
         if (initialPlacement) {
           state.glass.x = p.nx * W;
           state.glass.y = p.ny * H;
@@ -1651,6 +1823,7 @@
         hasJoinedOnce = true;
         state.myId = res.meId;
         state.myName = res.myName;
+        updateNameChip();
         if (Array.isArray(res.unlockedDrinks)) {
           state.unlockedDrinks = new Set(res.unlockedDrinks);
           state.isVip = Boolean(res.isVip);
@@ -1716,6 +1889,45 @@
     if (peer) {
       peer.targetX = nx * W;
       peer.targetY = ny * H;
+    }
+  });
+
+  // Choque sonoro recibido de otro integrante de la sala para que ambos escuchen el brindis según los vasos
+  socket.on('glass:bumped', (data) => {
+    if (!data || data.aId === state.myId) return;
+    sfx.playVesselClink(
+      data.aType || 'fernet',
+      data.bType || 'fernet',
+      Number(data.intensity) || 0.7,
+      data.aVessel || 'glass',
+      data.bVessel || 'glass'
+    );
+
+    const getPos = (id) => {
+      if (id === state.myId) {
+        return { x: state.glass.x, y: state.glass.y, drinkType: state.drinkType, scale: 1 };
+      }
+      const pr = state.peers.get(id);
+      return pr ? { x: pr.x, y: pr.y, drinkType: pr.drinkType || 'fernet', scale: 0.86 } : null;
+    };
+
+    const va = getPos(data.aId);
+    const vb = getPos(data.bId);
+    if (va && vb) {
+      const ba = getVesselBounds(va.x, va.y, va.drinkType, va.scale);
+      const bb = getVesselBounds(vb.x, vb.y, vb.drinkType, vb.scale);
+      const cx = (ba.cx + bb.cx) * 0.5;
+      const cy = Math.max(ba.top, bb.top) + 14;
+      for (let s = 0; s < 7; s++) {
+        state.sparkles.push({
+          x: cx + (Math.random() - 0.5) * 18,
+          y: cy + (Math.random() - 0.5) * 12,
+          vx: (Math.random() - 0.5) * 3,
+          vy: -1.5 - Math.random() * 2.4,
+          life: 1,
+          color: '#ffd27d'
+        });
+      }
     }
   });
 
@@ -1801,15 +2013,19 @@
 
   refreshAuthStatus();
 
-  // Modal de Nombre / Salas
-  btnOpenRoomModal.addEventListener('click', () => {
+  // Modal de Nombre / Salas (también accesible tocando la píldora de sala)
+  function openRoomSwitcherModal() {
     const saved = localStorage.getItem('fernet_glass_name') || '';
     inputGlassName.value = saved || (!/^Vaso \d+$/i.test(state.myName) ? state.myName : '');
     inputCustomRoom.value = state.isCommunity ? '' : state.roomId;
     modalError.classList.add('hidden');
     roomModal.classList.remove('hidden');
-    inputGlassName.focus();
-  });
+    inputCustomRoom.focus();
+  }
+
+  btnOpenRoomModal.addEventListener('click', openRoomSwitcherModal);
+  roomPill.style.cursor = 'pointer';
+  roomPill.addEventListener('click', openRoomSwitcherModal);
 
   btnCloseModal.addEventListener('click', () => roomModal.classList.add('hidden'));
   roomModal.addEventListener('click', (e) => {
@@ -1828,6 +2044,7 @@
       if (desired) localStorage.setItem('fernet_glass_name', desired);
       else localStorage.removeItem('fernet_glass_name');
       state.myName = res.name;
+      updateNameChip();
       modalError.classList.add('hidden');
       roomModal.classList.add('hidden');
       setSubtitle(`✏️ Tu vaso ahora dice "${res.name}".`);
@@ -1941,6 +2158,21 @@
     if (drinkType === 'gintonic') return (g.gin || 0) + (g.tonic || 0);
     if (drinkType === 'campari') return (g.campari || 0) + (g.orange || 0);
     return (g.fernet || 0) + (g.coca || 0);
+  }
+
+  // Caja 2D real de cualquier vaso, shot o copa para detectar choques en toda su altura y ancho
+  function getVesselBounds(x, y, drinkType, scale = 1) {
+    const m = getActiveVesselMetrics(drinkType || 'fernet');
+    const halfW = Math.max(m.topW, m.bottomW) * 0.5 * scale;
+    const h = m.height * scale;
+    return {
+      left: x - halfW,
+      right: x + halfW,
+      top: y - h,
+      bottom: y,
+      cx: x,
+      cy: y - h * 0.5
+    };
   }
 
   // ---------- Mensajes y Veredictos ----------
@@ -2292,9 +2524,25 @@
       }
     }
 
-    // Agarrar TU vaso / caballito
+    // Agarrar TU vaso / caballito (con doble toque sobre la etiqueta de cinta para editar tu nombre)
     const local = worldToGlassLocal(pos.x, pos.y);
     const g = state.glass;
+    const isTeqNow = state.drinkType === 'tequila';
+    const onTapeLabel = isTeqNow
+      ? Math.abs(local.lx) <= 32 && local.ly >= 24 && local.ly <= 46
+      : Math.abs(local.lx) <= 40 && local.ly >= 2 && local.ly <= 30;
+
+    if (onTapeLabel) {
+      const nowTap = performance.now();
+      if (nowTap - state.lastTapeTapAt < 360) {
+        state.lastTapeTapAt = 0;
+        state.pointer.down = false;
+        openInlineNameEditor();
+        return;
+      }
+      state.lastTapeTapAt = nowTap;
+    }
+
     const grabHalfW = Math.max(30, g.topW * 0.62) + pad;
     const grabHalfH = Math.max(40, g.height * 0.58) + pad;
     if (Math.abs(local.lx) <= grabHalfW && Math.abs(local.ly) <= grabHalfH) {
@@ -2358,23 +2606,55 @@
         sfx.playClink(0.4);
       }
 
-      if (now - state.lastBumpClink > 650 && Math.hypot(d.ref.vx, d.ref.vy) > 3.5) {
-        for (const peer of state.peers.values()) {
-          if (Math.hypot(d.ref.x - peer.x, d.ref.y - peer.y) < 62) {
-            state.lastBumpClink = now;
-            sfx.playToastCheer();
-            for (let s = 0; s < 7; s++) {
-              state.sparkles.push({
-                x: (d.ref.x + peer.x) * 0.5 + (Math.random() - 0.5) * 18,
-                y: Math.min(d.ref.y, peer.y) - 85,
-                vx: (Math.random() - 0.5) * 3,
-                vy: -1.5 - Math.random() * 2.4,
-                life: 1,
-                color: '#ffd27d'
-              });
-            }
-            break;
+      // Colisión 2D real por contorno entre cualquier combinación de vasos, shots, botellas cortadas y copas
+      const myBounds = getVesselBounds(d.ref.x, d.ref.y, state.drinkType, 1);
+      const speed = Math.hypot(d.ref.vx, d.ref.vy);
+      for (const peer of state.peers.values()) {
+        const peerType = peer.drinkType || 'fernet';
+        const peerBounds = getVesselBounds(peer.x, peer.y, peerType, 0.86);
+        const overlaps =
+          myBounds.left - 4 <= peerBounds.right &&
+          myBounds.right + 4 >= peerBounds.left &&
+          myBounds.top - 4 <= peerBounds.bottom &&
+          myBounds.bottom + 4 >= peerBounds.top;
+
+        if (!overlaps) {
+          state.touchingPeers.delete(peer.id);
+          continue;
+        }
+
+        const newlyTouched = !state.touchingPeers.has(peer.id);
+        state.touchingPeers.add(peer.id);
+
+        if (now - state.lastBumpClink > 320 && (newlyTouched || speed > 2.2)) {
+          state.lastBumpClink = now;
+          const intensity = Math.min(1, 0.38 + speed / 14);
+          sfx.playVesselClink(
+            state.drinkType,
+            peerType,
+            intensity,
+            state.vesselMode,
+            peer.vesselMode || 'glass'
+          );
+
+          const contactX =
+            (Math.max(myBounds.left, peerBounds.left) + Math.min(myBounds.right, peerBounds.right)) * 0.5;
+          const contactY =
+            (Math.max(myBounds.top, peerBounds.top) + Math.min(myBounds.bottom, peerBounds.bottom)) * 0.5;
+
+          for (let s = 0; s < 7; s++) {
+            state.sparkles.push({
+              x: contactX + (Math.random() - 0.5) * 18,
+              y: contactY + (Math.random() - 0.5) * 12,
+              vx: (Math.random() - 0.5) * 3,
+              vy: -1.5 - Math.random() * 2.4,
+              life: 1,
+              color: '#ffd27d'
+            });
           }
+
+          socket.emit('glass:bump', { targetId: peer.id, intensity });
+          break;
         }
       }
 
@@ -3455,7 +3735,8 @@
   }
 
   function drawMaskingTapeLabel(name, isMine, isSmallShot = false, isVip = false) {
-    const labelText = `${isVip ? '❤️ ' : ''}${String(name || 'Vaso').slice(0, isSmallShot ? 9 : 11)}`;
+    const cleanName = String(name || 'Vaso').slice(0, isSmallShot ? 8 : 10);
+    const labelText = `${isVip ? '❤️ ' : ''}${cleanName}${isMine ? ' ✎' : ''}`;
 
     if (isSmallShot) {
       ctx.save();

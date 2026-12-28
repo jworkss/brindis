@@ -749,7 +749,136 @@ body {
   letter-spacing: 0.04em;
   color: #d6b98c;
   opacity: 0.9;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
+}
+
+/* Chip siempre visible para cambiar el nombre del vaso en 1 clic */
+.name-chip-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+
+.name-chip {
+  min-height: 40px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(224, 177, 94, 0.16), rgba(47, 46, 40, 0.92));
+  border: 1.5px solid rgba(224, 177, 94, 0.55);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.name-chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(224, 177, 94, 0.9);
+  box-shadow: 0 8px 22px rgba(224, 177, 94, 0.2);
+}
+
+.name-chip-prefix {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+#nameChipValue {
+  color: #fff5e1;
+  font-weight: 700;
+}
+
+.name-chip-edit {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(217, 119, 87, 0.24);
+  border: 1px solid rgba(217, 119, 87, 0.55);
+  color: #ffe7dc;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.inline-name-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 390px;
+  background: var(--bg-card);
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(224, 177, 94, 0.55);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.inline-name-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  background: var(--bg-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  outline: none;
+  user-select: text;
+}
+
+.inline-name-form input:focus {
+  border-color: var(--accent-warm);
+}
+
+.inline-name-error {
+  font-size: 0.77rem;
+  color: #ffb8b0;
+  background: rgba(217, 56, 41, 0.16);
+  border: 1px solid rgba(217, 56, 41, 0.4);
+  padding: 4px 11px;
+  border-radius: 999px;
+}
+
+/* Tira de guía rápida paso a paso */
+.quick-tips-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 13px;
+  border-radius: 11px;
+  background: rgba(116, 172, 223, 0.1);
+  border: 1px solid rgba(116, 172, 223, 0.26);
+  color: #d6eafb;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.quick-tips-text {
+  flex: 1;
+  text-align: center;
+}
+
+.quick-tips-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.quick-tips-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text-primary);
 }
 
 .greeting-layer h1 {
@@ -1102,11 +1231,38 @@ body {
   color: #d6b694;
 }
 
-/* Botonera grande y clara (Action Dock) */
+/* Botonera grande y agrupada con etiquetas claras (Action Dock) */
 .action-dock {
   display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.dock-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dock-group-tools {
+  flex: 1;
+}
+
+.dock-group-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+  padding-left: 2px;
+}
+
+.dock-group-btns {
+  display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -1620,11 +1776,34 @@ body {
     font-size: 0.8rem;
   }
 
-  /* Grilla de 2 columnas cómoda para el pulgar en celulares */
+  /* En celulares, chip de nombre y botonera ocupan ancho completo cómodo */
+  .name-chip-area,
+  .name-chip,
+  .inline-name-form {
+    width: 100%;
+    justify-content: center;
+  }
+
   .action-dock {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .dock-group {
+    width: 100%;
+  }
+
+  .dock-group-btns {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
+    width: 100%;
+  }
+
+  .dock-group-main .dock-btn-primary {
+    grid-column: 1 / -1;
   }
 
   .dock-btn {
