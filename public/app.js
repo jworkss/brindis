@@ -237,7 +237,9 @@
     drop: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.7 6 11a6 6 0 0 1-12 0c0-4.3 6-11 6-11Z"/></svg>',
     wave: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2.5-6 4 12 3-8 2.5 2H21"/></svg>',
     user: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
-    heart: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7-4.4-7-10.2a4.3 4.3 0 0 1 7-3.3 4.3 4.3 0 0 1 7 3.3c0 5.8-7 10.2-7 10.2Z"/></svg>'
+    heart: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7-4.4-7-10.2a4.3 4.3 0 0 1 7-3.3 4.3 4.3 0 0 1 7 3.3c0 5.8-7 10.2-7 10.2Z"/></svg>',
+    eye: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+    eyeOff: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.9 17.9A10.6 10.6 0 0 1 12 19c-6.2 0-10-7-10-7a18.2 18.2 0 0 1 5.1-5.9M9.9 5.2A9.8 9.8 0 0 1 12 5c6.2 0 10 7 10 7a18.4 18.4 0 0 1-2.2 3.2"/><path d="M3 3l18 18"/></svg>'
   };
 
   function setBtnSvgLabel(btn, iconKey, labelText) {
@@ -276,6 +278,7 @@
 
   const roomPill = document.getElementById('roomPill');
   const roomPillText = document.getElementById('roomPillText');
+  const btnToggleHideRoom = document.getElementById('btnToggleHideRoom');
   const btnMobileMenuToggle = document.getElementById('btnMobileMenuToggle');
   const topbarMenuDrawer = document.getElementById('topbarMenuDrawer');
   const btnOpenAuthModal = document.getElementById('btnOpenAuthModal');
@@ -401,6 +404,10 @@
   const nameForm = document.getElementById('nameForm');
   const inputGlassName = document.getElementById('inputGlassName');
   const inputCustomRoom = document.getElementById('inputCustomRoom');
+  const chkPrivateRoom = document.getElementById('chkPrivateRoom');
+  const inputRoomPin = document.getElementById('inputRoomPin');
+  const btnTogglePinMask = document.getElementById('btnTogglePinMask');
+  const chkHideRoomName = document.getElementById('chkHideRoomName');
   const btnJoinKnownRoom = document.getElementById('btnJoinKnownRoom');
   const btnCreateNewRoom = document.getElementById('btnCreateNewRoom');
   const btnGoCommunity = document.getElementById('btnGoCommunity');
@@ -934,6 +941,8 @@
     myName: 'Tu vaso',
     roomId: 'comunitaria-1',
     isCommunity: true,
+    isPrivateRoom: false,
+    hideRoomName: localStorage.getItem('brindis_hide_room') === '1',
     roomMax: 10,
 
     // Cuenta de usuario, estado de donación y opciones de envío
@@ -2547,8 +2556,11 @@
     ? Date.now() + testCountdownParam * 1000
     : new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
 
-  const bypassWelcomeByLink = Boolean(initialUrlRoom) || Boolean(paymentReturnState) || hasCountdownTest;
-  state.hasEnteredPatio = bypassWelcomeByLink;
+  // Ingreso directo sin pantalla intermedia: si tiene ?sala= va a esa sala, si no entra directo a comunitaria
+  state.hasEnteredPatio = true;
+  if (welcomeScreen) {
+    welcomeScreen.classList.add('hidden');
+  }
 
   let lastTickSecondPlayed = null;
   let happy2027Celebrated = false;
@@ -2636,33 +2648,10 @@
     }
   }
 
-  if (!bypassWelcomeByLink && welcomeScreen) {
-    const savedWelcomeName = (localStorage.getItem('fernet_glass_name') || '').trim();
-    if (welcomeNameInput && savedWelcomeName) {
-      welcomeNameInput.value = savedWelcomeName;
-    }
-    welcomeScreen.classList.remove('hidden');
-    refreshWelcomeRoomPreview();
-    setInterval(refreshWelcomeRoomPreview, 8000);
-  }
-
   if (welcomeForm) {
     welcomeForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const typedName = welcomeNameInput ? welcomeNameInput.value.trim() : '';
-      if (typedName) {
-        localStorage.setItem('fernet_glass_name', typedName);
-      }
-      state.hasEnteredPatio = true;
       if (welcomeScreen) welcomeScreen.classList.add('hidden');
-      sfx.ensure();
-      unlockRoomAudioOnGesture();
-      requestJoinRoom({
-        autoCommunity: !initialUrlRoom,
-        roomId: initialUrlRoom || '',
-        playerName: typedName,
-        explicitName: Boolean(typedName)
-      });
     });
   }
 
@@ -2688,12 +2677,76 @@
     }
   }
 
+  function getSavedPinForRoom(roomId) {
+    if (!roomId) return '';
+    try {
+      return sessionStorage.getItem(`brindis_room_pin_${roomId}`) || '';
+    } catch {
+      return '';
+    }
+  }
+
+  function savePinForRoom(roomId, pin) {
+    if (!roomId) return;
+    try {
+      if (pin) sessionStorage.setItem(`brindis_room_pin_${roomId}`, pin);
+    } catch {
+      // ignorar si el navegador restringe sessionStorage
+    }
+  }
+
+  function syncBrowserRoomUrl() {
+    const shouldHideInUrl = state.hideRoomName || state.isCommunity;
+    const nextUrl = shouldHideInUrl
+      ? window.location.pathname
+      : `${window.location.pathname}?sala=${encodeURIComponent(state.roomId)}`;
+    window.history.replaceState(null, '', nextUrl);
+  }
+
+  function syncHideRoomNameUI() {
+    if (btnToggleHideRoom) {
+      btnToggleHideRoom.classList.toggle('active', state.hideRoomName);
+      btnToggleHideRoom.setAttribute('aria-pressed', String(state.hideRoomName));
+      btnToggleHideRoom.innerHTML = state.hideRoomName ? UI_ICONS.eyeOff : UI_ICONS.eye;
+    }
+    if (chkHideRoomName) {
+      chkHideRoomName.checked = state.hideRoomName;
+    }
+    if (inputCustomRoom) {
+      inputCustomRoom.type = state.hideRoomName ? 'password' : 'text';
+    }
+    updateRoomBadgeUI();
+    syncBrowserRoomUrl();
+  }
+
+  function setHideRoomName(enabled) {
+    state.hideRoomName = Boolean(enabled);
+    localStorage.setItem('brindis_hide_room', state.hideRoomName ? '1' : '0');
+    syncHideRoomNameUI();
+  }
+
+  function getVisibleRoomDescription(roomId = state.roomId) {
+    if (state.hideRoomName) {
+      return state.isPrivateRoom ? 'tu sala privada' : 'tu sala';
+    }
+    return `la sala ${roomId || 'actual'}`;
+  }
+
   function updateRoomBadgeUI() {
     const totalCount = 1 + state.peers.size;
     const compactRoom = window.innerWidth <= 680;
-    const label = compactRoom
-      ? `${state.roomId} (${totalCount}/${state.roomMax})`
-      : `Sala ${state.roomId} · ${totalCount}/${state.roomMax}`;
+    const lockPrefix = state.isPrivateRoom ? '🔒 ' : '';
+    let label = '';
+    if (state.hideRoomName) {
+      const hiddenWord = state.isPrivateRoom ? 'Privada' : 'Sala oculta';
+      label = compactRoom
+        ? `${lockPrefix}${hiddenWord} (${totalCount}/${state.roomMax})`
+        : `${lockPrefix}${hiddenWord} · ${totalCount}/${state.roomMax}`;
+    } else {
+      label = compactRoom
+        ? `${lockPrefix}${state.roomId} (${totalCount}/${state.roomMax})`
+        : `${lockPrefix}Sala ${state.roomId} · ${totalCount}/${state.roomMax}`;
+    }
     if (roomPillText) {
       roomPillText.textContent = label;
     } else if (roomPill) {
@@ -2705,6 +2758,7 @@
   function applyServerRoom(roomSnap, initialPlacement = false) {
     state.roomId = roomSnap.id;
     state.isCommunity = Boolean(roomSnap.isCommunity);
+    state.isPrivateRoom = Boolean(roomSnap.isPrivate);
     state.roomMax = roomSnap.maxPlayers || 10;
 
     const activeIds = new Set();
@@ -2752,6 +2806,10 @@
       opts.playerName !== undefined
         ? opts.playerName
         : savedName || (state.user ? state.user.displayName : '');
+    const candidatePin =
+      opts.roomPin !== undefined
+        ? String(opts.roomPin || '').trim()
+        : getSavedPinForRoom(opts.roomId || '');
 
     socket.emit(
       'room:join',
@@ -2760,20 +2818,40 @@
         roomId: opts.roomId || '',
         createNew: Boolean(opts.createNew),
         joinExistingOnly: Boolean(opts.joinExistingOnly),
+        isPrivate: Boolean(opts.isPrivate),
+        roomPin: candidatePin,
         playerName: desiredName,
         explicitName: Boolean(opts.explicitName)
       },
       (res) => {
         if (!res || !res.ok) {
+          // Si entró por enlace a una sala privada con PIN por primera vez, abrimos una mesa comunitaria de fondo y pedimos el PIN
+          if (!hasJoinedOnce && res && res.needsPin) {
+            requestJoinRoom({ autoCommunity: true, silentFallbackForPin: res });
+            return;
+          }
+          if (res && res.roomId && inputCustomRoom) {
+            inputCustomRoom.value = res.roomId;
+          }
+          if (res && res.needsPin) {
+            if (chkPrivateRoom) chkPrivateRoom.checked = true;
+          }
           modalError.textContent = (res && res.error) || 'No se pudo ingresar a esa sala.';
           modalError.classList.remove('hidden');
           roomModal.classList.remove('hidden');
+          if (res && res.needsPin && inputRoomPin) {
+            inputRoomPin.focus();
+            inputRoomPin.select();
+          }
           return;
         }
 
         hasJoinedOnce = true;
         state.myId = res.meId;
         state.myName = res.myName;
+        if (candidatePin && res.room && res.room.isPrivate) {
+          savePinForRoom(res.room.id, candidatePin);
+        }
         updateNameChip();
         if (Array.isArray(res.unlockedDrinks)) {
           state.unlockedDrinks = new Set(res.unlockedDrinks);
@@ -2788,23 +2866,41 @@
 
         if (wasDisconnectedFromRoom) {
           wasDisconnectedFromRoom = false;
-          showConnectionBanner(`Conexión recuperada · Volviste a la sala ${res.room.id}`, true);
+          showConnectionBanner(
+            `Conexión recuperada · Volviste a ${getVisibleRoomDescription(res.room.id)}`,
+            true
+          );
+        }
+
+        if (opts.silentFallbackForPin) {
+          const pinPrompt = opts.silentFallbackForPin;
+          if (inputCustomRoom && pinPrompt.roomId) inputCustomRoom.value = pinPrompt.roomId;
+          if (chkPrivateRoom) chkPrivateRoom.checked = true;
+          modalError.textContent = pinPrompt.error || '🔒 Esta sala es privada. Ingresá el PIN para entrar.';
+          modalError.classList.remove('hidden');
+          roomModal.classList.remove('hidden');
+          if (inputRoomPin) inputRoomPin.focus();
+          return;
         }
 
         modalError.classList.add('hidden');
         roomModal.classList.add('hidden');
+        if (inputRoomPin) inputRoomPin.value = '';
 
         if (res.nameFiltered) {
           localStorage.removeItem('fernet_glass_name');
           setSubtitle('⚠️ Se asignó un nombre neutro a tu vaso (filtro activo en salas comunitarias).');
         } else if (res.overflowedCommunity) {
-          setSubtitle(`🍻 La sala comunitaria anterior se llenó (10/10) — pasaste a ${res.room.id}.`);
+          setSubtitle(
+            state.hideRoomName
+              ? '🍻 La sala comunitaria anterior se llenó (10/10) — pasaste a una mesa nueva.'
+              : `🍻 La sala comunitaria anterior se llenó (10/10) — pasaste a ${res.room.id}.`
+          );
+        } else if (opts.createNew && res.room.isPrivate) {
+          setSubtitle('🔒 Sala privada con PIN activa. Podés ocultar su nombre con el ojo arriba si estás en stream.');
         }
 
-        const nextUrl = res.room.isCommunity
-          ? window.location.pathname
-          : `${window.location.pathname}?sala=${encodeURIComponent(res.room.id)}`;
-        window.history.replaceState(null, '', nextUrl);
+        syncBrowserRoomUrl();
       }
     );
   }
@@ -2818,7 +2914,7 @@
     if (state.hasEnteredPatio || hasJoinedOnce) {
       wasDisconnectedFromRoom = true;
       showConnectionBanner(
-        `Se cayó la conexión · Reconectando a la sala ${state.roomId || 'actual'}...`,
+        `Se cayó la conexión · Reconectando a ${getVisibleRoomDescription()}...`,
         false
       );
     }
@@ -2828,23 +2924,31 @@
     if (state.hasEnteredPatio || hasJoinedOnce) {
       wasDisconnectedFromRoom = true;
       showConnectionBanner(
-        `Sin conexión con el servidor · Reintentando entrar a ${state.roomId || 'tu sala'}...`,
+        `Sin conexión con el servidor · Reintentando entrar a ${getVisibleRoomDescription()}...`,
         false
       );
     }
   });
 
   socket.on('connect', () => {
-    if (!state.hasEnteredPatio) {
-      refreshWelcomeRoomPreview();
-      return;
-    }
     if (!hasJoinedOnce) {
-      if (initialUrlRoom) requestJoinRoom({ autoCommunity: false, roomId: initialUrlRoom });
-      else requestJoinRoom({ autoCommunity: true });
+      if (initialUrlRoom) {
+        requestJoinRoom({
+          autoCommunity: false,
+          roomId: initialUrlRoom,
+          roomPin: getSavedPinForRoom(initialUrlRoom)
+        });
+      } else {
+        requestJoinRoom({ autoCommunity: true });
+      }
     } else {
-      // Reconectar siempre a la MISMA sala exacta en la que estaba el usuario
-      requestJoinRoom({ autoCommunity: false, roomId: state.roomId, isReconnect: true });
+      // Reconectar siempre a la MISMA sala exacta (incluyendo su PIN guardado en sesión si es privada)
+      requestJoinRoom({
+        autoCommunity: false,
+        roomId: state.roomId,
+        roomPin: getSavedPinForRoom(state.roomId),
+        isReconnect: true
+      });
     }
   });
 
@@ -3010,11 +3114,48 @@
 
   refreshAuthStatus();
 
+  syncHideRoomNameUI();
+
+  if (btnToggleHideRoom) {
+    btnToggleHideRoom.addEventListener('click', () => {
+      setHideRoomName(!state.hideRoomName);
+    });
+  }
+  if (chkHideRoomName) {
+    chkHideRoomName.addEventListener('change', () => {
+      setHideRoomName(chkHideRoomName.checked);
+    });
+  }
+  if (chkPrivateRoom && inputRoomPin) {
+    chkPrivateRoom.addEventListener('change', () => {
+      if (chkPrivateRoom.checked) {
+        inputRoomPin.focus();
+      } else {
+        inputRoomPin.value = '';
+      }
+    });
+  }
+  if (btnTogglePinMask && inputRoomPin) {
+    btnTogglePinMask.addEventListener('click', () => {
+      const isMasked = inputRoomPin.type === 'password';
+      inputRoomPin.type = isMasked ? 'text' : 'password';
+      btnTogglePinMask.textContent = isMasked ? 'Ocultar' : 'Ver';
+    });
+  }
+
   // Modal de Nombre / Salas (también accesible tocando la píldora de sala)
   function openRoomSwitcherModal() {
     const saved = localStorage.getItem('fernet_glass_name') || '';
     inputGlassName.value = saved || (!/^Vaso \d+$/i.test(state.myName) ? state.myName : '');
+    inputCustomRoom.type = state.hideRoomName ? 'password' : 'text';
     inputCustomRoom.value = state.isCommunity ? '' : state.roomId;
+    if (chkHideRoomName) chkHideRoomName.checked = state.hideRoomName;
+    if (chkPrivateRoom) chkPrivateRoom.checked = Boolean(state.isPrivateRoom);
+    if (inputRoomPin) {
+      inputRoomPin.type = 'password';
+      inputRoomPin.value = '';
+    }
+    if (btnTogglePinMask) btnTogglePinMask.textContent = 'Ver';
     modalError.classList.add('hidden');
     roomModal.classList.remove('hidden');
     inputCustomRoom.focus();
@@ -3059,10 +3200,12 @@
       inputCustomRoom.focus();
       return;
     }
+    const typedPin = inputRoomPin ? inputRoomPin.value.trim() : '';
     requestJoinRoom({
       autoCommunity: false,
       roomId: slug,
       joinExistingOnly: true,
+      roomPin: typedPin || getSavedPinForRoom(slug),
       playerName: inputGlassName.value.trim(),
       explicitName: Boolean(inputGlassName.value.trim())
     });
@@ -3070,14 +3213,33 @@
 
   btnCreateNewRoom.addEventListener('click', () => {
     const slug = inputCustomRoom.value.trim();
+    const typedPin = inputRoomPin ? inputRoomPin.value.trim() : '';
+    const wantPrivate = Boolean((chkPrivateRoom && chkPrivateRoom.checked) || typedPin.length > 0);
+    if (wantPrivate && typedPin.length < 3) {
+      modalError.textContent = 'Escribí un PIN de al menos 3 caracteres para tu sala privada.';
+      modalError.classList.remove('hidden');
+      if (inputRoomPin) inputRoomPin.focus();
+      return;
+    }
     requestJoinRoom({
       autoCommunity: false,
       roomId: slug,
       createNew: true,
+      isPrivate: wantPrivate,
+      roomPin: wantPrivate ? typedPin : '',
       playerName: inputGlassName.value.trim(),
       explicitName: Boolean(inputGlassName.value.trim())
     });
   });
+
+  if (inputRoomPin) {
+    inputRoomPin.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        btnJoinKnownRoom.click();
+      }
+    });
+  }
 
   btnGoCommunity.addEventListener('click', () => {
     requestJoinRoom({
@@ -3091,7 +3253,9 @@
     closeMobileTopMenu();
     const shareUrl = `${window.location.origin}/?sala=${encodeURIComponent(state.roomId)}`;
     const shareTitle = 'Brindis · Esperando las 12';
-    const shareText = `¡Sumate a mi mesa (${state.roomId}) en Brindis para preparar un trago, poner música y brindar!`;
+    const shareText = state.hideRoomName
+      ? '¡Sumate a mi mesa en Brindis para preparar un trago, poner música y brindar!'
+      : `¡Sumate a mi mesa (${state.roomId}) en Brindis para preparar un trago, poner música y brindar!`;
 
     if (typeof navigator.share === 'function') {
       try {
@@ -3108,9 +3272,10 @@
     }
 
     const defaultText = triggerBtn === btnSoloInvite ? 'Estás solo · Invitar amigos' : 'Invitar';
+    const copiedLabel = state.isPrivateRoom ? 'Link copiado (pasá el PIN)' : 'Link copiado';
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setBtnSvgLabel(triggerBtn, 'check', 'Link copiado');
+      setBtnSvgLabel(triggerBtn, 'check', copiedLabel);
       setTimeout(() => {
         setBtnSvgLabel(triggerBtn, 'share', defaultText);
       }, 2200);

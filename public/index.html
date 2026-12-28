@@ -104,9 +104,41 @@
           id="inputCustomRoom"
           type="text"
           maxlength="28"
-          placeholder="Nombre de la sala (ej: previa-amigos)"
+          placeholder="Nombre de la sala (opcional al crear, ej: stream-jay)"
           autocomplete="off"
         />
+
+        <!-- Sala privada con PIN + Modo Streamer para ocultar el nombre de la sala -->
+        <div id="roomPinRow" class="room-pin-block">
+          <label class="streamer-check-row" for="chkPrivateRoom">
+            <input id="chkPrivateRoom" type="checkbox" />
+            <span>🔒 Sala privada con PIN (para crear o entrar con clave)</span>
+          </label>
+          <div class="modal-inline-row">
+            <input
+              id="inputRoomPin"
+              type="password"
+              maxlength="16"
+              placeholder="PIN de la sala (3 a 16 caracteres)"
+              autocomplete="new-password"
+            />
+            <button
+              id="btnTogglePinMask"
+              type="button"
+              class="modal-btn pin-mask-btn"
+              title="Mostrar u ocultar PIN"
+              aria-label="Mostrar u ocultar PIN"
+            >
+              Ver
+            </button>
+          </div>
+        </div>
+
+        <label class="streamer-check-row" for="chkHideRoomName">
+          <input id="chkHideRoomName" type="checkbox" />
+          <span>Modo Streamer: ocultar el nombre de la sala en pantalla y en la URL</span>
+        </label>
+
         <div class="modal-room-actions">
           <button id="btnJoinKnownRoom" type="button" class="modal-btn">
             🔑 Ingresar a sala
@@ -475,10 +507,25 @@
         </span>
         <span class="jay-subtle-greeting">Jay les desea felices fiestas</span>
       </div>
-      <button id="roomPill" type="button" class="badge-room" title="Tocá para cambiar o crear una sala">
-        <span class="mint-live-dot" aria-hidden="true"></span>
-        <span id="roomPillText">comunitaria-1 (1/10)</span>
-      </button>
+      <div class="room-pill-cluster">
+        <button id="roomPill" type="button" class="badge-room" title="Tocá para cambiar o crear una sala">
+          <span class="mint-live-dot" aria-hidden="true"></span>
+          <span id="roomPillText">comunitaria-1 (1/10)</span>
+        </button>
+        <button
+          id="btnToggleHideRoom"
+          type="button"
+          class="room-eye-btn"
+          aria-pressed="false"
+          aria-label="Ocultar o mostrar el nombre de la sala (Modo Streamer)"
+          title="Modo Streamer: ocultar o mostrar el nombre de la sala"
+        >
+          <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="topbar-right">

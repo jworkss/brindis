@@ -60,6 +60,7 @@ const ALLOWED_BAR_TOOLS = new Set([
 const authLimiter = new paySec.SlidingRateLimiter(15, 60 * 1000);
 const payLimiter = new paySec.SlidingRateLimiter(10, 60 * 1000);
 const resetLimiter = new paySec.SlidingRateLimiter(20, 60 * 1000);
+const roomPinLimiter = new paySec.SlidingRateLimiter(12, 60 * 1000);
 
 // Control de 1 reset gratuito para invitados sin cuenta (por cookie firmada + hash de IP)
 const guestResetsUsedByGid = new Set();
@@ -636,11 +637,22 @@ function pickInitialGlassPosition(room) {
 }
 
 async function getOrCreateRoom(roomId) {
-  if (rooms.has(roomId)) return rooms.get(roomId);
+  if (rooms.has(roomId)) {
+    const existing = rooms.get(roomId);
+    if (existing.cleanupTimer) {
+      clearTimeout(existing.cleanupTimer);
+      existing.cleanupTimer = null;
+    }
+    return existing;
+  }
   const playlistData = await buildCuratedLeoPlaylist();
   const room = {
     id: roomId,
     isCommunity: isCommunityRoomId(roomId),
+    isPrivate: false,
+    pinSalt: null,
+    pinHash: null,
+    cleanupTimer: null,
     createdAt: Date.now(),
     players: [],
     jukebox: {
@@ -655,6 +667,31 @@ async function getOrCreateRoom(roomId) {
   };
   rooms.set(roomId, room);
   return room;
+}
+
+function setRoomPin(room, rawPin) {
+  const cleaned = String(rawPin || '').trim();
+  if (!cleaned || room.isCommunity) {
+    room.isPrivate = false;
+    room.pinSalt = null;
+    room.pinHash = null;
+    return;
+  }
+  const salt = crypto.randomBytes(12).toString('hex');
+  const hash = crypto.createHash('sha256').update(`${salt}:${cleaned}`).digest('hex');
+  room.isPrivate = true;
+  room.pinSalt = salt;
+  room.pinHash = hash;
+}
+
+function verifyRoomPin(room, candidatePin) {
+  if (!room || !room.isPrivate || !room.pinHash || !room.pinSalt) return true;
+  const cleaned = String(candidatePin || '').trim();
+  if (!cleaned) return false;
+  const candidateHash = crypto.createHash('sha256').update(`${room.pinSalt}:${cleaned}`).digest('hex');
+  const a = Buffer.from(room.pinHash, 'hex');
+  const b = Buffer.from(candidateHash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 function serializePlayer(p) {
@@ -705,6 +742,7 @@ function serializeRoom(room) {
   return {
     id: room.id,
     isCommunity: room.isCommunity,
+    isPrivate: Boolean(room.isPrivate),
     maxPlayers: MAX_PLAYERS_PER_ROOM,
     players: room.players.map(serializePlayer),
     jukebox: serializeJukebox(room)
@@ -786,6 +824,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         roomId: targetId,
         isCommunity: isCommunityRoomId(targetId),
+        isPrivate: Boolean(targetRoom && targetRoom.isPrivate),
         count: targetRoom ? targetRoom.players.length : 0,
         maxPlayers: MAX_PLAYERS_PER_ROOM,
         totalOnline
@@ -1428,7 +1467,19 @@ io.on('connection', (socket) => {
       socket.to(prevId).emit('bar:bottleGone', { actorId: socket.id });
       socket.leave(prevId);
       if (room.players.length === 0) {
-        if (room.id !== 'comunitaria-1') rooms.delete(prevId);
+        if (room.id !== 'comunitaria-1') {
+          if (room.isPrivate) {
+            // Conservamos 90s la sala privada vacía por si el streamer recarga o tiene un microcorte
+            if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
+            room.cleanupTimer = setTimeout(() => {
+              const cur = rooms.get(prevId);
+              if (cur && cur.players.length === 0) rooms.delete(prevId);
+            }, 90000);
+            if (typeof room.cleanupTimer.unref === 'function') room.cleanupTimer.unref();
+          } else {
+            rooms.delete(prevId);
+          }
+        }
       } else {
         io.to(prevId).emit('room:state', serializeRoom(room));
       }
@@ -1480,7 +1531,19 @@ io.on('connection', (socket) => {
       const wantCommunity = Boolean(payload && payload.autoCommunity);
       const createNew = Boolean(payload && payload.createNew);
       const explicitOnly = Boolean(payload && payload.joinExistingOnly);
+      const rawPin = String((payload && payload.roomPin) || '').trim();
+      const wantPrivate = Boolean(createNew && ((payload && payload.isPrivate) || rawPin.length > 0));
       let rawRequestedId = sanitizeRoomId(payload && payload.roomId);
+
+      if (createNew && wantPrivate && (rawPin.length < 3 || rawPin.length > 16)) {
+        if (typeof ack === 'function') {
+          ack({
+            ok: false,
+            error: 'Elegí un PIN de 3 a 16 caracteres para crear tu sala privada.'
+          });
+        }
+        return;
+      }
 
       if (createNew && (!payload.roomId || !String(payload.roomId).trim())) {
         const code = Math.random().toString(36).slice(2, 6);
@@ -1494,6 +1557,12 @@ io.on('connection', (socket) => {
         targetRoomId = findAvailableCommunityRoomId(socket.id);
         overflowedCommunity = targetRoomId !== 'comunitaria-1';
       } else if (isCommunityRoomId(rawRequestedId)) {
+        if (createNew) {
+          if (typeof ack === 'function') {
+            ack({ ok: false, error: 'Elegí otro nombre distinto de "comunitaria" para tu sala nueva.' });
+          }
+          return;
+        }
         const existingComm = rooms.get(rawRequestedId);
         const alreadyIn = existingComm && existingComm.players.some((p) => p.id === socket.id);
         if (existingComm && !alreadyIn && existingComm.players.length >= MAX_PLAYERS_PER_ROOM) {
@@ -1508,9 +1577,12 @@ io.on('connection', (socket) => {
           return;
         }
 
-        const existsWithPlayers = rooms.has(targetRoomId) && rooms.get(targetRoomId).players.length > 0;
-        if (createNew && existsWithPlayers) {
-          const alreadyIn = rooms.get(targetRoomId).players.some((p) => p.id === socket.id);
+        const existingRoom = rooms.get(targetRoomId);
+        const existsWithPlayers = Boolean(existingRoom && existingRoom.players.length > 0);
+        const existsReservedPrivate = Boolean(existingRoom && existingRoom.isPrivate);
+
+        if (createNew && (existsWithPlayers || existsReservedPrivate)) {
+          const alreadyIn = existsWithPlayers && existingRoom.players.some((p) => p.id === socket.id);
           if (!alreadyIn) {
             if (typeof ack === 'function') {
               ack({
@@ -1522,7 +1594,7 @@ io.on('connection', (socket) => {
           }
         }
 
-        if (explicitOnly && !existsWithPlayers) {
+        if (explicitOnly && !existsWithPlayers && !existsReservedPrivate) {
           if (typeof ack === 'function') {
             ack({
               ok: false,
@@ -1532,9 +1604,45 @@ io.on('connection', (socket) => {
           return;
         }
 
-        if (existsWithPlayers) {
-          const existingRoom = rooms.get(targetRoomId);
+        if (existingRoom) {
           const alreadyMember = existingRoom.players.some((p) => p.id === socket.id);
+          if (existingRoom.isPrivate && !alreadyMember) {
+            if (!rawPin) {
+              if (typeof ack === 'function') {
+                ack({
+                  ok: false,
+                  needsPin: true,
+                  roomId: targetRoomId,
+                  error: '🔒 Esta sala es privada. Ingresá el PIN para entrar.'
+                });
+              }
+              return;
+            }
+            const sockIp = getClientIp(socket.request);
+            if (!roomPinLimiter.allow(sockIp)) {
+              if (typeof ack === 'function') {
+                ack({
+                  ok: false,
+                  needsPin: true,
+                  roomId: targetRoomId,
+                  error: 'Demasiados intentos de PIN. Esperá un minuto.'
+                });
+              }
+              return;
+            }
+            if (!verifyRoomPin(existingRoom, rawPin)) {
+              if (typeof ack === 'function') {
+                ack({
+                  ok: false,
+                  needsPin: true,
+                  roomId: targetRoomId,
+                  error: '❌ PIN incorrecto para esta sala privada.'
+                });
+              }
+              return;
+            }
+          }
+
           if (!alreadyMember && existingRoom.players.length >= MAX_PLAYERS_PER_ROOM) {
             if (typeof ack === 'function') {
               ack({
@@ -1574,6 +1682,9 @@ io.on('connection', (socket) => {
       }
 
       const room = await getOrCreateRoom(targetRoomId);
+      if (createNew && !room.isCommunity) {
+        setRoomPin(room, wantPrivate ? rawPin : '');
+      }
       if (desiredName) socket.data.customName = desiredName;
 
       let me = room.players.find((p) => p.id === socket.id);
