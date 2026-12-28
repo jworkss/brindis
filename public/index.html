@@ -2,7 +2,7 @@
 <html lang="es-AR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>Brindis — Brindar a distancia esperando las 12</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -45,7 +45,7 @@
       </p>
 
       <div class="welcome-countdown-box" aria-live="polite">
-        <span class="countdown-kicker">Cuenta regresiva al 1 de enero</span>
+        <span class="countdown-kicker">Cuenta regresiva a 2027</span>
         <strong id="welcomeCountdown" class="countdown-digits">--d : --h : --m : --s</strong>
       </div>
 
@@ -221,19 +221,84 @@
           ✅ ¡Ya tenés tu donación activa! Todos los tragos y resets ilimitados están habilitados en tu cuenta.
         </div>
 
-        <!-- Opciones privadas para enviar la donación (Tecito + Stripe) -->
+        <!-- Donación en 2 pasos: Paso 1 elegir medio de pago -> Paso 2 ver sus datos y enviar -->
         <div id="donateSendOptionsBox" class="donate-transfer-box">
-          <!-- Código único del usuario para vincular su donación sin exponer datos bancarios -->
-          <div class="wallet-details-card">
-            <div class="wallet-detail-row">
-              <span class="wd-label">Tu código único:</span>
-              <code id="donConceptValue" class="wd-code wd-concept">BRINDIS-000000</code>
-              <button id="btnCopyConcept" type="button" class="copy-mini-btn">📋 Copiar código</button>
+          <div id="donationPendingBanner" class="donation-pending-banner hidden"></div>
+
+          <!-- PASO 1: Elegir medio de pago -->
+          <div id="donateStep1Box" class="donate-step-box">
+            <div class="donate-step-header">
+              <span class="donate-step-badge">Paso 1 de 2 · Elegí el medio de pago</span>
             </div>
-            <span class="modal-hint">
-              🔒 Pegá este código en el mensaje al donar en <strong>Tecito</strong>: vincula la donación a tu usuario cuidando la privacidad bancaria de ambas partes.
-            </span>
+            <div class="donate-methods-picker">
+              <button id="btnSelectDonateTecito" type="button" class="donate-method-choice">
+                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 10h10l-1 9a3 3 0 0 1-3 2h-2a3 3 0 0 1-3-2l-1-9Z" />
+                  <path d="M15 4l-3 6" />
+                </svg>
+                <span class="dmc-texts">
+                  <strong>Tecito · Pesos y Tarjetas (Argentina)</strong>
+                  <small>Privado, sin exponer datos bancarios</small>
+                </span>
+              </button>
+
+              <button id="btnSelectDonateStripe" type="button" class="donate-method-choice">
+                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                  <path d="M3 10h18" />
+                </svg>
+                <span class="dmc-texts">
+                  <strong>Stripe · Tarjeta / Apple Pay / Google Pay</strong>
+                  <small>Pago internacional seguro</small>
+                </span>
+              </button>
+
+              <button id="btnSelectDonateTransfer" type="button" class="donate-method-choice hidden">
+                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 18h18M12 4l9 6H3l9-6Z" />
+                </svg>
+                <span class="dmc-texts">
+                  <strong>Transferencia directa (Alias / QR)</strong>
+                  <small>Desde cualquier billetera argentina</small>
+                </span>
+              </button>
+
+              <button id="btnSelectDonateMp" type="button" class="donate-method-choice hidden">
+                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                  <path d="M7 15h4" />
+                </svg>
+                <span class="dmc-texts">
+                  <strong>Checkout Mercado Pago</strong>
+                  <small>Acreditación automática</small>
+                </span>
+              </button>
+            </div>
           </div>
+
+          <!-- PASO 2: Datos del medio elegido -->
+          <div id="donateStep2Box" class="donate-step-box hidden">
+            <div class="donate-step2-topbar">
+              <button id="btnDonateBackStep1" type="button" class="modal-btn donate-back-btn">
+                <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M19 12H5m0 0 6-6m-6 6 6 6" />
+                </svg>
+                <span>Cambiar medio</span>
+              </button>
+              <span id="donateStep2Title" class="donate-step-badge">Paso 2 de 2 · Datos para donar</span>
+            </div>
+
+            <!-- Código único del usuario para vincular su donación sin exponer datos bancarios -->
+            <div id="donateConceptCard" class="wallet-details-card">
+              <div class="wallet-detail-row">
+                <span class="wd-label">Tu código único:</span>
+                <code id="donConceptValue" class="wd-code wd-concept">BRINDIS-000000</code>
+                <button id="btnCopyConcept" type="button" class="copy-mini-btn">📋 Copiar código</button>
+              </div>
+              <span class="modal-hint">
+                🔒 Pegá este código en el mensaje al donar: vincula la donación a tu usuario cuidando la privacidad bancaria de ambas partes.
+              </span>
+            </div>
 
           <!-- Canal 1 (Privado): Tecito (Argentina en Pesos, Transferencias y Tarjetas) -->
           <div id="tecitoMethodGroup" class="donate-method-group">
@@ -319,8 +384,6 @@
             </div>
           </div>
 
-          <div id="donationPendingBanner" class="donation-pending-banner hidden"></div>
-
           <form id="donationReportForm" class="donation-report-form">
             <label class="modal-label" for="inputDonationReceipt">
               ¿Ya enviaste tu donación en Tecito o Stripe? Informá el comprobante o tu nombre en Tecito para activarla:
@@ -357,6 +420,7 @@
             <button id="btnPayDevDemo" type="button" class="modal-btn dev-pay-btn hidden">
               🧪 Simular donación acreditada (Solo Modo Local Dev)
             </button>
+          </div>
           </div>
         </div>
 
@@ -504,6 +568,9 @@
     </div>
   </header>
 
+  <!-- Aviso de caída de conexión y reconexión automática a la misma sala -->
+  <div id="connectionBanner" class="connection-banner hidden" role="status" aria-live="assertive"></div>
+
   <main class="workspace" data-mobile-tab="mesa">
     <section id="mesaSection" class="hero-stage" aria-label="Barra interactiva de tragos">
       <!-- Cinta contextual: Selector de Trago + Nombre en el vaso + Alcoholímetro -->
@@ -585,62 +652,116 @@
         </div>
       </div>
 
-      <!-- La Mesa Protagonista (~50% de la pantalla en celular) + Botón Inteligente + Acciones Secundarias -->
+      <!-- Franja propia sobre la mesa: Cartel de cuenta regresiva a 2027 con guirnalda (nunca tapa objetos ni botones) -->
+      <div id="countdownStrip" class="countdown-strip" aria-live="polite">
+        <svg class="strip-garland" viewBox="0 0 600 22" fill="none" aria-hidden="true">
+          <path d="M0 4 Q150 18 300 6 T600 5" stroke="#FFF8EA" stroke-opacity="0.26" stroke-width="1.4" />
+          <circle class="garland-bulb b1" cx="45" cy="9" r="3.8" fill="#FFC94A" />
+          <circle class="garland-bulb b2" cx="120" cy="12" r="3.8" fill="#FFF8EA" />
+          <circle class="garland-bulb b3" cx="195" cy="9" r="3.8" fill="#FF4F7B" />
+          <circle class="garland-bulb b4" cx="270" cy="7" r="3.8" fill="#5EE0B5" />
+          <circle class="garland-bulb b1" cx="345" cy="9" r="3.8" fill="#FFC94A" />
+          <circle class="garland-bulb b2" cx="420" cy="12" r="3.8" fill="#FFF8EA" />
+          <circle class="garland-bulb b3" cx="495" cy="9" r="3.8" fill="#FF4F7B" />
+          <circle class="garland-bulb b4" cx="560" cy="7" r="3.8" fill="#5EE0B5" />
+        </svg>
+        <div class="countdown-strip-inner">
+          <span id="countdownStripLabel" class="countdown-strip-label">Faltan para 2027:</span>
+          <strong id="patioCountdownText" class="countdown-strip-digits">--d --h --m --s</strong>
+        </div>
+      </div>
+
+      <!-- Quiénes están en la sala + sugerencia directa de invitar cuando estás solo -->
+      <div id="roomMembersStrip" class="room-members-strip" aria-live="polite">
+        <div id="roomMembersList" class="room-members-list"></div>
+        <button
+          id="btnSoloInvite"
+          type="button"
+          class="solo-invite-btn hidden"
+          title="Compartir invitación por WhatsApp o copiar link de la sala"
+        >
+          <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="18" cy="5" r="3" />
+            <circle cx="6" cy="12" r="3" />
+            <circle cx="18" cy="19" r="3" />
+            <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+          </svg>
+          <span>Estás solo · Invitar amigos</span>
+        </button>
+      </div>
+
+      <!-- Avisos breves fuera del área de arrastre para no tapar vasos ni botellas -->
+      <div class="patio-alerts-slot" aria-live="polite">
+        <div id="socialToastBanner" class="social-toast-banner hidden" role="status"></div>
+        <div id="mixWarningBanner" class="mix-warning hidden" role="status">
+          Ten cuidado al mezclar bebidas
+        </div>
+      </div>
+
+      <!-- La Mesa Protagonista (~50% de la pantalla en celular) + Guía Única + Botón Inteligente -->
       <div class="stage-and-bar">
         <div class="canvas-stage-frame">
-          <!-- HUD superior flotante sobre el patio -->
-          <div class="stage-overlay-top">
-            <div id="socialToastBanner" class="social-toast-banner hidden" role="status" aria-live="polite"></div>
-            <div class="stage-toast-pill">
-              <strong id="greetingTitle" class="stage-greeting-tag">Noche de brindis</strong>
-              <span class="dot-sep">·</span>
-              <span id="statusSubtitle" class="stage-sub-text">
-                Arrastrá hielo y botellas a tu vaso o tocá el botón dorado abajo.
-              </span>
-            </div>
-            <div id="mixWarningBanner" class="mix-warning hidden" role="status">
-              Ten cuidado al mezclar bebidas
-            </div>
-          </div>
-
           <canvas id="fernetCanvas" width="1040" height="480"></canvas>
         </div>
 
-        <!-- Controles inferiores: 1 solo botón principal inteligente + fila secundaria SVG con Vaciar separado -->
+        <!-- Controles inferiores: UNA sola guía según el paso + botón principal + Tomar/¡Brindar! accesibles + secundarios -->
         <div class="bar-ledge-card">
-          <div class="status-strip">
-            <div class="ratio-pill">
-              <span id="ratioNumbers">0 hielos · Vaso vacío</span>
-              <span class="dot-sep">·</span>
-              <span id="verdictText">Poné hielo para empezar</span>
-            </div>
-            <span id="floatingQuote" class="leo-quote">«¡Ay amor! Qué lindo momento para brindar...»</span>
+          <div class="single-guide-row" role="status" aria-live="polite">
+            <span id="statusSubtitle" class="single-guide-text">
+              Paso 1: Poné hielo en tu vaso para empezar.
+            </span>
+            <!-- Elementos de estado internos conservados ocultos para compatibilidad total -->
+            <strong id="greetingTitle" class="hidden">Noche de brindis</strong>
+            <span id="ratioNumbers" class="hidden"></span>
+            <span id="verdictText" class="hidden"></span>
+            <span id="floatingQuote" class="hidden"></span>
           </div>
 
-          <!-- Guía rápida opcional (conservada para compatibilidad DOM) -->
           <div id="quickTips" class="quick-tips-strip hidden" role="note">
             <span id="quickTipsText" class="quick-tips-text"></span>
             <button id="btnCloseQuickTips" type="button" class="quick-tips-close" title="Ocultar guía rápida" aria-label="Ocultar guía rápida">✕</button>
           </div>
 
           <div class="app-dock">
-            <!-- 3. UN SOLO BOTÓN PRINCIPAL INTELIGENTE ("Poner hielo" -> "Servir" -> "¡Brindar!" -> "Tomar") -->
+            <!-- Botón principal inteligente (hielo -> servir -> fruta -> brindar -> tomar) + Tomar y ¡Brindar! siempre accesibles -->
             <div class="app-dock-primary">
               <button id="btnSmartAction" class="btn-main-cta" type="button" data-step="ice">
                 <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
                   <rect x="4" y="4" width="16" height="16" rx="3.5" />
-                  <path d="M8 9h3M9 15h6" />
+                  <path d="M12 8v8M8 12h8" />
                 </svg>
                 <span>Poner hielo</span>
               </button>
 
-              <!-- Botón clásico Tomar (oculto visualmente, delegado por #btnSmartAction para preservar lógica e ID) -->
-              <button id="btnDrink" class="dock-btn hidden" type="button" disabled aria-hidden="true">
-                Tomar
+              <button
+                id="btnDrink"
+                class="dock-btn dock-btn-ready hidden"
+                type="button"
+                disabled
+                title="Tomar un trago ahora"
+              >
+                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 4h10l-1.2 14.5a2 2 0 0 1-2 1.8h-3.6a2 2 0 0 1-2-1.8L7 4Z" />
+                  <path d="M7.6 10h8.8" />
+                </svg>
+                <span>Tomar</span>
+              </button>
+
+              <button
+                id="btnToast"
+                class="dock-btn dock-btn-gold"
+                type="button"
+                title="Levantar tu vaso y brindar con toda la sala"
+              >
+                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 22h8M12 15v7M6 3h12l-1.6 7.4a4.4 4.4 0 0 1-8.8 0L6 3Z" />
+                  <path d="M7 7h10" />
+                </svg>
+                <span>¡Brindar!</span>
               </button>
             </div>
 
-            <!-- 4. FILA DE ACCIONES SECUNDARIAS (solo las del trago elegido, SVG + texto) + VACIAR SEPARADO -->
+            <!-- Acciones secundarias (solo las del trago elegido, SVG + texto) + Vaciar separado -->
             <div class="app-dock-tools">
               <div class="secondary-tools-group">
                 <button
@@ -714,19 +835,6 @@
                 >
                   Lima
                 </button>
-
-                <button
-                  id="btnToast"
-                  class="dock-btn dock-btn-gold"
-                  type="button"
-                  title="Levantar tu vaso y brindar con toda la sala"
-                >
-                  <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M8 22h8M12 15v7M6 3h12l-1.6 7.4a4.4 4.4 0 0 1-8.8 0L6 3Z" />
-                    <path d="M7 7h10" />
-                  </svg>
-                  <span>Brindar</span>
-                </button>
               </div>
 
               <!-- Acción destructiva "Vaciar" separada a la derecha para no tocarla sin querer -->
@@ -789,9 +897,7 @@
         <div class="player-card">
           <div class="video-frame-wrap">
             <div id="ytPlayerContainer"></div>
-            <div id="playerOverlayHint" class="player-overlay-hint">
-              Tocá Play para escuchar en tiempo real con la sala (inicia suave al 10%)
-            </div>
+            <div id="playerOverlayHint" class="player-overlay-hint hidden" aria-hidden="true"></div>
           </div>
 
           <div class="now-playing-info">
@@ -842,7 +948,7 @@
             </a>
           </div>
 
-          <!-- Control de volumen individual que arranca en 10% -->
+          <!-- Control de volumen individual (arranca en 10%, nunca supera el elegido) + botón Efectos Sí/No -->
           <div class="volume-row">
             <button id="btnMuteToggle" type="button" class="vol-mute-btn" title="Silenciar o activar la música solo para vos">
               <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -860,6 +966,17 @@
               aria-label="Mi volumen personal"
             />
             <span id="volumeLabel" class="vol-pct">10%</span>
+            <button
+              id="btnAlcoholFxToggle"
+              type="button"
+              class="vol-mute-btn fx-toggle-btn active"
+              title="Activar o desactivar al instante los efectos del alcohol en la rocola"
+            >
+              <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12h3l2.5-6 4 12 3-8 2.5 2H21" />
+              </svg>
+              <span>Efectos: Sí</span>
+            </button>
           </div>
         </div>
 

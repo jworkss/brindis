@@ -235,6 +235,7 @@
     play: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none"/></svg>',
     pause: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></svg>',
     drop: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.7 6 11a6 6 0 0 1-12 0c0-4.3 6-11 6-11Z"/></svg>',
+    wave: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2.5-6 4 12 3-8 2.5 2H21"/></svg>',
     user: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
     heart: '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7-4.4-7-10.2a4.3 4.3 0 0 1 7-3.3 4.3 4.3 0 0 1 7 3.3c0 5.8-7 10.2-7 10.2Z"/></svg>'
   };
@@ -259,12 +260,19 @@
   const ctx = canvas.getContext('2d');
   const workspaceEl = document.querySelector('.workspace');
 
-  // Bienvenida
+  // Bienvenida y Franja de Cuenta Regresiva a 2027
   const welcomeScreen = document.getElementById('welcomeScreen');
   const welcomeLiveCount = document.getElementById('welcomeLiveCount');
   const welcomeCountdown = document.getElementById('welcomeCountdown');
   const welcomeForm = document.getElementById('welcomeForm');
   const welcomeNameInput = document.getElementById('welcomeNameInput');
+  const countdownStrip = document.getElementById('countdownStrip');
+  const countdownStripLabel = document.getElementById('countdownStripLabel');
+  const patioCountdownText = document.getElementById('patioCountdownText');
+  const connectionBanner = document.getElementById('connectionBanner');
+  const roomMembersStrip = document.getElementById('roomMembersStrip');
+  const roomMembersList = document.getElementById('roomMembersList');
+  const btnSoloInvite = document.getElementById('btnSoloInvite');
 
   const roomPill = document.getElementById('roomPill');
   const roomPillText = document.getElementById('roomPillText');
@@ -301,6 +309,15 @@
   const vipPriceTag = document.getElementById('vipPriceTag');
   const vipAlreadyUnlockedMsg = document.getElementById('vipAlreadyUnlockedMsg');
   const donateSendOptionsBox = document.getElementById('donateSendOptionsBox');
+  const donateStep1Box = document.getElementById('donateStep1Box');
+  const donateStep2Box = document.getElementById('donateStep2Box');
+  const donateStep2Title = document.getElementById('donateStep2Title');
+  const donateConceptCard = document.getElementById('donateConceptCard');
+  const btnSelectDonateTecito = document.getElementById('btnSelectDonateTecito');
+  const btnSelectDonateStripe = document.getElementById('btnSelectDonateStripe');
+  const btnSelectDonateTransfer = document.getElementById('btnSelectDonateTransfer');
+  const btnSelectDonateMp = document.getElementById('btnSelectDonateMp');
+  const btnDonateBackStep1 = document.getElementById('btnDonateBackStep1');
   const tecitoMethodGroup = document.getElementById('tecitoMethodGroup');
   const btnPayTecito = document.getElementById('btnPayTecito');
   const btnToggleTecitoQr = document.getElementById('btnToggleTecitoQr');
@@ -419,6 +436,7 @@
   const btnShuffle = document.getElementById('btnShuffle');
   const btnOpenYoutube = document.getElementById('btnOpenYoutube');
   const btnMuteToggle = document.getElementById('btnMuteToggle');
+  const btnAlcoholFxToggle = document.getElementById('btnAlcoholFxToggle');
   const volumeSlider = document.getElementById('volumeSlider');
   const volumeLabel = document.getElementById('volumeLabel');
 
@@ -487,8 +505,14 @@
       this.pourNode = null;
       this.pourGain = null;
       this.pourFilter = null;
-      this.drunkOsc = null;
-      this.drunkGain = null;
+      this.drunkOscA = null;
+      this.drunkOscB = null;
+      this.drunkRingOsc = null;
+      this.drunkHumGain = null;
+      this.drunkRingGain = null;
+      this.drunkMuffleNode = null;
+      this.drunkMuffleFilter = null;
+      this.drunkMuffleGain = null;
       this.lastClink = 0;
       this.lastVesselClink = 0;
     }
@@ -531,6 +555,24 @@
     playToastCheer() {
       this.playClink(0.95);
       setTimeout(() => this.playClink(0.8), 95);
+    }
+
+    playCountdownTick(secLeft) {
+      const ac = this.ensure();
+      if (!ac) return;
+      const t = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      const isFinalThree = secLeft <= 3;
+      osc.type = isFinalThree ? 'triangle' : 'sine';
+      const baseFreq = secLeft === 0 ? 1046.5 : isFinalThree ? 880 : 660;
+      osc.frequency.setValueAtTime(baseFreq, t);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.92, t + (secLeft === 0 ? 0.35 : 0.08));
+      gain.gain.setValueAtTime(secLeft === 0 ? 0.14 : 0.085, t);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + (secLeft === 0 ? 0.38 : 0.09));
+      osc.connect(gain).connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + (secLeft === 0 ? 0.4 : 0.1));
     }
 
     // Sonido acústico diferenciado al chocar cualesquiera dos vasos, shots, botellas viajeras o copas
@@ -699,35 +741,58 @@
       });
     }
 
-    // Pulso grave suave de ambiente ("oídos retumbando en el bar") cuando sube el alcohol en sangre
-    updateDrunkAudioPulse(bac, musicActive, nowMs) {
-      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
-      if (bac < 0.85 || !musicActive) {
-        if (this.drunkGain) {
-          this.drunkGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15);
+    // Corta al instante el zumbido tenue de Web Audio (al silenciar, resetear o apagar Efectos)
+    stopDrunkHumImmediate() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      [this.drunkHumGain, this.drunkMuffleGain, this.drunkRingGain].forEach((gNode) => {
+        if (gNode) {
+          gNode.gain.cancelScheduledValues(now);
+          gNode.gain.setValueAtTime(0.0001, now);
         }
+      });
+    }
+
+    // Zumbido tenue con Web Audio únicamente en estado "Muy pasado" (>= 1.50 g/L)
+    updateDrunkAudioPulse(bac, musicActive, nowMs) {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime;
+
+      if (!this.enabled || bac < 1.5 || !musicActive) {
+        if (this.drunkHumGain) this.drunkHumGain.gain.setTargetAtTime(0.0001, now, 0.08);
+        if (this.drunkMuffleGain) this.drunkMuffleGain.gain.setTargetAtTime(0.0001, now, 0.08);
+        if (this.drunkRingGain) this.drunkRingGain.gain.setTargetAtTime(0.0001, now, 0.08);
         return;
       }
 
-      if (!this.drunkOsc) {
-        const osc = this.ctx.createOscillator();
-        const filter = this.ctx.createBiquadFilter();
-        const gain = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = 74;
-        filter.type = 'lowpass';
-        filter.frequency.value = 140;
-        gain.gain.value = 0.0001;
-        osc.connect(filter).connect(gain).connect(this.ctx.destination);
-        osc.start();
-        this.drunkOsc = osc;
-        this.drunkGain = gain;
+      if (!this.drunkOscA) {
+        const oscA = this.ctx.createOscillator();
+        const oscB = this.ctx.createOscillator();
+        const humFilter = this.ctx.createBiquadFilter();
+        const humGain = this.ctx.createGain();
+        oscA.type = 'sine';
+        oscB.type = 'sine';
+        oscA.frequency.value = 144;
+        oscB.frequency.value = 146.8;
+        humFilter.type = 'lowpass';
+        humFilter.frequency.value = 260;
+        humGain.gain.value = 0.0001;
+        oscA.connect(humFilter);
+        oscB.connect(humFilter);
+        humFilter.connect(humGain).connect(this.ctx.destination);
+        oscA.start();
+        oscB.start();
+
+        this.drunkOscA = oscA;
+        this.drunkOscB = oscB;
+        this.drunkHumGain = humGain;
       }
 
-      const intensity = Math.min(1, (bac - 0.85) / 1.8);
-      const swell = 0.5 + 0.5 * Math.sin(nowMs * 0.0019);
-      this.drunkOsc.frequency.setTargetAtTime(68 + swell * 14, this.ctx.currentTime, 0.1);
-      this.drunkGain.gain.setTargetAtTime(0.004 + intensity * swell * 0.022, this.ctx.currentTime, 0.12);
+      const intensity = Math.min(1, (bac - 1.5) / 1.2);
+      const slowSwell = 0.5 + 0.5 * Math.sin(nowMs * 0.0016);
+      this.drunkOscA.frequency.setTargetAtTime(140 + slowSwell * 10, now, 0.12);
+      this.drunkOscB.frequency.setTargetAtTime(142.8 + slowSwell * 10.4, now, 0.12);
+      this.drunkHumGain.gain.setTargetAtTime(0.0035 + intensity * 0.0085, now, 0.12);
     }
 
     setPouring(type) {
@@ -1173,6 +1238,78 @@
     donorReceiptCard.classList.remove('hidden');
   }
 
+  let activeDonationStepMethod = null;
+
+  function setDonationWizardStep(methodKey) {
+    activeDonationStepMethod = methodKey || null;
+    const dest = (state.payments && state.payments.donationDestination) || {};
+    if (!donateStep1Box || !donateStep2Box) return;
+
+    if (!activeDonationStepMethod) {
+      donateStep1Box.classList.remove('hidden');
+      donateStep2Box.classList.add('hidden');
+      return;
+    }
+
+    donateStep1Box.classList.add('hidden');
+    donateStep2Box.classList.remove('hidden');
+
+    const stepTitles = {
+      tecito: 'Paso 2 de 2 · Datos de Tecito',
+      stripe: 'Paso 2 de 2 · Datos de Stripe',
+      transfer: 'Paso 2 de 2 · Transferencia directa',
+      mp: 'Paso 2 de 2 · Checkout Mercado Pago'
+    };
+    if (donateStep2Title) {
+      donateStep2Title.textContent = stepTitles[activeDonationStepMethod] || 'Paso 2 de 2 · Datos para donar';
+    }
+
+    tecitoQrPanel.classList.add('hidden');
+    stripeQrPanel.classList.add('hidden');
+    argQrPanel.classList.add('hidden');
+
+    tecitoMethodGroup.classList.toggle('hidden', activeDonationStepMethod !== 'tecito');
+    stripeMethodGroup.classList.toggle('hidden', activeDonationStepMethod !== 'stripe');
+    directTransferMethodGroup.classList.toggle(
+      'hidden',
+      !(activeDonationStepMethod === 'transfer' && dest.hasDirectTransfer)
+    );
+
+    const needsConceptAndReport =
+      activeDonationStepMethod === 'tecito' ||
+      activeDonationStepMethod === 'stripe' ||
+      activeDonationStepMethod === 'transfer';
+    if (donateConceptCard) {
+      donateConceptCard.classList.toggle('hidden', !needsConceptAndReport);
+    }
+    donationReportForm.classList.toggle('hidden', state.isVip || !needsConceptAndReport);
+
+    const showCheckoutBox =
+      activeDonationStepMethod === 'mp' ||
+      Boolean(dest.externalUrl && isSafeExternalCheckoutUrl(dest.externalUrl)) ||
+      Boolean(state.payments && state.payments.devDemoAllowed && !state.isVip);
+    vipCheckoutActions.classList.toggle('hidden', !showCheckoutBox);
+  }
+
+  if (btnSelectDonateTecito) {
+    btnSelectDonateTecito.addEventListener('click', () => setDonationWizardStep('tecito'));
+  }
+  if (btnSelectDonateStripe) {
+    btnSelectDonateStripe.addEventListener('click', () => setDonationWizardStep('stripe'));
+  }
+  if (btnSelectDonateTransfer) {
+    btnSelectDonateTransfer.addEventListener('click', () => setDonationWizardStep('transfer'));
+  }
+  if (btnSelectDonateMp) {
+    btnSelectDonateMp.addEventListener('click', () => setDonationWizardStep('mp'));
+  }
+  if (btnDonateBackStep1) {
+    btnDonateBackStep1.addEventListener('click', () => {
+      showDonateFeedback('');
+      setDonationWizardStep(null);
+    });
+  }
+
   function renderDonationDestinationUI() {
     const dest = (state.payments && state.payments.donationDestination) || {};
     const suggested = Number(dest.suggestedArs || state.payments.priceArs || 2000);
@@ -1187,7 +1324,6 @@
 
     // Canal 1 (Privado): Tecito
     const hasTecitoOption = Boolean(dest.tecitoUrl && isSafeExternalCheckoutUrl(dest.tecitoUrl));
-    tecitoMethodGroup.classList.remove('hidden');
     tecitoMethodGroup.dataset.tecitoUrl = hasTecitoOption ? dest.tecitoUrl : '';
     btnPayTecito.textContent = hasTecitoOption
       ? '🧉 Copiar código e ir a Tecito'
@@ -1195,14 +1331,15 @@
 
     // Canal 2 (Privado): Stripe
     const hasStripeOption = Boolean(dest.stripePaymentLink || state.payments.stripeConfigured);
-    stripeMethodGroup.classList.remove('hidden');
     btnPayStripe.textContent = hasStripeOption
       ? '💜 Ir al enlace de Stripe'
       : '💜 Ir al enlace de Stripe (Configurar en .env)';
 
     // Canal Opcional de Transferencia Directa: OCULTO por defecto para cuidar privacidad bancaria
+    if (btnSelectDonateTransfer) {
+      btnSelectDonateTransfer.classList.toggle('hidden', !dest.hasDirectTransfer);
+    }
     if (dest.hasDirectTransfer) {
-      directTransferMethodGroup.classList.remove('hidden');
       donWalletLabel.textContent = dest.walletLabel || 'Transferencia directa';
       donAliasValue.textContent = dest.alias || '';
       if (dest.holder) {
@@ -1217,8 +1354,6 @@
       } else {
         donCvuRow.classList.add('hidden');
       }
-    } else {
-      directTransferMethodGroup.classList.add('hidden');
     }
 
     if (dest.externalUrl && isSafeExternalCheckoutUrl(dest.externalUrl)) {
@@ -1228,6 +1363,9 @@
       btnDonateExternalLink.classList.add('hidden');
     }
 
+    if (btnSelectDonateMp) {
+      btnSelectDonateMp.classList.toggle('hidden', !state.payments.mpConfigured);
+    }
     btnPayMp.classList.toggle('hidden', !state.payments.mpConfigured);
     btnPayDevDemo.classList.toggle('hidden', !state.payments.devDemoAllowed || state.isVip);
 
@@ -1238,6 +1376,7 @@
       donationPendingBanner.classList.add('hidden');
     }
 
+    setDonationWizardStep(activeDonationStepMethod);
     renderDonorReceiptCard();
   }
 
@@ -1417,6 +1556,7 @@
       return;
     }
     authModal.classList.add('hidden');
+    activeDonationStepMethod = null;
     renderDonationDestinationUI();
     showDonateFeedback(promptMsg, false);
     donateModal.classList.remove('hidden');
@@ -1471,6 +1611,7 @@
       });
 
       // Reconectar Socket.IO para que tome de inmediato la cookie HttpOnly firmada
+      intentionalAuthReconnect = true;
       socket.disconnect();
       socket.connect();
 
@@ -1497,6 +1638,7 @@
     await refreshAuthStatus();
     showAuthFeedback('Cerraste tu sesión.', true);
     donateModal.classList.add('hidden');
+    intentionalAuthReconnect = true;
     socket.disconnect();
     socket.connect();
   });
@@ -1833,8 +1975,7 @@
     }
 
     sfx.playWaterRefresh();
-    applyLocalVolume();
-    restoreNormalPlaybackRate();
+    cutAllAlcoholAudioEffectsImmediately(true);
     socket.emit('player:syncBac', { bac: 0 });
     greetingTitle.textContent = '¡Como nuevo!';
     setSubtitle('💧 Vaso de agua helada: alcohol en sangre en 0.00 g/L. Pulso firme y música nítida otra vez.');
@@ -1909,47 +2050,113 @@
     }
   }
 
-  // Máquina de estados del Botón Principal Inteligente ("Poner hielo" -> "Servir" -> "Tomar")
-  // "Brindar" queda siempre disponible como botón propio aparte sin bloquear "Tomar".
+  // Máquina de estados del Botón Principal Inteligente (hielo -> servir -> fruta -> brindar -> tomar)
+  // "Tomar" y "¡Brindar!" quedan siempre accesibles apenas se puedan usar.
   function computeSmartActionState() {
     const meta = getDrinkMeta(state.drinkType);
+    const fruitMeta = getDrinkFruitMeta(state.drinkType);
     const g = state.glass;
     const iceCount = getMyIceCount();
     const parts = getDrinkFillParts(g, state.drinkType);
     const total = parts.primary + parts.mixer;
+    const hasFruitNow = Boolean(g.hasGarnish || (state.drinkType === 'tequila' && g.hasLime));
 
     if (meta.usesIce && (state.needsMoreIce || (iceCount === 0 && total < 0.08))) {
-      return { step: 'ice', icon: 'ice', label: 'Poner hielo' };
+      return {
+        step: 'ice',
+        icon: 'ice',
+        label: 'Poner hielo',
+        guide: 'Paso 1: Poné hielo en tu vaso (arrastrá de la hielera o tocá Poner hielo).'
+      };
     }
     if (state.drinkType === 'tequila' && !g.hasSalt && total < 0.08) {
-      return { step: 'salt', icon: 'salt', label: 'Poner sal' };
+      return {
+        step: 'salt',
+        icon: 'salt',
+        label: 'Poner sal',
+        guide: 'Paso 1: Escarchá el borde con sal o serví directo el Tequila.'
+      };
     }
     if (state.drinkType === 'tequila' && total < 0.45) {
-      return { step: 'pour', icon: 'pour', label: 'Servir' };
+      return {
+        step: 'pour',
+        icon: 'pour',
+        label: 'Servir',
+        guide: 'Paso 2: Levantá la botella de Tequila sobre el vasito o tocá Servir.'
+      };
     }
     if (state.drinkType === 'agua' && total < 0.32) {
-      return { step: 'pour', icon: 'pour', label: 'Servir agua' };
+      return {
+        step: 'pour',
+        icon: 'pour',
+        label: 'Servir agua',
+        guide: 'Paso 2: Serví Agua Mineral fresca en tu vaso.'
+      };
     }
     if (meta.bottles && meta.bottles.length >= 2) {
       if (parts.primary < 0.16 && parts.mixer < 0.12) {
-        return { step: 'pour', icon: 'pour', label: 'Servir' };
+        return {
+          step: 'pour',
+          icon: 'pour',
+          label: 'Servir',
+          guide: 'Paso 2: Levantá la botella hacia tu vaso o tocá Servir.'
+        };
       }
       if (parts.primary >= 0.16 && parts.mixer < 0.08 && total < 0.72) {
-        return { step: 'pour', icon: 'pour', label: 'Servir' };
+        return {
+          step: 'pour',
+          icon: 'pour',
+          label: 'Servir',
+          guide: 'Paso 2: Completá la mezcla con la segunda botella o tocá Servir.'
+        };
       }
     }
     if (total < 0.12) {
-      return { step: 'pour', icon: 'pour', label: 'Servir' };
+      return {
+        step: 'pour',
+        icon: 'pour',
+        label: 'Servir',
+        guide: 'Paso 2: Serví tu bebida arrastrando la botella o con el botón Servir.'
+      };
+    }
+    if (fruitMeta && !hasFruitNow) {
+      const cleanFruit = fruitMeta.label.charAt(0) + fruitMeta.label.slice(1).toLowerCase();
+      return {
+        step: 'fruit',
+        icon: 'fruit',
+        label: `Sumar ${cleanFruit.toLowerCase()}`,
+        guide: `Paso 3: Sumale ${cleanFruit.toLowerCase()} del plato, o ya podés brindar o tomar.`
+      };
+    }
+    if (state.drinkType !== 'agua' && !state.hasToastedCurrentFill) {
+      return {
+        step: 'toast',
+        icon: 'toast',
+        label: '¡Brindar!',
+        guide: '¡Trago listo! Chocá tu vaso en la mesa, brindá con la sala o tomá cuando quieras.'
+      };
     }
     return {
       step: 'drink',
       icon: 'sip',
-      label: state.drinkType === 'agua' ? 'Tomar agua' : 'Tomar'
+      label: state.drinkType === 'agua' ? 'Tomar agua' : 'Tomar',
+      guide:
+        state.drinkType === 'agua'
+          ? 'Agua fresca lista para hidratarte.'
+          : `${Math.round(total * 100)}% servido · Mové tu vaso por la mesa, brindá o tomá un trago.`
     };
   }
 
+  let guideOverrideUntilMs = 0;
+
   function syncSmartPrimaryButton() {
     if (!btnSmartAction) return;
+    const meta = getDrinkMeta(state.drinkType);
+    const parts = getDrinkFillParts(state.glass, state.drinkType);
+    const total = parts.primary + parts.mixer;
+    const minDrinkable = state.drinkType === 'tequila' ? 0.1 : 0.08;
+    const canDrinkNow = total >= minDrinkable && !(meta.usesIce && state.needsMoreIce);
+
     const next = computeSmartActionState();
     if (
       btnSmartAction.dataset.step !== next.step ||
@@ -1959,8 +2166,19 @@
       btnSmartAction.dataset.label = next.label;
       setBtnSvgLabel(btnSmartAction, next.icon, next.label);
     }
+
+    // "Tomar" siempre accesible apenas haya bebida lista para tomar (salvo que ya sea el botón principal)
+    if (btnDrink) {
+      btnDrink.disabled = !canDrinkNow;
+      btnDrink.classList.toggle('hidden', !canDrinkNow || next.step === 'drink');
+    }
+    // "¡Brindar!" siempre accesible (salvo cuando ya ocupa el botón principal)
     if (btnToast) {
-      btnToast.classList.remove('hidden');
+      btnToast.classList.toggle('hidden', next.step === 'toast');
+    }
+
+    if (performance.now() >= guideOverrideUntilMs) {
+      statusSubtitle.textContent = next.guide;
     }
   }
 
@@ -2063,12 +2281,9 @@
 
   function updateQuickTips(drinkType = state.drinkType) {
     if (!quickTips || !quickTipsText) return;
-    if (localStorage.getItem('brindis_tips_hidden') === '1') {
-      quickTips.classList.add('hidden');
-      return;
-    }
     quickTipsText.textContent = QUICK_TIPS_BY_DRINK[drinkType] || QUICK_TIPS_BY_DRINK.fernet;
-    quickTips.classList.remove('hidden');
+    // Conservamos UNA sola guía según el paso (#statusSubtitle)
+    quickTips.classList.add('hidden');
   }
 
   if (btnCloseQuickTips) {
@@ -2082,6 +2297,7 @@
     if (nameChipValue) {
       nameChipValue.textContent = state.myName || 'Tu vaso';
     }
+    updateRoomMembersUI();
   }
 
   function openInlineNameEditor() {
@@ -2256,35 +2472,115 @@
   if (tabBtnRocola) tabBtnRocola.addEventListener('click', () => setMobileTab('rocola'));
   if (btnMiniOpenRocola) btnMiniOpenRocola.addEventListener('click', () => setMobileTab('rocola'));
 
-  // ---------- Socket.IO + Pantalla de Bienvenida ----------
-  const socket = window.io({ withCredentials: true });
+  // ---------- Socket.IO + Pantalla de Bienvenida + Cuenta Regresiva a 2027 ----------
+  const socket = window.io({
+    withCredentials: true,
+    reconnection: true,
+    reconnectionDelay: 800,
+    reconnectionDelayMax: 4000
+  });
   let hasJoinedOnce = false;
+  let intentionalAuthReconnect = false;
+  let wasDisconnectedFromRoom = false;
+  let reconnectBannerTimer = null;
+
+  function showConnectionBanner(msg, isRecovered = false) {
+    if (!connectionBanner) return;
+    if (reconnectBannerTimer) {
+      clearTimeout(reconnectBannerTimer);
+      reconnectBannerTimer = null;
+    }
+    if (!msg) {
+      connectionBanner.classList.add('hidden');
+      connectionBanner.classList.remove('reconnected');
+      return;
+    }
+    connectionBanner.textContent = msg;
+    connectionBanner.classList.toggle('reconnected', Boolean(isRecovered));
+    connectionBanner.classList.remove('hidden');
+    if (isRecovered) {
+      reconnectBannerTimer = setTimeout(() => {
+        connectionBanner.classList.add('hidden');
+        connectionBanner.classList.remove('reconnected');
+      }, 2800);
+    }
+  }
   const urlParams = new URLSearchParams(window.location.search);
   const initialUrlRoom = (urlParams.get('sala') || '').trim();
   const paymentReturnState = (urlParams.get('pago') || '').trim();
-  const bypassWelcomeByLink = Boolean(initialUrlRoom) || Boolean(paymentReturnState);
+  const testCountdownParam = Number(urlParams.get('test'));
+  const hasCountdownTest = Number.isFinite(testCountdownParam) && testCountdownParam > 0;
+  const countdownTargetMs = hasCountdownTest
+    ? Date.now() + testCountdownParam * 1000
+    : new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
+
+  const bypassWelcomeByLink = Boolean(initialUrlRoom) || Boolean(paymentReturnState) || hasCountdownTest;
   state.hasEnteredPatio = bypassWelcomeByLink;
 
-  // Cuenta regresiva en vivo al 1 de enero (00:00 hs hora local)
+  let lastTickSecondPlayed = null;
+  let happy2027Celebrated = false;
+  let fireworksActiveUntilMs = 0;
+
+  // Cuenta regresiva recalculada desde el reloj local hasta 00:00 del 1/1/2027 (o ?test=10)
   function updateNewYearCountdown() {
-    if (!welcomeCountdown) return;
-    const nowDate = new Date();
-    const year = nowDate.getFullYear();
-    // Si ya es 1 de enero en la primera hora, festejar Año Nuevo
-    if (nowDate.getMonth() === 0 && nowDate.getDate() === 1 && nowDate.getHours() === 0) {
-      welcomeCountdown.textContent = '¡Feliz Año Nuevo! Ya son las 12';
+    const diffMs = countdownTargetMs - Date.now();
+
+    if (diffMs <= 0) {
+      if (welcomeCountdown) welcomeCountdown.textContent = '¡Feliz 2027!';
+      if (patioCountdownText) patioCountdownText.textContent = '¡Feliz 2027!';
+      if (countdownStrip) {
+        countdownStrip.classList.remove('final-ten');
+        countdownStrip.classList.add('new-year-arrived');
+      }
+      if (!happy2027Celebrated) {
+        happy2027Celebrated = true;
+        fireworksActiveUntilMs = performance.now() + 35000;
+        if (state.hasEnteredPatio) {
+          sfx.playCountdownTick(0);
+          sfx.playToastCheer();
+        }
+      }
       return;
     }
-    const targetJan1 = new Date(year + 1, 0, 1, 0, 0, 0, 0);
-    const diffMs = Math.max(0, targetJan1.getTime() - nowDate.getTime());
+
+    const ceilSec = Math.ceil(diffMs / 1000);
+    if (ceilSec <= 10) {
+      if (countdownStrip) {
+        countdownStrip.classList.add('final-ten');
+        countdownStrip.classList.remove('new-year-arrived');
+      }
+      if (countdownStripLabel) countdownStripLabel.textContent = 'Últimos segundos:';
+      const bigDigits = `¡${ceilSec}!`;
+      if (patioCountdownText) patioCountdownText.textContent = bigDigits;
+      if (welcomeCountdown) welcomeCountdown.textContent = `Faltan ${ceilSec}s para 2027`;
+
+      if (lastTickSecondPlayed !== ceilSec) {
+        lastTickSecondPlayed = ceilSec;
+        if (state.hasEnteredPatio) {
+          sfx.playCountdownTick(ceilSec);
+        }
+      }
+      return;
+    }
+
+    if (countdownStrip) {
+      countdownStrip.classList.remove('final-ten', 'new-year-arrived');
+    }
+    if (countdownStripLabel) countdownStripLabel.textContent = 'Faltan para 2027:';
+
     const totalSec = Math.floor(diffMs / 1000);
     const days = Math.floor(totalSec / 86400);
     const hours = Math.floor((totalSec % 86400) / 3600);
     const mins = Math.floor((totalSec % 3600) / 60);
     const secs = totalSec % 60;
     const pad2 = (n) => String(n).padStart(2, '0');
-    welcomeCountdown.textContent = `${pad2(days)}d : ${pad2(hours)}h : ${pad2(mins)}m : ${pad2(secs)}s`;
+    const formatted = `${pad2(days)}d : ${pad2(hours)}h : ${pad2(mins)}m : ${pad2(secs)}s`;
+    if (welcomeCountdown) welcomeCountdown.textContent = formatted;
+    if (patioCountdownText) patioCountdownText.textContent = formatted;
   }
+
+  updateNewYearCountdown();
+  setInterval(updateNewYearCountdown, 200);
 
   async function refreshWelcomeRoomPreview() {
     if (!welcomeLiveCount || state.hasEnteredPatio) return;
@@ -2313,9 +2609,7 @@
       welcomeNameInput.value = savedWelcomeName;
     }
     welcomeScreen.classList.remove('hidden');
-    updateNewYearCountdown();
     refreshWelcomeRoomPreview();
-    setInterval(updateNewYearCountdown, 1000);
     setInterval(refreshWelcomeRoomPreview, 8000);
   }
 
@@ -2343,6 +2637,24 @@
     setSubtitle('Pago recibido. Verificando acreditación de tus tragos...');
   }
 
+  function updateRoomMembersUI() {
+    if (!roomMembersList) return;
+    const peersArr = Array.from(state.peers.values());
+    const myLabel = escapeHtml(state.myName || 'Tu vaso');
+    const chips = [
+      '<span class="room-members-label">En la mesa:</span>',
+      `<span class="member-presence-chip is-me">${myLabel} (vos)</span>`
+    ];
+    peersArr.forEach((p) => {
+      chips.push(`<span class="member-presence-chip">${escapeHtml(p.name || 'Invitado')}</span>`);
+    });
+    roomMembersList.innerHTML = chips.join('');
+
+    if (btnSoloInvite) {
+      btnSoloInvite.classList.toggle('hidden', peersArr.length > 0);
+    }
+  }
+
   function updateRoomBadgeUI() {
     const totalCount = 1 + state.peers.size;
     const compactRoom = window.innerWidth <= 680;
@@ -2354,6 +2666,7 @@
     } else if (roomPill) {
       roomPill.textContent = label;
     }
+    updateRoomMembersUI();
   }
 
   function applyServerRoom(roomSnap, initialPlacement = false) {
@@ -2437,8 +2750,13 @@
         }
         state.peers.clear();
         state.remoteBottles.clear();
-        applyServerRoom(res.room, true);
+        applyServerRoom(res.room, !opts.isReconnect);
         state.syncDirty = true;
+
+        if (wasDisconnectedFromRoom) {
+          wasDisconnectedFromRoom = false;
+          showConnectionBanner(`Conexión recuperada · Volviste a la sala ${res.room.id}`, true);
+        }
 
         modalError.classList.add('hidden');
         roomModal.classList.add('hidden');
@@ -2458,6 +2776,31 @@
     );
   }
 
+  socket.on('disconnect', () => {
+    sfx.setPouring(null);
+    if (intentionalAuthReconnect) {
+      intentionalAuthReconnect = false;
+      return;
+    }
+    if (state.hasEnteredPatio || hasJoinedOnce) {
+      wasDisconnectedFromRoom = true;
+      showConnectionBanner(
+        `Se cayó la conexión · Reconectando a la sala ${state.roomId || 'actual'}...`,
+        false
+      );
+    }
+  });
+
+  socket.on('connect_error', () => {
+    if (state.hasEnteredPatio || hasJoinedOnce) {
+      wasDisconnectedFromRoom = true;
+      showConnectionBanner(
+        `Sin conexión con el servidor · Reintentando entrar a ${state.roomId || 'tu sala'}...`,
+        false
+      );
+    }
+  });
+
   socket.on('connect', () => {
     if (!state.hasEnteredPatio) {
       refreshWelcomeRoomPreview();
@@ -2467,7 +2810,8 @@
       if (initialUrlRoom) requestJoinRoom({ autoCommunity: false, roomId: initialUrlRoom });
       else requestJoinRoom({ autoCommunity: true });
     } else {
-      requestJoinRoom({ autoCommunity: state.isCommunity, roomId: state.roomId });
+      // Reconectar siempre a la MISMA sala exacta en la que estaba el usuario
+      requestJoinRoom({ autoCommunity: false, roomId: state.roomId, isReconnect: true });
     }
   });
 
@@ -2710,19 +3054,42 @@
     });
   });
 
-  btnCopyRoom.addEventListener('click', async () => {
+  async function shareOrCopyRoomLink(triggerBtn = btnCopyRoom) {
     closeMobileTopMenu();
     const shareUrl = `${window.location.origin}/?sala=${encodeURIComponent(state.roomId)}`;
+    const shareTitle = 'Brindis · Esperando las 12';
+    const shareText = `¡Sumate a mi mesa (${state.roomId}) en Brindis para preparar un trago, poner música y brindar!`;
+
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl
+        });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        // Si falla el menú nativo en escritorio, cae a copiar el link al portapapeles
+      }
+    }
+
+    const defaultText = triggerBtn === btnSoloInvite ? 'Estás solo · Invitar amigos' : 'Invitar';
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setBtnSvgLabel(btnCopyRoom, 'check', 'Copiado');
+      setBtnSvgLabel(triggerBtn, 'check', 'Link copiado');
       setTimeout(() => {
-        setBtnSvgLabel(btnCopyRoom, 'share', 'Invitar');
+        setBtnSvgLabel(triggerBtn, 'share', defaultText);
       }, 2200);
     } catch {
-      window.prompt('Compartí este enlace o el nombre de la sala:', shareUrl);
+      window.prompt('Compartí este enlace para invitar a tu sala:', shareUrl);
     }
-  });
+  }
+
+  btnCopyRoom.addEventListener('click', () => shareOrCopyRoomLink(btnCopyRoom));
+  if (btnSoloInvite) {
+    btnSoloInvite.addEventListener('click', () => shareOrCopyRoomLink(btnSoloInvite));
+  }
 
   // ---------- Utilidades Geométricas ----------
   function getGlassTransform() {
@@ -2805,9 +3172,10 @@
     };
   }
 
-  // ---------- Mensajes y Veredictos ----------
+  // ---------- Guía Única según el Paso ----------
   function setSubtitle(msg) {
     statusSubtitle.textContent = msg;
+    guideOverrideUntilMs = performance.now() + 2800;
   }
 
   function getMyIceCount() {
@@ -2826,7 +3194,7 @@
       : '';
 
     if (state.drinkType === 'tequila') {
-      btnDrink.textContent = '🥃 ¡Fondo blanco!';
+      setBtnSvgLabel(btnDrink, 'sip', 'Tomar');
       btnDrink.disabled = g.tequila < 0.1;
       btnQuickSalt.classList.toggle('active', g.hasSalt);
       btnQuickLime.classList.toggle('active', g.hasLime);
@@ -2858,7 +3226,7 @@
 
     if (state.needsMoreIce) {
       btnDrink.disabled = true;
-      btnDrink.textContent = '🧊 Agregá más hielo';
+      setBtnSvgLabel(btnDrink, 'ice', 'Falta hielo');
       ratioNumbers.textContent = `🧊 0 hielos · ${liquid > 0.02 ? 'Trago sin hielo' : 'Vaso vacío'}`;
       verdictText.textContent =
         '🧊 Tomaste 2 veces y se derritió todo el hielo. ¡Tocá +Hielo o arrastrá de la hielera!';
@@ -2866,7 +3234,7 @@
     }
 
     if (state.drinkType === 'agua') {
-      btnDrink.textContent = '💧 Tomar agua';
+      setBtnSvgLabel(btnDrink, 'sip', 'Tomar agua');
       btnDrink.disabled = liquid < 0.08;
       if (liquid < 0.02) {
         ratioNumbers.textContent = `🧊 ${iceCount} hielos · Vaso vacío${fruitTag}`;
@@ -2885,7 +3253,7 @@
     }
 
     if (state.drinkType === 'gintonic') {
-      btnDrink.textContent = '🍸 Tomar trago';
+      setBtnSvgLabel(btnDrink, 'sip', 'Tomar');
       btnDrink.disabled = liquid < 0.08;
       if (liquid < 0.02) {
         ratioNumbers.textContent = `🧊 ${iceCount} hielos · Copa vacía${fruitTag}`;
@@ -2917,7 +3285,7 @@
     }
 
     if (state.drinkType === 'campari') {
-      btnDrink.textContent = '🍹 Tomar trago';
+      setBtnSvgLabel(btnDrink, 'sip', 'Tomar');
       btnDrink.disabled = liquid < 0.08;
       if (liquid < 0.02) {
         ratioNumbers.textContent = `🧊 ${iceCount} hielos · Vaso vacío${fruitTag}`;
@@ -3002,7 +3370,7 @@
 
     if (GENERIC_COCKTAIL_LABELS[state.drinkType]) {
       const cfg = GENERIC_COCKTAIL_LABELS[state.drinkType];
-      btnDrink.textContent = cfg.btn;
+      setBtnSvgLabel(btnDrink, 'sip', 'Tomar');
       btnDrink.disabled = liquid < 0.08;
       if (liquid < 0.02) {
         ratioNumbers.textContent = `🧊 ${iceCount} hielos · Vaso vacío${fruitTag}`;
@@ -3032,7 +3400,7 @@
     }
 
     // Modo Fernet
-    btnDrink.textContent = '🥃 Tomar trago';
+    setBtnSvgLabel(btnDrink, 'sip', 'Tomar');
     btnDrink.disabled = liquid < 0.08;
 
     if (liquid < 0.02) {
@@ -3605,8 +3973,17 @@
         if (btnQuickSalt) btnQuickSalt.click();
       } else if (current.step === 'pour') {
         startAssistedPour();
+      } else if (current.step === 'fruit') {
+        triggerQuickFruitAction();
+      } else if (current.step === 'toast') {
+        state.hasToastedCurrentFill = true;
+        if (btnToast) btnToast.click();
+        syncSmartPrimaryButton();
       } else {
         if (btnDrink) btnDrink.click();
+        if (getCurrentDrinkLiquidTotal(state.glass, state.drinkType) < 0.09) {
+          state.hasToastedCurrentFill = false;
+        }
         syncSmartPrimaryButton();
       }
     });
@@ -3761,11 +4138,22 @@
     if (!sfx.enabled) sfx.setPouring(null);
   });
 
+  function triggerToastButtonAnim() {
+    if (isReducedMotion()) return;
+    [btnToast, btnSmartAction].forEach((b) => {
+      if (!b || b.classList.contains('hidden')) return;
+      b.classList.remove('toast-anim-pop');
+      void b.offsetWidth;
+      b.classList.add('toast-anim-pop');
+    });
+  }
+
   btnToast.addEventListener('click', () => {
     unlockRoomAudioOnGesture();
     state.toastingUntil = Date.now() + 3600;
     state.hasToastedCurrentFill = true;
     sfx.playToastCheer();
+    triggerToastButtonAnim();
     socket.emit('glass:toast');
     greetingTitle.textContent = '¡Salud!';
     setSubtitle('Brindando con toda la mesa. ¡Felices fiestas!');
@@ -6250,8 +6638,6 @@
   }
 
   function drawSceneContents(now) {
-    drawPatioGarland(now);
-
     // En celular dibujamos una repisa superior del bar (SHELF_Y) para botellas, hielera y frutas,
     // dejando toda la mesa frontal despejada y con objetos al doble de escala visual.
     if (isMobileStage) {
@@ -6453,14 +6839,15 @@
     ambientCtx.clearRect(0, 0, aw, ah);
     const reduced = isReducedMotion();
 
-    // Fuegos artificiales automáticos a las 00:00 hs (medianoche)
+    // Fuegos artificiales automáticos a las 00:00 (1/1/2027 o ?test=10) detrás de los elementos
     const clock = new Date();
     const isMidnightMinute = clock.getHours() === 0 && clock.getMinutes() === 0;
-    if (isMidnightMinute && !reduced && now - lastFireworkLaunchMs > 750) {
+    const shouldLaunchFireworks = isMidnightMinute || now < fireworksActiveUntilMs;
+    if (shouldLaunchFireworks && !reduced && now - lastFireworkLaunchMs > 620) {
       lastFireworkLaunchMs = now;
       spawnPatioFireworkBurst(
-        aw * (0.15 + Math.random() * 0.7),
-        ah * (0.1 + Math.random() * 0.34)
+        aw * (0.12 + Math.random() * 0.76),
+        ah * (0.08 + Math.random() * 0.36)
       );
     }
 
@@ -6517,13 +6904,17 @@
     }[ch]));
   }
 
-  // ---------- Rockola en Tiempo Real + Efecto del Alcoholímetro en la Música ----------
+  // ---------- Rocola en Tiempo Real + Efectos Progresivos del Alcoholímetro (locales y acotados) ----------
   const INITIAL_VOLUME = 10;
   let userVolume = INITIAL_VOLUME;
   let isMutedLocal = false;
+  let alcoholAudioFxEnabled = localStorage.getItem('brindis_alcohol_fx') !== '0';
   let audioUnlockedByGesture = false;
   let lastDrunkVolUpdateMs = 0;
-  let currentDrunkSlowRate = false;
+  let currentDrunkRate = 1;
+  let lastRateSwitchMs = 0;
+  let drunkHiccupUntilMs = 0;
+  let nextHiccupAtMs = 0;
 
   volumeSlider.value = String(INITIAL_VOLUME);
   volumeLabel.textContent = `${INITIAL_VOLUME}%`;
@@ -6541,60 +6932,189 @@
   let ytReady = false;
   let loadedVideoId = null;
 
-  function restoreNormalPlaybackRate() {
-    if (!ytReady || !ytPlayer) return;
-    if (currentDrunkSlowRate && typeof ytPlayer.setPlaybackRate === 'function') {
-      try {
-        ytPlayer.setPlaybackRate(1);
-      } catch {
-        // algunos embeds no soportan cambio de velocidad
-      }
-      currentDrunkSlowRate = false;
+  function syncAlcoholFxToggleUI() {
+    if (!btnAlcoholFxToggle) return;
+    btnAlcoholFxToggle.classList.toggle('active', alcoholAudioFxEnabled);
+    setBtnSvgLabel(btnAlcoholFxToggle, 'wave', alcoholAudioFxEnabled ? 'Efectos: Sí' : 'Efectos: No');
+  }
+  syncAlcoholFxToggleUI();
+
+  function setSafeYouTubeRate(desiredRate) {
+    if (!ytReady || !ytPlayer || typeof ytPlayer.setPlaybackRate !== 'function') return false;
+    if (currentDrunkRate === desiredRate) return true;
+    try {
+      const avail =
+        typeof ytPlayer.getAvailablePlaybackRates === 'function'
+          ? ytPlayer.getAvailablePlaybackRates()
+          : [];
+      if (!Array.isArray(avail) || !avail.includes(desiredRate)) return false;
+      ytPlayer.setPlaybackRate(desiredRate);
+      currentDrunkRate = desiredRate;
+      return true;
+    } catch {
+      return false;
     }
   }
 
-  // Efecto del alcohol en sangre al escuchar la música:
-  // 1) Ondulación de distancia del parlante en el volumen del reproductor
-  // 2) Retumbe grave cálido en Web Audio cuando sube el mareo
-  // 3) Leve arrastre de tempo (0.9x) en borrachera alta (>= 1.65 g/L)
-  function updateDrunkMusicEffects(nowMs) {
-    const musicAudible = Boolean(jukebox.isPlaying && !isMutedLocal && userVolume > 0);
-    sfx.updateDrunkAudioPulse(state.bac, musicAudible, nowMs);
+  function resyncPlayerToRoomClock() {
+    if (!ytReady || !ytPlayer || !jukebox.isPlaying || typeof ytPlayer.getCurrentTime !== 'function') return;
+    const expected = Math.floor(getLiveExpectedSec());
+    if (Math.abs(ytPlayer.getCurrentTime() - expected) > 1.4) {
+      try {
+        ytPlayer.seekTo(expected, true);
+      } catch {
+        // ignorar
+      }
+    }
+  }
 
-    if (!ytReady || !ytPlayer || !musicAudible) {
-      restoreNormalPlaybackRate();
+  function restoreNormalPlaybackRate(resyncToRoom = false) {
+    volumeLabel.classList.remove('drunk-vol-active');
+    const effectivelyMuted = isMutedLocal || userVolume === 0;
+    volumeLabel.textContent = effectivelyMuted ? 'Mudo' : `${userVolume}%`;
+
+    if (!ytReady || !ytPlayer) {
+      currentDrunkRate = 1;
+      return;
+    }
+    const wasWarped = currentDrunkRate !== 1;
+    if (wasWarped) {
+      try {
+        if (typeof ytPlayer.setPlaybackRate === 'function') ytPlayer.setPlaybackRate(1);
+      } catch {
+        // ignorar
+      }
+      currentDrunkRate = 1;
+    }
+    if (resyncToRoom || wasWarped) {
+      resyncPlayerToRoomClock();
+    }
+    if (jukebox.isPlaying) {
+      nowPlayingLabel.textContent = 'EN VIVO PARA TODA LA SALA';
+      if (miniLiveBadge) miniLiveBadge.textContent = 'VIVO';
+    }
+  }
+
+  // Corte instantáneo exigido al tocar "Silenciar", "Reset" o "Efectos: Sí/No"
+  function cutAllAlcoholAudioEffectsImmediately(resync = true) {
+    sfx.stopDrunkHumImmediate();
+    drunkHiccupUntilMs = 0;
+    restoreNormalPlaybackRate(resync);
+    if (ytReady && ytPlayer) {
+      if (isMutedLocal || userVolume === 0) {
+        if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+      } else {
+        if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+        if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(userVolume);
+      }
+    }
+  }
+
+  if (btnAlcoholFxToggle) {
+    btnAlcoholFxToggle.addEventListener('click', () => {
+      alcoholAudioFxEnabled = !alcoholAudioFxEnabled;
+      localStorage.setItem('brindis_alcohol_fx', alcoholAudioFxEnabled ? '1' : '0');
+      syncAlcoholFxToggleUI();
+      if (!alcoholAudioFxEnabled) {
+        cutAllAlcoholAudioEffectsImmediately(true);
+      }
+    });
+  }
+
+  // Efectos según alcohol en sangre (locales para quien tomó, NUNCA superan userVolume, sin tapar video):
+  // - Sobrio (< 0.35): música nítida.
+  // - Entonado (0.35..0.84): volumen oscila suave hacia abajo (62%..100% del volumen elegido).
+  // - Mareado (0.85..1.49): oscilación mayor (25%..100% del elegido) + velocidad 0.75 por instantes y resincronización posterior.
+  // - Muy pasado (>= 1.50): además, microcortes y un zumbido tenue con Web Audio.
+  function updateDrunkMusicEffects(nowMs) {
+    const musicAudible = Boolean(
+      alcoholAudioFxEnabled && jukebox.isPlaying && !isMutedLocal && userVolume > 0
+    );
+
+    if (!ytReady || !ytPlayer || !musicAudible || state.bac < 0.35) {
+      sfx.stopDrunkHumImmediate();
+      if (currentDrunkRate !== 1 || volumeLabel.classList.contains('drunk-vol-active')) {
+        cutAllAlcoholAudioEffectsImmediately(state.bac < 0.35 || !alcoholAudioFxEnabled);
+      }
       return;
     }
 
-    if (nowMs - lastDrunkVolUpdateMs < 220) return;
+    if (nowMs - lastDrunkVolUpdateMs < 160) return;
     lastDrunkVolUpdateMs = nowMs;
 
-    if (state.bac < 0.55) {
-      if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(userVolume);
-      restoreNormalPlaybackRate();
-      return;
+    const isMareado = state.bac >= 0.85;
+    const isMuyPasado = state.bac >= 1.5;
+
+    // Zumbido tenue con Web Audio solo en "Muy pasado"
+    sfx.updateDrunkAudioPulse(state.bac, isMuyPasado, nowMs);
+
+    // Oscilación que NUNCA supera userVolume (techo estricto = userVolume)
+    const wave01 =
+      0.5 +
+      0.5 * (0.6 * Math.sin(nowMs * 0.0017) + 0.4 * Math.cos(nowMs * 0.0029));
+    const floorRatio = isMuyPasado ? 0.16 : isMareado ? 0.26 : 0.62;
+    const minVol = Math.min(userVolume, Math.max(1, Math.round(userVolume * floorRatio)));
+    let modulatedVol = Math.min(
+      userVolume,
+      Math.round(minVol + wave01 * (userVolume - minVol))
+    );
+
+    // Microcortes breves solo en "Muy pasado" (>= 1.50 g/L)
+    if (isMuyPasado) {
+      if (nextHiccupAtMs === 0) nextHiccupAtMs = nowMs + 6000;
+      if (nowMs >= nextHiccupAtMs) {
+        drunkHiccupUntilMs = nowMs + 220;
+        nextHiccupAtMs = nowMs + 6000 + Math.random() * 4800;
+      }
+      if (nowMs < drunkHiccupUntilMs) {
+        modulatedVol = 0;
+      }
     }
 
-    const intensity = Math.min(1, (state.bac - 0.55) / 1.7);
-    const wave =
-      0.5 * Math.sin(nowMs * 0.0018) +
-      0.5 * Math.cos(nowMs * 0.0031);
-    // Oscila suavemente como si te alejaras y acercaras a los parlantes de la barra
-    const multiplier = 1 - intensity * 0.42 + wave * (intensity * 0.48);
-    const modulatedVol = Math.max(2, Math.min(100, Math.round(userVolume * multiplier)));
+    // Nunca superar el volumen elegido por el usuario
+    modulatedVol = Math.max(0, Math.min(userVolume, modulatedVol));
     if (typeof ytPlayer.setVolume === 'function') {
       ytPlayer.setVolume(modulatedVol);
     }
 
-    if (state.bac >= 1.65 && !currentDrunkSlowRate && typeof ytPlayer.setPlaybackRate === 'function') {
-      try {
-        ytPlayer.setPlaybackRate(0.9);
-        currentDrunkSlowRate = true;
-      } catch {
-        // ignorar si el video no habilita velocidad variable
+    volumeLabel.classList.add('drunk-vol-active');
+    volumeLabel.textContent = `${modulatedVol}%`;
+
+    // Velocidad 0.75 por instantes en Mareado y Muy pasado (si YouTube lo permite), resincronizando al volver a 1.0x
+    let desiredRate = 1;
+    if (isMareado) {
+      const cycleLen = isMuyPasado ? 9500 : 12000;
+      const dipWindow = isMuyPasado ? 0.34 : 0.22;
+      const cyclePos = (nowMs % cycleLen) / cycleLen;
+      desiredRate = cyclePos > 1 - dipWindow ? 0.75 : 1;
+    }
+
+    if (desiredRate !== currentDrunkRate && nowMs - lastRateSwitchMs > 1100) {
+      lastRateSwitchMs = nowMs;
+      if (desiredRate === 0.75) {
+        setSafeYouTubeRate(0.75);
+      } else {
+        const hadSlow = currentDrunkRate !== 1;
+        setSafeYouTubeRate(1);
+        currentDrunkRate = 1;
+        if (hadSlow) {
+          resyncPlayerToRoomClock();
+        }
       }
-    } else if (state.bac < 1.55 && currentDrunkSlowRate) {
-      restoreNormalPlaybackRate();
+    }
+
+    if (currentDrunkRate === 0.75) {
+      nowPlayingLabel.textContent = 'EN VIVO · TEMA LENTO (0.75x)';
+      if (miniLiveBadge) miniLiveBadge.textContent = '0.75x';
+    } else if (isMuyPasado) {
+      nowPlayingLabel.textContent = 'EN VIVO · MUY PASADO';
+      if (miniLiveBadge) miniLiveBadge.textContent = 'MAREO';
+    } else if (isMareado) {
+      nowPlayingLabel.textContent = 'EN VIVO · MAREADO';
+      if (miniLiveBadge) miniLiveBadge.textContent = 'VIVO';
+    } else {
+      nowPlayingLabel.textContent = 'EN VIVO · ENTONADO';
+      if (miniLiveBadge) miniLiveBadge.textContent = 'VIVO';
     }
   }
 
@@ -6631,6 +7151,7 @@
   }
 
   function unlockRoomAudioOnGesture() {
+    sfx.ensure();
     if (audioUnlockedByGesture) return;
     audioUnlockedByGesture = true;
     if (jukebox.isPlaying && ytReady && ytPlayer) {
@@ -6650,6 +7171,9 @@
     if (!isMutedLocal && userVolume === 0) {
       userVolume = INITIAL_VOLUME;
       volumeSlider.value = String(INITIAL_VOLUME);
+    }
+    if (isMutedLocal) {
+      cutAllAlcoholAudioEffectsImmediately(false);
     }
     applyLocalVolume();
   });
@@ -6674,7 +7198,7 @@
             tr.title
           )}</div>
           <div class="track-sub">${escapeHtml(tr.channel || 'YouTube')}${
-            tr.addedBy ? ` · Puesto por ${escapeHtml(tr.addedBy)}` : ''
+            tr.addedBy ? ` · Lo puso ${escapeHtml(tr.addedBy)}` : ''
           }</div>
         </div>
         <span class="track-duration">${escapeHtml(tr.duration || '')}</span>
@@ -6693,7 +7217,7 @@
     if (tr) {
       nowPlayingTitle.textContent = tr.title;
       const byInfo = tr.addedBy || jukebox.lastActionBy;
-      const subLine = `${tr.channel || 'YouTube'}${byInfo ? ` · Elegido por ${byInfo}` : ''}`;
+      const subLine = `${tr.channel || 'YouTube'}${byInfo ? ` · Lo puso ${byInfo}` : ''}`;
       nowPlayingChannel.textContent = subLine;
       btnOpenYoutube.href = `https://www.youtube.com/watch?v=${encodeURIComponent(tr.videoId)}`;
       if (tr.quote) floatingQuote.textContent = tr.quote;
@@ -6726,7 +7250,7 @@
     const targetSec = Math.max(0, Math.floor(getLiveExpectedSec()));
     if (loadedVideoId !== tr.videoId) {
       loadedVideoId = tr.videoId;
-      currentDrunkSlowRate = false;
+      currentDrunkRate = 1;
       if (jukebox.isPlaying) {
         ytPlayer.loadVideoById({ videoId: tr.videoId, startSeconds: targetSec });
       } else {
@@ -6775,8 +7299,8 @@
         applyPlayerSync(true);
       } else if (typeof ytPlayer.getCurrentTime === 'function') {
         const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
-        // Si el usuario tiene el tempo rebajado por borrachera (0.9x), toleramos más deriva para no cortar el efecto cada 5s
-        const maxDrift = currentDrunkSlowRate ? 5.2 : 2.8;
+        // Si el usuario tiene el tempo deformado por el alcohol (0.75x / 1.25x), damos margen amplio para no cortar el efecto cada 5s
+        const maxDrift = currentDrunkRate !== 1 || state.bac >= 1.05 ? 16 : 2.8;
         if (st === window.YT.PlayerState.PLAYING) {
           const drift = Math.abs(ytPlayer.getCurrentTime() - hb.elapsedSec);
           if (drift > maxDrift) {
@@ -6844,6 +7368,7 @@
     .catch(() => {});
 
   function triggerRoomPlayToggle() {
+    sfx.ensure();
     audioUnlockedByGesture = true;
     playerOverlayHint.classList.add('hidden');
     applyLocalVolume();

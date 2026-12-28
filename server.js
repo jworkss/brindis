@@ -10,7 +10,10 @@ const paySec = require('./payment-security');
 
 const PORT = process.env.PORT || 3000;
 const HOST = '0.0.0.0';
-const IS_PROD = process.env.NODE_ENV === 'production';
+const IS_PROD =
+  process.env.NODE_ENV === 'production' ||
+  Boolean(process.env.RENDER) ||
+  Boolean(process.env.RAILWAY_ENVIRONMENT);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_PLAYERS_PER_ROOM = 10;
@@ -1095,8 +1098,14 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // ---------- Panel Admin: Listar y Acreditar Donaciones Recibidas ----------
+    // ---------- Panel Admin: Listar y Acreditar Donaciones Recibidas (bloqueado en producción) ----------
     if (pathname === '/api/donations/admin/pending' && req.method === 'GET') {
+      if (IS_PROD) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'La acreditación manual de donaciones está bloqueada en producción.'
+        });
+      }
       const { user } = getAuthSession(req.headers.cookie);
       if (!isUserAdmin(user)) {
         return sendJson(res, 403, { ok: false, error: 'Acceso reservado al administrador.' });
@@ -1105,6 +1114,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/donations/admin/decide' && req.method === 'POST') {
+      if (IS_PROD) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'La acreditación de donaciones está bloqueada en producción.'
+        });
+      }
       if (!paySec.verifyCsrfRequest(req)) {
         return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
       }
@@ -1203,8 +1218,14 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 400, { ok: false, error: 'Proveedor de pago inválido.' });
     }
 
-    // ---------- Simulación Local de Desarrollo (SOLO habilitada en localhost sin claves de producción) ----------
+    // ---------- Simulación Local de Desarrollo (BLOQUEADA estrictamente en producción) ----------
     if (pathname === '/api/payments/dev-simulate' && req.method === 'POST') {
+      if (IS_PROD) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'La simulación y acreditación de donaciones están bloqueadas en producción.'
+        });
+      }
       if (!paySec.verifyCsrfRequest(req)) {
         return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
       }
