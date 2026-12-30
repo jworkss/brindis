@@ -1,9 +1,8 @@
 /* ==========================================================================
-   Brindis — Fernet, Tequila, Tragos VIP, Alcoholímetro & Leo Mattioli
-   - Cuentas de usuario opcionales + Pagos seguros (Mercado Pago / Stripe)
-   - Catálogo desplegable con tragos gratuitos y tragos VIP desbloqueables
+   Brindis — Barra Interactiva, Alcoholímetro & Rocola Sincronizada
+   - Catálogo completo de 9 bebidas abiertas para toda la sala
+   - Salas comunitarias y privadas con PIN + Modo Streamer
    - Alcoholímetro (g/L) con efecto real al agarrar objetos y al escuchar música
-   - 1 Reset gratuito validado en servidor (resets ilimitados con Pack Mecenas)
    ========================================================================== */
 
 (() => {
@@ -60,13 +59,12 @@
     }
   };
 
-  // ---------- Catálogo Escalable de Bebidas y Agua ----------
+  // ---------- Catálogo Escalable de Bebidas y Agua (Abierto para todos) ----------
   const DRINKS_CATALOG = [
     {
       id: 'fernet',
       label: '🥃 Fernet con Coca',
-      desc: 'Gratis · Vaso largo o viajero · Hielo, Branca y Coca',
-      vip: false,
+      desc: 'Vaso largo o viajero · Hielo, Branca y Coca',
       usesIce: true,
       fruit: null,
       bottles: ['fernet', 'coca'],
@@ -77,8 +75,7 @@
     {
       id: 'agua',
       label: '💧 Agua Mineral Fresca',
-      desc: 'Gratis · 0% alcohol · Hidrata, con hielo y rodaja de limón',
-      vip: false,
+      desc: '0% alcohol · Hidrata, con hielo y rodaja de limón',
       usesIce: true,
       fruit: 'lemon',
       bottles: ['water'],
@@ -89,8 +86,7 @@
     {
       id: 'tequila',
       label: '🍋‍🟩 Shot de Tequila',
-      desc: 'Gratis · Vasito caballito chico · Sal, Tequila y Lima',
-      vip: false,
+      desc: 'Vasito caballito chico · Sal, Tequila y Lima',
       usesIce: false,
       fruit: 'lime',
       bottles: ['tequila'],
@@ -101,8 +97,7 @@
     {
       id: 'gancia',
       label: '🍋 Gancia con Sprite',
-      desc: 'Gratis · Clásico argentino · Hielo, Gancia, Sprite y Limón',
-      vip: false,
+      desc: 'Clásico argentino · Hielo, Gancia, Sprite y Limón',
       usesIce: true,
       fruit: 'lemon',
       bottles: ['gancia', 'sprite'],
@@ -113,8 +108,7 @@
     {
       id: 'gintonic',
       label: '🍸 Gin Tonic Botánico',
-      desc: 'Donantes · Copa balón · Hielo, Gin azul, Tónica, pepino y lima',
-      vip: true,
+      desc: 'Copa balón · Hielo, Gin azul, Tónica, pepino y lima',
       usesIce: true,
       fruit: 'cucumber_lime',
       bottles: ['gin', 'tonic'],
@@ -125,8 +119,7 @@
     {
       id: 'campari',
       label: '🍹 Campari con Naranja',
-      desc: 'Donantes · Garibaldi · Hielo, Campari rojo, exprimido y naranja',
-      vip: true,
+      desc: 'Garibaldi · Hielo, Campari rojo, exprimido y naranja',
       usesIce: true,
       fruit: 'orange',
       bottles: ['campari', 'orange'],
@@ -137,8 +130,7 @@
     {
       id: 'mojito',
       label: '🌿 Mojito Cubano',
-      desc: 'Donantes · Refrescante · Hielo, Ron blanco, Soda, lima y menta',
-      vip: true,
+      desc: 'Refrescante · Hielo, Ron blanco, Soda, lima y menta',
       usesIce: true,
       fruit: 'mint_lime',
       bottles: ['rum', 'soda'],
@@ -149,8 +141,7 @@
     {
       id: 'aperol',
       label: '🍊 Aperol Spritz',
-      desc: 'Donantes · Copa spritz · Hielo, Aperol, Prosecco y naranja',
-      vip: true,
+      desc: 'Copa spritz · Hielo, Aperol, Prosecco y naranja',
       usesIce: true,
       fruit: 'orange',
       bottles: ['aperol', 'prosecco'],
@@ -161,8 +152,7 @@
     {
       id: 'destornillador',
       label: '🍊 Vodka con Naranja',
-      desc: 'Donantes · Trago largo · Hielo, Vodka helado, exprimido y naranja',
-      vip: true,
+      desc: 'Trago largo · Hielo, Vodka helado, exprimido y naranja',
       usesIce: true,
       fruit: 'orange',
       bottles: ['vodka', 'orange'],
@@ -172,38 +162,7 @@
     }
   ];
 
-  // Lista blanca estricta en cliente antes de redirigir a enlaces oficiales de donación
-  const ALLOWED_CHECKOUT_HOSTS = [
-    'tecito.app',
-    'www.tecito.app',
-    'checkout.stripe.com',
-    'buy.stripe.com',
-    'donate.stripe.com',
-    'www.mercadopago.com.ar',
-    'www.mercadopago.com',
-    'mercadopago.com.ar',
-    'mercadopago.com',
-    'www.matecito.co',
-    'matecito.co',
-    'checkout.ualabis.com.ar',
-    'ualabis.com.ar',
-    'pay.astropay.com',
-    'onetouch.astropay.com'
-  ];
-
-  function isSafeExternalCheckoutUrl(rawUrl) {
-    try {
-      const u = new URL(rawUrl);
-      if (u.protocol !== 'https:') return false;
-      return ALLOWED_CHECKOUT_HOSTS.some(
-        (h) => u.hostname === h || u.hostname.endsWith(`.${h}`)
-      );
-    } catch {
-      return false;
-    }
-  }
-
-  async function csrfFetch(url, options = {}) {
+  async function sameOriginFetch(url, options = {}) {
     const headers = {
       'X-Requested-With': 'BrindisApp',
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -281,90 +240,9 @@
   const btnToggleHideRoom = document.getElementById('btnToggleHideRoom');
   const btnMobileMenuToggle = document.getElementById('btnMobileMenuToggle');
   const topbarMenuDrawer = document.getElementById('topbarMenuDrawer');
-  const btnOpenAuthModal = document.getElementById('btnOpenAuthModal');
-  const btnOpenDonateModal = document.getElementById('btnOpenDonateModal');
   const btnCopyRoom = document.getElementById('btnCopyRoom');
   const btnOpenRoomModal = document.getElementById('btnOpenRoomModal');
   const btnSoundToggle = document.getElementById('btnSoundToggle');
-
-  // Modal 1: Ingresar / Cuenta
-  const authModal = document.getElementById('authModal');
-  const btnCloseAuthModal = document.getElementById('btnCloseAuthModal');
-  const authDonatePromptBanner = document.getElementById('authDonatePromptBanner');
-  const authLoggedOutBox = document.getElementById('authLoggedOutBox');
-  const authLoggedInBox = document.getElementById('authLoggedInBox');
-  const tabBtnLogin = document.getElementById('tabBtnLogin');
-  const tabBtnRegister = document.getElementById('tabBtnRegister');
-  const authForm = document.getElementById('authForm');
-  const authUsername = document.getElementById('authUsername');
-  const authPassword = document.getElementById('authPassword');
-  const btnAuthSubmit = document.getElementById('btnAuthSubmit');
-  const authProfileBadge = document.getElementById('authProfileBadge');
-  const authProfileStatus = document.getElementById('authProfileStatus');
-  const btnLogout = document.getElementById('btnLogout');
-  const authMessage = document.getElementById('authMessage');
-
-  // Modal 2: Enviar Donación
-  const donateModal = document.getElementById('donateModal');
-  const btnCloseDonateModal = document.getElementById('btnCloseDonateModal');
-  const donateActiveUserLabel = document.getElementById('donateActiveUserLabel');
-  const donIntegritySealBadge = document.getElementById('donIntegritySealBadge');
-  const vipPriceTag = document.getElementById('vipPriceTag');
-  const vipAlreadyUnlockedMsg = document.getElementById('vipAlreadyUnlockedMsg');
-  const donateSendOptionsBox = document.getElementById('donateSendOptionsBox');
-  const donateStep1Box = document.getElementById('donateStep1Box');
-  const donateStep2Box = document.getElementById('donateStep2Box');
-  const donateStep2Title = document.getElementById('donateStep2Title');
-  const donateConceptCard = document.getElementById('donateConceptCard');
-  const btnSelectDonateTecito = document.getElementById('btnSelectDonateTecito');
-  const btnSelectDonateStripe = document.getElementById('btnSelectDonateStripe');
-  const btnSelectDonateTransfer = document.getElementById('btnSelectDonateTransfer');
-  const btnSelectDonateMp = document.getElementById('btnSelectDonateMp');
-  const btnDonateBackStep1 = document.getElementById('btnDonateBackStep1');
-  const tecitoMethodGroup = document.getElementById('tecitoMethodGroup');
-  const btnPayTecito = document.getElementById('btnPayTecito');
-  const btnToggleTecitoQr = document.getElementById('btnToggleTecitoQr');
-  const tecitoQrPanel = document.getElementById('tecitoQrPanel');
-  const tecitoQrGraphic = document.getElementById('tecitoQrGraphic');
-  const tecitoQrCaption = document.getElementById('tecitoQrCaption');
-  const directTransferMethodGroup = document.getElementById('directTransferMethodGroup');
-  const donWalletLabel = document.getElementById('donWalletLabel');
-  const donHolderRow = document.getElementById('donHolderRow');
-  const donHolderValue = document.getElementById('donHolderValue');
-  const donAliasValue = document.getElementById('donAliasValue');
-  const btnCopyAlias = document.getElementById('btnCopyAlias');
-  const donCvuRow = document.getElementById('donCvuRow');
-  const donCvuValue = document.getElementById('donCvuValue');
-  const btnCopyCvu = document.getElementById('btnCopyCvu');
-  const donConceptValue = document.getElementById('donConceptValue');
-  const btnCopyConcept = document.getElementById('btnCopyConcept');
-  const btnCopyAndGoMp = document.getElementById('btnCopyAndGoMp');
-  const btnToggleArgQr = document.getElementById('btnToggleArgQr');
-  const argQrPanel = document.getElementById('argQrPanel');
-  const argQrGraphic = document.getElementById('argQrGraphic');
-  const argQrCaption = document.getElementById('argQrCaption');
-  const donationPendingBanner = document.getElementById('donationPendingBanner');
-  const donationReportForm = document.getElementById('donationReportForm');
-  const inputDonationReceipt = document.getElementById('inputDonationReceipt');
-  const btnSubmitDonationReport = document.getElementById('btnSubmitDonationReport');
-  const stripeMethodGroup = document.getElementById('stripeMethodGroup');
-  const btnToggleStripeQr = document.getElementById('btnToggleStripeQr');
-  const stripeQrPanel = document.getElementById('stripeQrPanel');
-  const stripeQrGraphic = document.getElementById('stripeQrGraphic');
-  const stripeQrCaption = document.getElementById('stripeQrCaption');
-  const btnDonateExternalLink = document.getElementById('btnDonateExternalLink');
-  const btnPayMp = document.getElementById('btnPayMp');
-  const btnPayStripe = document.getElementById('btnPayStripe');
-  const btnPayDevDemo = document.getElementById('btnPayDevDemo');
-  const donorReceiptCard = document.getElementById('donorReceiptCard');
-  const donorReceiptBody = document.getElementById('donorReceiptBody');
-  const btnCopyDonorReceipt = document.getElementById('btnCopyDonorReceipt');
-  const adminDonationsBox = document.getElementById('adminDonationsBox');
-  const adminPinRow = document.getElementById('adminPinRow');
-  const inputAdminPin = document.getElementById('inputAdminPin');
-  const btnRefreshAdminDonations = document.getElementById('btnRefreshAdminDonations');
-  const adminDonationsList = document.getElementById('adminDonationsList');
-  const donateMessage = document.getElementById('donateMessage');
 
   const drinkDropdown = document.getElementById('drinkDropdown');
   const drinkDropdownBtn = document.getElementById('drinkDropdownBtn');
@@ -946,33 +824,7 @@
     isPrivateRoom: false,
     hideRoomName: localStorage.getItem('brindis_hide_room') === '1',
     roomMax: 10,
-
-    // Cuenta de usuario, estado de donación y opciones de envío
-    user: null,
-    isAdmin: false,
-    isVip: false,
-    pendingDonationReport: null,
-    latestDonationReceipt: null,
-    pendingOpenDonateAfterLogin: false,
-    unlockedDrinks: new Set(['fernet', 'agua', 'tequila', 'gancia']),
     freeResetsLeft: 1,
-    authTabMode: 'login',
-    payments: {
-      premiumEnabled: false,
-      mpConfigured: false,
-      stripeConfigured: false,
-      devDemoAllowed: false,
-      priceArs: 2000,
-      priceUsdCents: 250,
-      donationDestination: {
-        walletLabel: 'Ualá / Prex / AstroPay',
-        alias: '',
-        cvu: '',
-        holder: 'Jay',
-        suggestedArs: 2000,
-        externalUrl: ''
-      }
-    },
 
     // Contador de alcohol en sangre (g/L)
     bac: savedGuestBac,
@@ -1016,10 +868,10 @@
       hasSalt: false,
       hasLime: false,
       limeBiteAnim: 0,
-      // Gin Tonic Botánico (VIP)
+      // Gin Tonic Botánico
       gin: 0,
       tonic: 0,
-      // Campari con Naranja (VIP)
+      // Campari con Naranja
       campari: 0,
       orange: 0,
       // Líquidos genéricos y fruta/guarnición para Agua, Gancia, Mojito, Aperol Spritz, Vodka con Naranja y demás tragos
@@ -1140,20 +992,6 @@
     };
   }
 
-  function isPremiumModeActive() {
-    return Boolean(state.payments && state.payments.premiumEnabled);
-  }
-
-  function syncPremiumModeUI() {
-    const active = isPremiumModeActive();
-    btnOpenAuthModal.classList.toggle('hidden', !active);
-    btnOpenDonateModal.classList.toggle('hidden', !active);
-    if (!active) {
-      authModal.classList.add('hidden');
-      donateModal.classList.add('hidden');
-    }
-  }
-
   function updateBacUI() {
     const bac = Math.max(0, state.bac);
     const info = getBacStatusInfo(bac);
@@ -1163,10 +1001,7 @@
     bacEffectHint.textContent = info.hint;
 
     const compactBtn = window.innerWidth <= 680;
-    if (state.isVip && isPremiumModeActive()) {
-      setBtnSvgLabel(btnBacReset, 'drop', compactBtn ? 'Reset ∞' : 'Agua (∞)');
-      btnBacReset.classList.remove('exhausted');
-    } else if (state.freeResetsLeft > 0) {
+    if (state.freeResetsLeft > 0) {
       setBtnSvgLabel(
         btnBacReset,
         'drop',
@@ -1174,11 +1009,7 @@
       );
       btnBacReset.classList.remove('exhausted');
     } else {
-      setBtnSvgLabel(
-        btnBacReset,
-        isPremiumModeActive() ? 'heart' : 'drop',
-        isPremiumModeActive() ? 'Reset ∞' : compactBtn ? 'Usado' : 'Reset usado'
-      );
+      setBtnSvgLabel(btnBacReset, 'drop', compactBtn ? 'Usado' : 'Reset usado');
       btnBacReset.classList.add('exhausted');
     }
   }
@@ -1208,769 +1039,36 @@
     return { dx, dy, angleWobble };
   }
 
-  // ---------- Autenticación Separada (Modal Ingresar) y Flujo de Donación (Modal Donar) ----------
-  function showAuthFeedback(msg, isSuccess = false) {
-    if (!msg) {
-      authMessage.classList.add('hidden');
-      return;
-    }
-    authMessage.textContent = msg;
-    authMessage.classList.toggle('success-msg', isSuccess);
-    authMessage.classList.remove('hidden');
-  }
-
-  function showDonateFeedback(msg, isSuccess = false) {
-    if (!msg) {
-      donateMessage.classList.add('hidden');
-      return;
-    }
-    donateMessage.textContent = msg;
-    donateMessage.classList.toggle('success-msg', isSuccess);
-    donateMessage.classList.remove('hidden');
-  }
-
-  function renderDonorReceiptCard() {
-    const rec = state.latestDonationReceipt;
-    if (!state.user || !rec) {
-      donorReceiptCard.classList.add('hidden');
-      return;
-    }
-    const statusMap = {
-      reported: '⏳ En verificación en billetera oficial',
-      approved: '✅ Acreditada y verificada',
-      rejected: `⚠️ Observada (${rec.resolutionNote || 'verificá el N° de comprobante'})`
-    };
-    const dateStr = new Date(rec.approvedAt || rec.createdAt).toLocaleString('es-AR');
-    donorReceiptBody.innerHTML = [
-      `<div>Recibo: <strong>${escapeHtml(rec.receiptCode)}</strong> · Concepto: <strong>${escapeHtml(rec.conceptCode)}</strong></div>`,
-      `<div>Estado: <strong>${escapeHtml(statusMap[rec.status] || rec.status)}</strong></div>`,
-      `<div>Ref: ${escapeHtml(rec.maskedRef || '-')} · Fecha: ${escapeHtml(dateStr)}</div>`,
-      rec.digitalSeal ? `<div>Sello HMAC servidor: <strong>${escapeHtml(rec.digitalSeal)}</strong></div>` : ''
-    ].join('');
-    donorReceiptCard.classList.remove('hidden');
-  }
-
-  let activeDonationStepMethod = null;
-
-  function setDonationWizardStep(methodKey) {
-    activeDonationStepMethod = methodKey || null;
-    const dest = (state.payments && state.payments.donationDestination) || {};
-    if (!donateStep1Box || !donateStep2Box) return;
-
-    if (!activeDonationStepMethod) {
-      donateStep1Box.classList.remove('hidden');
-      donateStep2Box.classList.add('hidden');
-      return;
-    }
-
-    donateStep1Box.classList.add('hidden');
-    donateStep2Box.classList.remove('hidden');
-
-    const stepTitles = {
-      tecito: 'Paso 2 de 2 · Datos de Tecito',
-      stripe: 'Paso 2 de 2 · Datos de Stripe',
-      transfer: 'Paso 2 de 2 · Transferencia directa',
-      mp: 'Paso 2 de 2 · Checkout Mercado Pago'
-    };
-    if (donateStep2Title) {
-      donateStep2Title.textContent = stepTitles[activeDonationStepMethod] || 'Paso 2 de 2 · Datos para donar';
-    }
-
-    tecitoQrPanel.classList.add('hidden');
-    stripeQrPanel.classList.add('hidden');
-    argQrPanel.classList.add('hidden');
-
-    tecitoMethodGroup.classList.toggle('hidden', activeDonationStepMethod !== 'tecito');
-    stripeMethodGroup.classList.toggle('hidden', activeDonationStepMethod !== 'stripe');
-    directTransferMethodGroup.classList.toggle(
-      'hidden',
-      !(activeDonationStepMethod === 'transfer' && dest.hasDirectTransfer)
-    );
-
-    const needsConceptAndReport =
-      activeDonationStepMethod === 'tecito' ||
-      activeDonationStepMethod === 'stripe' ||
-      activeDonationStepMethod === 'transfer';
-    if (donateConceptCard) {
-      donateConceptCard.classList.toggle('hidden', !needsConceptAndReport);
-    }
-    donationReportForm.classList.toggle('hidden', state.isVip || !needsConceptAndReport);
-
-    const showCheckoutBox =
-      activeDonationStepMethod === 'mp' ||
-      Boolean(dest.externalUrl && isSafeExternalCheckoutUrl(dest.externalUrl)) ||
-      Boolean(state.payments && state.payments.devDemoAllowed && !state.isVip);
-    vipCheckoutActions.classList.toggle('hidden', !showCheckoutBox);
-  }
-
-  if (btnSelectDonateTecito) {
-    btnSelectDonateTecito.addEventListener('click', () => setDonationWizardStep('tecito'));
-  }
-  if (btnSelectDonateStripe) {
-    btnSelectDonateStripe.addEventListener('click', () => setDonationWizardStep('stripe'));
-  }
-  if (btnSelectDonateTransfer) {
-    btnSelectDonateTransfer.addEventListener('click', () => setDonationWizardStep('transfer'));
-  }
-  if (btnSelectDonateMp) {
-    btnSelectDonateMp.addEventListener('click', () => setDonationWizardStep('mp'));
-  }
-  if (btnDonateBackStep1) {
-    btnDonateBackStep1.addEventListener('click', () => {
-      showDonateFeedback('');
-      setDonationWizardStep(null);
-    });
-  }
-
-  function renderDonationDestinationUI() {
-    const dest = (state.payments && state.payments.donationDestination) || {};
-    const suggested = Number(dest.suggestedArs || state.payments.priceArs || 2000);
-    vipPriceTag.textContent = `Sugerido: $${suggested.toLocaleString('es-AR')} ARS (o a voluntad)`;
-    donConceptValue.textContent =
-      (state.user && state.user.donationConceptCode) || 'BRINDIS-USUARIO';
-
-    if (dest.integritySeal) {
-      donIntegritySealBadge.textContent = `🛡️ Sello: ${dest.integritySeal}`;
-      donIntegritySealBadge.dataset.seal = dest.integritySeal;
-    }
-
-    // Canal 1 (Privado): Tecito
-    const hasTecitoOption = Boolean(dest.tecitoUrl && isSafeExternalCheckoutUrl(dest.tecitoUrl));
-    tecitoMethodGroup.dataset.tecitoUrl = hasTecitoOption ? dest.tecitoUrl : '';
-    btnPayTecito.textContent = hasTecitoOption
-      ? '🧉 Copiar código e ir a Tecito'
-      : '🧉 Ir a Tecito (Configurar TECITO_URL en .env)';
-
-    // Canal 2 (Privado): Stripe
-    const hasStripeOption = Boolean(dest.stripePaymentLink || state.payments.stripeConfigured);
-    btnPayStripe.textContent = hasStripeOption
-      ? '💜 Ir al enlace de Stripe'
-      : '💜 Ir al enlace de Stripe (Configurar en .env)';
-
-    // Canal Opcional de Transferencia Directa: OCULTO por defecto para cuidar privacidad bancaria
-    if (btnSelectDonateTransfer) {
-      btnSelectDonateTransfer.classList.toggle('hidden', !dest.hasDirectTransfer);
-    }
-    if (dest.hasDirectTransfer) {
-      donWalletLabel.textContent = dest.walletLabel || 'Transferencia directa';
-      donAliasValue.textContent = dest.alias || '';
-      if (dest.holder) {
-        donHolderValue.textContent = dest.holder;
-        donHolderRow.classList.remove('hidden');
-      } else {
-        donHolderRow.classList.add('hidden');
-      }
-      if (dest.cvu) {
-        donCvuValue.textContent = dest.cvu;
-        donCvuRow.classList.remove('hidden');
-      } else {
-        donCvuRow.classList.add('hidden');
-      }
-    }
-
-    if (dest.externalUrl && isSafeExternalCheckoutUrl(dest.externalUrl)) {
-      btnDonateExternalLink.href = dest.externalUrl;
-      btnDonateExternalLink.classList.remove('hidden');
-    } else {
-      btnDonateExternalLink.classList.add('hidden');
-    }
-
-    if (btnSelectDonateMp) {
-      btnSelectDonateMp.classList.toggle('hidden', !state.payments.mpConfigured);
-    }
-    btnPayMp.classList.toggle('hidden', !state.payments.mpConfigured);
-    btnPayDevDemo.classList.toggle('hidden', !state.payments.devDemoAllowed || state.isVip);
-
-    if (state.pendingDonationReport && !state.isVip) {
-      donationPendingBanner.textContent = `⏳ Aviso recibido (${state.pendingDonationReport.receiptCode} · Código ${state.pendingDonationReport.conceptCode}). En cuanto se confirme tu donación se activan tus tragos automáticamente.`;
-      donationPendingBanner.classList.remove('hidden');
-    } else {
-      donationPendingBanner.classList.add('hidden');
-    }
-
-    setDonationWizardStep(activeDonationStepMethod);
-    renderDonorReceiptCard();
-  }
-
-  async function loadAdminPendingDonations() {
-    if (!state.isAdmin) {
-      adminDonationsBox.classList.add('hidden');
-      return;
-    }
-    adminDonationsBox.classList.remove('hidden');
-    adminPinRow.classList.toggle('hidden', !(state.payments && state.payments.adminPinRequired));
-    const { ok, data } = await csrfFetch('/api/donations/admin/pending');
-    if (!ok || !data.ok) return;
-
-    const list = data.reports || [];
-    if (list.length === 0) {
-      adminDonationsList.innerHTML = '<span class="modal-hint">No hay avisos pendientes de acreditar.</span>';
-      return;
-    }
-
-    adminDonationsList.innerHTML = '';
-    list.forEach((rep) => {
-      const row = document.createElement('div');
-      row.className = 'admin-report-item';
-      row.innerHTML = `
-        <div>
-          <strong>@${escapeHtml(rep.displayName)}</strong>
-          <span class="modal-hint"> · Concepto: <code>${escapeHtml(rep.conceptCode || '')}</code> · Comprobante: ${escapeHtml(rep.receiptRef)}</span>
-        </div>
-        <div class="admin-report-actions">
-          <button type="button" class="copy-mini-btn btn-approve">✅ Acreditar</button>
-          <button type="button" class="copy-mini-btn btn-reject">✕</button>
-        </div>
-      `;
-      row.querySelector('.btn-approve').addEventListener('click', async () => {
-        const res = await csrfFetch('/api/donations/admin/decide', {
-          method: 'POST',
-          body: JSON.stringify({
-            orderId: rep.orderId,
-            action: 'approve',
-            adminPin: inputAdminPin ? inputAdminPin.value.trim() : ''
-          })
-        });
-        if (!res.ok || !res.data.ok) {
-          showDonateFeedback(res.data.error || 'No se pudo aprobar.');
-          return;
-        }
-        showDonateFeedback(`✅ Donación acreditada para @${rep.displayName}.`, true);
-        loadAdminPendingDonations();
-        refreshAuthStatus();
-      });
-      row.querySelector('.btn-reject').addEventListener('click', async () => {
-        const res = await csrfFetch('/api/donations/admin/decide', {
-          method: 'POST',
-          body: JSON.stringify({
-            orderId: rep.orderId,
-            action: 'reject',
-            adminPin: inputAdminPin ? inputAdminPin.value.trim() : ''
-          })
-        });
-        if (!res.ok || !res.data.ok) {
-          showDonateFeedback(res.data.error || 'No se pudo descartar.');
-          return;
-        }
-        loadAdminPendingDonations();
-      });
-      adminDonationsList.appendChild(row);
-    });
-  }
-
-  function applyAuthUserToState(userObj, guestFreeResets = null, paymentsCfg = null, extraMeta = {}) {
-    if (paymentsCfg) {
-      state.payments = { ...state.payments, ...paymentsCfg };
-    }
-    if (typeof extraMeta.isAdmin === 'boolean') {
-      state.isAdmin = extraMeta.isAdmin;
-    }
-    if (extraMeta.pendingDonationReport !== undefined) {
-      state.pendingDonationReport = extraMeta.pendingDonationReport;
-    }
-    if (extraMeta.latestDonationReceipt !== undefined) {
-      state.latestDonationReceipt = extraMeta.latestDonationReceipt;
-    }
-
-    state.user = userObj || null;
-    if (userObj) {
-      state.isVip = Boolean(userObj.isVip);
-      state.unlockedDrinks = new Set(userObj.unlockedDrinks || ['fernet', 'agua', 'tequila', 'gancia']);
-      state.freeResetsLeft = Number(userObj.freeResetsLeft ?? 1);
-      if (typeof userObj.bacLevel === 'number' && userObj.bacLevel > state.bac) {
-        state.bac = userObj.bacLevel;
-      }
-
-      setBtnSvgLabel(btnOpenAuthModal, 'user', userObj.displayName);
-      setBtnSvgLabel(btnOpenDonateModal, 'heart', state.isVip ? 'Donante' : 'Donar');
-      btnOpenDonateModal.classList.toggle('donor-active', state.isVip);
-      donateActiveUserLabel.textContent = `@${userObj.displayName}`;
-
-      authLoggedOutBox.classList.add('hidden');
-      authLoggedInBox.classList.remove('hidden');
-      authProfileBadge.textContent = `${state.isVip ? '❤️' : '👤'} @${userObj.displayName}`;
-      authProfileStatus.textContent = state.isVip
-        ? 'Donación activa · Todos los tragos y resets ilimitados'
-        : `Sesión iniciada · ${state.freeResetsLeft} reset gratis disponible`;
-    } else {
-      state.isAdmin = false;
-      state.isVip = false;
-      state.pendingDonationReport = null;
-      state.latestDonationReceipt = null;
-      state.unlockedDrinks = new Set(['fernet', 'agua', 'tequila', 'gancia']);
-      if (typeof guestFreeResets === 'number') {
-        state.freeResetsLeft = guestFreeResets;
-      }
-
-      setBtnSvgLabel(btnOpenAuthModal, 'user', 'Cuenta');
-      setBtnSvgLabel(btnOpenDonateModal, 'heart', 'Donar');
-      btnOpenDonateModal.classList.remove('donor-active');
-
-      authLoggedOutBox.classList.remove('hidden');
-      authLoggedInBox.classList.add('hidden');
-
-      if (!state.unlockedDrinks.has(state.drinkType)) {
-        switchDrinkType('fernet');
-      }
-    }
-
-    vipAlreadyUnlockedMsg.classList.toggle('hidden', !state.isVip);
-    donationReportForm.classList.toggle('hidden', state.isVip);
-    syncPremiumModeUI();
-    renderDonationDestinationUI();
-    renderDrinkDropdownOptions();
-    updateBacUI();
-  }
-
-  async function refreshAuthStatus() {
+  async function refreshSessionResetStatus() {
     try {
-      const { ok, data } = await csrfFetch('/api/auth/me');
-      if (ok && data.ok) {
-        applyAuthUserToState(data.user, data.guestFreeResetsLeft, data.payments, {
-          isAdmin: data.isAdmin,
-          pendingDonationReport: data.pendingDonationReport,
-          latestDonationReceipt: data.latestDonationReceipt
-        });
+      const { ok, data } = await sameOriginFetch('/session/status');
+      if (ok && data && typeof data.freeResetsLeft === 'number') {
+        state.freeResetsLeft = data.freeResetsLeft;
+        updateBacUI();
       }
     } catch {
-      // continuar en modo invitado
+      // mantener valor local
     }
   }
-
-  function setAuthTab(mode) {
-    state.authTabMode = mode;
-    const isLogin = mode === 'login';
-    tabBtnLogin.classList.toggle('active', isLogin);
-    tabBtnRegister.classList.toggle('active', !isLogin);
-    btnAuthSubmit.textContent = isLogin ? 'Iniciar sesión' : 'Crear usuario e ingresar';
-    authPassword.autocomplete = isLogin ? 'current-password' : 'new-password';
-    showAuthFeedback('');
-  }
-
-  tabBtnLogin.addEventListener('click', () => setAuthTab('login'));
-  tabBtnRegister.addEventListener('click', () => setAuthTab('register'));
-
-  // Abrir modal EXCLUSIVO de Ingreso / Cuenta
-  function openAuthOnlyModal(defaultTab = 'login', forDonation = false, customMsg = '') {
-    state.pendingOpenDonateAfterLogin = Boolean(forDonation);
-    authDonatePromptBanner.classList.toggle('hidden', !forDonation);
-    setAuthTab(defaultTab);
-    showAuthFeedback(customMsg, false);
-    donateModal.classList.add('hidden');
-    authModal.classList.remove('hidden');
-    if (!state.user) authUsername.focus();
-  }
-
-  // Abrir modal INDEPENDIENTE de Donación (si no inició sesión antes, pide iniciar sesión primero y luego abre Donar)
-  function requestOpenDonateFlow(promptMsg = '') {
-    if (!state.user) {
-      openAuthOnlyModal('login', true, promptMsg);
-      return;
-    }
-    authModal.classList.add('hidden');
-    activeDonationStepMethod = null;
-    renderDonationDestinationUI();
-    showDonateFeedback(promptMsg, false);
-    donateModal.classList.remove('hidden');
-    if (state.isAdmin) {
-      loadAdminPendingDonations();
-    }
-  }
-
-  btnOpenAuthModal.addEventListener('click', () => openAuthOnlyModal('login', false));
-  btnOpenDonateModal.addEventListener('click', () => requestOpenDonateFlow(''));
-
-  btnCloseAuthModal.addEventListener('click', () => {
-    state.pendingOpenDonateAfterLogin = false;
-    authModal.classList.add('hidden');
-  });
-  authModal.addEventListener('click', (e) => {
-    if (e.target === authModal) {
-      state.pendingOpenDonateAfterLogin = false;
-      authModal.classList.add('hidden');
-    }
-  });
-
-  btnCloseDonateModal.addEventListener('click', () => donateModal.classList.add('hidden'));
-  donateModal.addEventListener('click', (e) => {
-    if (e.target === donateModal) donateModal.classList.add('hidden');
-  });
-
-  authForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const username = authUsername.value.trim();
-    const password = authPassword.value;
-    if (!username || !password) return;
-
-    btnAuthSubmit.disabled = true;
-    const endpoint = state.authTabMode === 'login' ? '/api/auth/login' : '/api/auth/register';
-    try {
-      const { ok, data } = await csrfFetch(endpoint, {
-        method: 'POST',
-        body: JSON.stringify({ username, password })
-      });
-      if (!ok || !data.ok) {
-        showAuthFeedback(data.error || 'No se pudo iniciar sesión.');
-        return;
-      }
-
-      authPassword.value = '';
-      localStorage.setItem('fernet_glass_name', data.user.displayName);
-      applyAuthUserToState(data.user, null, data.payments, {
-        isAdmin: data.isAdmin,
-        pendingDonationReport: data.pendingDonationReport,
-        latestDonationReceipt: data.latestDonationReceipt
-      });
-
-      // Reconectar Socket.IO para que tome de inmediato la cookie HttpOnly firmada
-      intentionalAuthReconnect = true;
-      socket.disconnect();
-      socket.connect();
-
-      // Si había tocado "❤️ Donar" antes de iniciar sesión, pasamos directo a la ventana de enviar donación
-      if (state.pendingOpenDonateAfterLogin) {
-        state.pendingOpenDonateAfterLogin = false;
-        authModal.classList.add('hidden');
-        requestOpenDonateFlow('');
-        showDonateFeedback(`¡Sesión iniciada como @${data.user.displayName}! Ya podés enviar tu donación abajo.`, true);
-      } else {
-        showAuthFeedback(`¡Hola, ${data.user.displayName}! Tu sesión está activa.`, true);
-        setTimeout(() => authModal.classList.add('hidden'), 650);
-      }
-    } catch {
-      showAuthFeedback('Error de conexión con el servidor.');
-    } finally {
-      btnAuthSubmit.disabled = false;
-    }
-  });
-
-  btnLogout.addEventListener('click', async () => {
-    await csrfFetch('/api/auth/logout', { method: 'POST' });
-    applyAuthUserToState(null, 0, null);
-    await refreshAuthStatus();
-    showAuthFeedback('Cerraste tu sesión.', true);
-    donateModal.classList.add('hidden');
-    intentionalAuthReconnect = true;
-    socket.disconnect();
-    socket.connect();
-  });
-
-  btnCopyAlias.addEventListener('click', async () => {
-    const aliasTxt = donAliasValue.textContent.trim();
-    try {
-      await navigator.clipboard.writeText(aliasTxt);
-      btnCopyAlias.textContent = '✅ Copiado';
-      setTimeout(() => {
-        btnCopyAlias.textContent = '📋 Copiar';
-      }, 2000);
-    } catch {
-      window.prompt('Copiá el Alias oficial para enviar tu donación:', aliasTxt);
-    }
-  });
-
-  btnCopyCvu.addEventListener('click', async () => {
-    const cvuTxt = donCvuValue.textContent.trim();
-    try {
-      await navigator.clipboard.writeText(cvuTxt);
-      btnCopyCvu.textContent = '✅ Copiado';
-      setTimeout(() => {
-        btnCopyCvu.textContent = '📋 Copiar';
-      }, 2000);
-    } catch {
-      window.prompt('Copiá el CVU oficial para enviar tu donación:', cvuTxt);
-    }
-  });
-
-  btnCopyConcept.addEventListener('click', async () => {
-    const conceptTxt = donConceptValue.textContent.trim();
-    try {
-      await navigator.clipboard.writeText(conceptTxt);
-      btnCopyConcept.textContent = '✅ Copiado';
-      setTimeout(() => {
-        btnCopyConcept.textContent = '📋 Copiar';
-      }, 2000);
-    } catch {
-      window.prompt('Copiá tu Concepto único para incluirlo en la transferencia:', conceptTxt);
-    }
-  });
-
-  btnCopyDonorReceipt.addEventListener('click', async () => {
-    const rec = state.latestDonationReceipt;
-    if (!rec) return;
-    const summary = `Brindis - Comprobante Digital\nUsuario: @${state.user ? state.user.displayName : ''}\nRecibo: ${rec.receiptCode}\nConcepto: ${rec.conceptCode}\nEstado: ${rec.status}\nSello HMAC: ${rec.digitalSeal || '-'}`;
-    try {
-      await navigator.clipboard.writeText(summary);
-      btnCopyDonorReceipt.textContent = '✅ Recibo copiado';
-      setTimeout(() => {
-        btnCopyDonorReceipt.textContent = '📋 Copiar recibo';
-      }, 2000);
-    } catch {
-      window.prompt('Tu comprobante digital firmado:', summary);
-    }
-  });
-
-  // Botón directo: copia tu Alias al portapapeles y lleva al usuario a SU cuenta de Mercado Pago para transferirte
-  btnCopyAndGoMp.addEventListener('click', async () => {
-    const dest = (state.payments && state.payments.donationDestination) || {};
-    const aliasTxt = (dest.alias || donAliasValue.textContent || '').trim();
-    const mpUrl = dest.mpTransferUrl || 'https://www.mercadopago.com.ar/money-out/transfer';
-    if (!isSafeExternalCheckoutUrl(mpUrl)) {
-      showDonateFeedback('Alerta de seguridad: enlace de Mercado Pago bloqueado.');
-      return;
-    }
-    try {
-      if (aliasTxt) await navigator.clipboard.writeText(aliasTxt);
-    } catch {
-      // continuar hacia MP aunque el navegador limite portapapeles
-    }
-    showDonateFeedback(
-      `💙 Alias "${aliasTxt}" copiado. Pegalo en tu cuenta de Mercado Pago y luego avisá el comprobante abajo.`,
-      true
-    );
-    window.open(mpUrl, '_blank', 'noopener,noreferrer');
-  });
-
-  // Visor QR Argentina (para escanear con la app de Mercado Pago o MODO)
-  btnToggleArgQr.addEventListener('click', () => {
-    const willOpen = argQrPanel.classList.contains('hidden');
-    if (!willOpen) {
-      argQrPanel.classList.add('hidden');
-      return;
-    }
-    const dest = (state.payments && state.payments.donationDestination) || {};
-    if (dest.qrImagePath) {
-      argQrGraphic.innerHTML = `<img src="${escapeHtml(dest.qrImagePath)}" alt="QR Transferencias 3.0 oficial" />`;
-      argQrCaption.textContent = `Escaneá este QR con tu app de Mercado Pago o MODO para enviar directo a ${dest.holder || 'Jay'}.`;
-    } else if (dest.qrText && window.BrindisQR) {
-      argQrGraphic.innerHTML = window.BrindisQR.renderQrSvg(dest.qrText);
-      argQrCaption.textContent = `Escaneá este QR interoperable con tu app de Mercado Pago o MODO.`;
-    } else if (window.BrindisQR) {
-      const mpUrl = dest.mpTransferUrl || 'https://www.mercadopago.com.ar/money-out/transfer';
-      argQrGraphic.innerHTML = window.BrindisQR.renderQrSvg(mpUrl);
-      argQrCaption.textContent = `Escaneá con tu celular para abrir Mercado Pago y transferir al Alias "${dest.alias || 'oficial'}" (podés guardar la imagen de tu QR de Ualá/Prex en public/qr-donacion.png para pago QR directo).`;
-    }
-    argQrPanel.classList.remove('hidden');
-  });
-
-  async function resolveOfficialTecitoUrl() {
-    const dest = (state.payments && state.payments.donationDestination) || {};
-    if (!dest.tecitoUrl) return '';
-    const { ok, data } = await csrfFetch('/api/payments/prepare-tecito-link', {
-      method: 'POST'
-    });
-    if (ok && data.ok && isSafeExternalCheckoutUrl(data.checkoutUrl)) {
-      return data.checkoutUrl;
-    }
-    return '';
-  }
-
-  btnPayTecito.addEventListener('click', async () => {
-    const tecitoUrl = await resolveOfficialTecitoUrl();
-    if (!tecitoUrl) {
-      showDonateFeedback(
-        'Para activar Tecito, pegá tu enlace oficial https://tecito.app/tu-usuario en TECITO_URL dentro del archivo .env del servidor.'
-      );
-      return;
-    }
-    const conceptTxt = donConceptValue.textContent.trim();
-    try {
-      if (conceptTxt) await navigator.clipboard.writeText(conceptTxt);
-    } catch {
-      // continuar si el navegador bloquea portapapeles
-    }
-    showDonateFeedback(
-      `🧉 Código "${conceptTxt}" copiado. Pegalo en el mensaje de tu donación en Tecito y luego avisá el envío abajo.`,
-      true
-    );
-    window.open(tecitoUrl, '_blank', 'noopener,noreferrer');
-  });
-
-  btnToggleTecitoQr.addEventListener('click', async () => {
-    const willOpen = tecitoQrPanel.classList.contains('hidden');
-    if (!willOpen) {
-      tecitoQrPanel.classList.add('hidden');
-      return;
-    }
-    const tecitoUrl = await resolveOfficialTecitoUrl();
-    if (!tecitoUrl) {
-      showDonateFeedback(
-        'Para activar el QR de Tecito, pegá tu enlace oficial https://tecito.app/tu-usuario en TECITO_URL dentro del archivo .env del servidor.'
-      );
-      return;
-    }
-    if (window.BrindisQR) {
-      tecitoQrGraphic.innerHTML = window.BrindisQR.renderQrSvg(tecitoUrl);
-      tecitoQrCaption.textContent = `Escaneá para abrir Tecito.app e incluí tu código ${donConceptValue.textContent.trim()} en el mensaje.`;
-      tecitoQrPanel.classList.remove('hidden');
-      showDonateFeedback('');
-    }
-  });
-
-  async function resolveOfficialStripeUrl() {
-    const dest = (state.payments && state.payments.donationDestination) || {};
-    const hasAnyStripe = Boolean(dest.stripePaymentLink || (state.payments && state.payments.stripeConfigured));
-    if (!hasAnyStripe) return '';
-
-    const { ok, data } = await csrfFetch('/api/payments/prepare-stripe-link', {
-      method: 'POST'
-    });
-    if (ok && data.ok && isSafeExternalCheckoutUrl(data.checkoutUrl)) {
-      return data.checkoutUrl;
-    }
-    return '';
-  }
-
-  // Visor QR de Stripe (genera el QR SVG local de la URL oficial HTTPS de Stripe)
-  btnToggleStripeQr.addEventListener('click', async () => {
-    const willOpen = stripeQrPanel.classList.contains('hidden');
-    if (!willOpen) {
-      stripeQrPanel.classList.add('hidden');
-      return;
-    }
-    const stripeUrl = await resolveOfficialStripeUrl();
-    if (!stripeUrl) {
-      showDonateFeedback(
-        'Para activar el enlace y QR de Stripe, pegá tu link oficial https://buy.stripe.com/... en STRIPE_PAYMENT_LINK dentro del archivo .env del servidor.'
-      );
-      return;
-    }
-    if (window.BrindisQR) {
-      stripeQrGraphic.innerHTML = window.BrindisQR.renderQrSvg(stripeUrl);
-      stripeQrCaption.textContent =
-        'Escaneá con la cámara de tu celular para donar de forma segura en Stripe.';
-      stripeQrPanel.classList.remove('hidden');
-      showDonateFeedback('');
-    }
-  });
-
-  donationReportForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!state.user) {
-      requestOpenDonateFlow('');
-      return;
-    }
-    const receiptRef = inputDonationReceipt.value.trim();
-    if (!receiptRef) return;
-
-    btnSubmitDonationReport.disabled = true;
-    try {
-      const dest = (state.payments && state.payments.donationDestination) || {};
-      const { ok, data } = await csrfFetch('/api/donations/report', {
-        method: 'POST',
-        body: JSON.stringify({
-          receiptRef,
-          displayedAlias: dest.hasDirectTransfer && dest.alias ? donAliasValue.textContent.trim() : '',
-          displayedTecitoUrl: dest.tecitoUrl ? tecitoMethodGroup.dataset.tecitoUrl || '' : '',
-          displayedSeal: donIntegritySealBadge.dataset.seal || ''
-        })
-      });
-      if (!ok || !data.ok) {
-        showDonateFeedback(data.error || 'No se pudo registrar el aviso.');
-        return;
-      }
-      inputDonationReceipt.value = '';
-      state.pendingDonationReport = data.report;
-      if (data.latestDonationReceipt) {
-        state.latestDonationReceipt = data.latestDonationReceipt;
-      }
-      renderDonationDestinationUI();
-      showDonateFeedback(
-        `❤️ ¡Gracias! Emitimos tu recibo ${data.report.receiptCode} en verificación. Apenas se confirme en la billetera se activan tus beneficios.`,
-        true
-      );
-      if (state.isAdmin) loadAdminPendingDonations();
-    } finally {
-      btnSubmitDonationReport.disabled = false;
-    }
-  });
-
-  btnRefreshAdminDonations.addEventListener('click', () => loadAdminPendingDonations());
-
-  async function startSecureCheckout(provider) {
-    if (!state.user) {
-      requestOpenDonateFlow('');
-      return;
-    }
-    showDonateFeedback('Generando enlace cifrado en pasarela oficial...', true);
-    const { ok, data } = await csrfFetch('/api/payments/create-checkout', {
-      method: 'POST',
-      body: JSON.stringify({ provider, sku: 'pack_mecenas' })
-    });
-
-    if (!ok || !data.ok) {
-      showDonateFeedback(data.error || 'Esa pasarela no está habilitada en el servidor.');
-      return;
-    }
-
-    if (data.alreadyVip) {
-      applyAuthUserToState(data.user);
-      return;
-    }
-
-    if (!isSafeExternalCheckoutUrl(data.checkoutUrl)) {
-      showDonateFeedback('Alerta de seguridad: se bloqueó una URL externa no oficial.');
-      return;
-    }
-
-    window.location.assign(data.checkoutUrl);
-  }
-
-  btnPayMp.addEventListener('click', () => startSecureCheckout('mercadopago'));
-  btnPayStripe.addEventListener('click', async () => {
-    const stripeUrl = await resolveOfficialStripeUrl();
-    if (!stripeUrl) {
-      showDonateFeedback(
-        'Para activar Stripe, pegá tu enlace oficial https://buy.stripe.com/... en STRIPE_PAYMENT_LINK (o STRIPE_SECRET_KEY) dentro del archivo .env del servidor.'
-      );
-      return;
-    }
-    window.open(stripeUrl, '_blank', 'noopener,noreferrer');
-  });
-
-  btnPayDevDemo.addEventListener('click', async () => {
-    if (!state.user) {
-      requestOpenDonateFlow('');
-      return;
-    }
-    const { ok, data } = await csrfFetch('/api/payments/dev-simulate', { method: 'POST' });
-    if (!ok || !data.ok) {
-      showDonateFeedback(data.error || 'No se pudo simular la donación.');
-      return;
-    }
-    applyAuthUserToState(data.user);
-    sfx.playToastCheer();
-    showDonateFeedback('❤️ ¡Donación acreditada! Ya tenés desbloqueados Gin Tonic, Campari y resets ilimitados.', true);
-    setSubtitle('❤️ ¡Gracias por tu donación! Nuevos tragos desbloqueados: Gin Tonic Botánico y Campari con Naranja.');
-  });
 
   // Botón de 1 Reset Gratuito del Alcoholímetro
   btnBacReset.addEventListener('click', async () => {
-    if (!state.isVip && state.freeResetsLeft <= 0) {
-      if (!isPremiumModeActive()) {
-        setSubtitle('💧 Ya usaste tu 1 reset gratuito de esta sesión. El alcohol va bajando de a poco solo.');
-        return;
-      }
-      requestOpenDonateFlow(
-        'Ya usaste tu 1 reset gratuito. Con una donación desbloqueás resets ilimitados y más tragos.'
-      );
+    if (state.freeResetsLeft <= 0) {
+      setSubtitle('💧 Ya usaste tu reset de agua de esta sesión. Tomate un Agua Mineral de la barra que baja de a poquito.');
       return;
     }
 
     if (state.bac < 0.03) {
-      setSubtitle('💧 Ya estás sobrio (0.00 g/L). Guardá tu reset gratuito para cuando suba el alcohol.');
+      setSubtitle('💧 Ya estás sobrio (0.00 g/L). Guardá tu reset de agua para cuando suba el alcoholímetro.');
       return;
     }
 
-    const { ok, data } = await csrfFetch('/api/bac/reset', { method: 'POST' });
+    const { ok, data } = await sameOriginFetch('/session/bac-reset', { method: 'POST' });
     if (!ok || !data.ok) {
-      if (data && data.needsUpgrade) {
+      if (data && data.exhausted) {
         state.freeResetsLeft = 0;
         updateBacUI();
-        if (!isPremiumModeActive()) {
-          setSubtitle('💧 Ya usaste tu 1 reset gratuito de esta sesión. El alcohol va bajando de a poco solo.');
-          return;
-        }
-        requestOpenDonateFlow(data.error || 'Ya usaste tu 1 reset gratuito.');
+        setSubtitle('💧 Ya usaste tu reset de agua de esta sesión. El alcohol va bajando solo de a poco.');
       }
       return;
     }
@@ -1979,12 +1077,7 @@
     state.lastDrankType = null;
     sessionStorage.setItem('brindis_bac', '0');
     state.freeResetsLeft = Number(data.freeResetsLeft ?? 0);
-    if (state.user) {
-      state.user.freeResetsLeft = state.freeResetsLeft;
-      applyAuthUserToState(state.user);
-    } else {
-      updateBacUI();
-    }
+    updateBacUI();
 
     sfx.playWaterRefresh();
     cutAllAlcoholAudioEffectsImmediately(true);
@@ -2001,12 +1094,6 @@
   function getDrinkFruitMeta(drinkType = state.drinkType) {
     const meta = getDrinkMeta(drinkType);
     return meta.fruit ? FRUIT_META[meta.fruit] || null : null;
-  }
-
-  function isDrinkUnlocked(drinkId) {
-    if (!isPremiumModeActive()) return true;
-    const meta = getDrinkMeta(drinkId);
-    return !meta.vip || state.isVip || state.unlockedDrinks.has(drinkId);
   }
 
   function getActiveVesselMetrics(drinkType = state.drinkType) {
@@ -2288,36 +1375,18 @@
   function renderDrinkDropdownOptions() {
     drinkDropdownMenu.innerHTML = '';
     DRINKS_CATALOG.forEach((drink) => {
-      const unlocked = isDrinkUnlocked(drink.id);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.role = 'option';
       btn.className = `drink-option-btn${drink.id === state.drinkType ? ' selected' : ''}`;
       btn.setAttribute('aria-selected', String(drink.id === state.drinkType));
 
-      let badgeHtml = '';
-      if (isPremiumModeActive() && drink.vip) {
-        badgeHtml = unlocked
-          ? '<span class="vip-open-pill">❤️ Donante</span>'
-          : '<span class="vip-lock-pill">❤️ Con donación</span>';
-      }
-
-      const descText = isPremiumModeActive()
-        ? drink.desc
-        : drink.desc.replace(/^(Gratis|Donantes)\s*·\s*/, '');
-
       btn.innerHTML = `
-        <span class="drink-opt-title"><span>${drink.label}</span>${badgeHtml}</span>
-        <span class="drink-opt-desc">${descText}</span>
+        <span class="drink-opt-title"><span>${drink.label}</span></span>
+        <span class="drink-opt-desc">${drink.desc}</span>
       `;
       btn.addEventListener('click', () => {
         closeDrinkDropdown();
-        if (!unlocked) {
-          requestOpenDonateFlow(
-            `Desbloqueá "${drink.label}" y resets ilimitados haciendo una donación.`
-          );
-          return;
-        }
         switchDrinkType(drink.id);
       });
       drinkDropdownMenu.appendChild(btn);
@@ -2447,10 +1516,6 @@
 
   function switchDrinkType(nextType) {
     if (state.drinkType === nextType) return;
-    if (!isDrinkUnlocked(nextType)) {
-      requestOpenDonateFlow('');
-      return;
-    }
 
     saveDrinkSlotState(state.drinkType);
     state.drinkType = nextType;
@@ -2576,7 +1641,6 @@
     reconnectionDelayMax: 4000
   });
   let hasJoinedOnce = false;
-  let intentionalAuthReconnect = false;
   let wasDisconnectedFromRoom = false;
   let reconnectBannerTimer = null;
 
@@ -2603,7 +1667,6 @@
   }
   const urlParams = new URLSearchParams(window.location.search);
   const initialUrlRoom = (urlParams.get('sala') || '').trim();
-  const paymentReturnState = (urlParams.get('pago') || '').trim();
   const testCountdownParam = Number(urlParams.get('test'));
   const hasCountdownTest = Number.isFinite(testCountdownParam) && testCountdownParam > 0;
   const countdownTargetMs = hasCountdownTest
@@ -2681,36 +1744,11 @@
   updateNewYearCountdown();
   setInterval(updateNewYearCountdown, 200);
 
-  async function refreshWelcomeRoomPreview() {
-    if (!welcomeLiveCount || state.hasEnteredPatio) return;
-    try {
-      const qs = initialUrlRoom ? `?sala=${encodeURIComponent(initialUrlRoom)}` : '';
-      const res = await fetch(`/api/rooms/preview${qs}`, { cache: 'no-store' });
-      const data = await res.json();
-      if (data && data.ok) {
-        const c = Number(data.count) || 0;
-        if (c === 0) {
-          welcomeLiveCount.textContent = `Mesa ${data.roomId} lista (0/${data.maxPlayers}) · Estrená la sala`;
-        } else if (c === 1) {
-          welcomeLiveCount.textContent = `1 persona en ${data.roomId} (${c}/${data.maxPlayers})`;
-        } else {
-          welcomeLiveCount.textContent = `${c} personas en ${data.roomId} (${c}/${data.maxPlayers})`;
-        }
-      }
-    } catch {
-      welcomeLiveCount.textContent = 'Sala comunitaria lista (máx. 10 personas)';
-    }
-  }
-
   if (welcomeForm) {
     welcomeForm.addEventListener('submit', (e) => {
       e.preventDefault();
       if (welcomeScreen) welcomeScreen.classList.add('hidden');
     });
-  }
-
-  if (paymentReturnState === 'exito') {
-    setSubtitle('Pago recibido. Verificando acreditación de tus tragos...');
   }
 
   function updateRoomMembersUI() {
@@ -2855,10 +1893,7 @@
 
   function requestJoinRoom(opts = {}) {
     const savedName = (localStorage.getItem('fernet_glass_name') || '').trim();
-    const desiredName =
-      opts.playerName !== undefined
-        ? opts.playerName
-        : savedName || (state.user ? state.user.displayName : '');
+    const desiredName = opts.playerName !== undefined ? opts.playerName : savedName;
     const candidatePin =
       opts.roomPin !== undefined
         ? String(opts.roomPin || '').trim()
@@ -2906,12 +1941,6 @@
           savePinForRoom(res.room.id, candidatePin);
         }
         updateNameChip();
-        if (Array.isArray(res.unlockedDrinks)) {
-          state.unlockedDrinks = new Set(res.unlockedDrinks);
-          state.isVip = Boolean(res.isVip);
-          renderDrinkDropdownOptions();
-          updateBacUI();
-        }
         state.peers.clear();
         state.remoteBottles.clear();
         applyServerRoom(res.room, !opts.isReconnect);
@@ -2960,10 +1989,6 @@
 
   socket.on('disconnect', () => {
     sfx.setPouring(null);
-    if (intentionalAuthReconnect) {
-      intentionalAuthReconnect = false;
-      return;
-    }
     if (state.hasEnteredPatio || hasJoinedOnce) {
       wasDisconnectedFromRoom = true;
       showConnectionBanner(
@@ -3001,26 +2026,6 @@
         roomId: state.roomId,
         roomPin: getSavedPinForRoom(state.roomId),
         isReconnect: true
-      });
-    }
-  });
-
-  socket.on('auth:vipUnlocked', ({ user, latestDonationReceipt }) => {
-    if (user) {
-      applyAuthUserToState(user, null, null, {
-        pendingDonationReport: null,
-        latestDonationReceipt: latestDonationReceipt || state.latestDonationReceipt
-      });
-      sfx.playToastCheer();
-      setSubtitle('❤️ ¡Donación acreditada! Ya tenés tu recibo digital firmado, Gin Tonic, Campari y resets ilimitados.');
-    }
-  });
-
-  socket.on('donation:statusChanged', ({ user, pendingDonationReport, latestDonationReceipt }) => {
-    if (user) {
-      applyAuthUserToState(user, null, null, {
-        pendingDonationReport,
-        latestDonationReceipt
       });
     }
   });
@@ -3165,7 +2170,7 @@
     }
   });
 
-  refreshAuthStatus();
+  refreshSessionResetStatus();
 
   syncHideRoomNameUI();
 
@@ -3198,23 +2203,18 @@
 
   // Aísla el iframe de YouTube detrás de cualquier modal abierto sin cortar la música
   function syncOpenModalBodyClass() {
-    const anyOpen = [roomModal, authModal, donateModal, welcomeScreen].some(
+    const anyOpen = [roomModal, welcomeScreen].some(
       (el) => el && !el.classList.contains('hidden')
     );
     document.body.classList.toggle('has-open-modal', anyOpen);
   }
   const modalClassObserver = new MutationObserver(syncOpenModalBodyClass);
-  [roomModal, authModal, donateModal, welcomeScreen].forEach((el) => {
+  [roomModal, welcomeScreen].forEach((el) => {
     if (el) modalClassObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (roomModal && !roomModal.classList.contains('hidden')) roomModal.classList.add('hidden');
-      if (authModal && !authModal.classList.contains('hidden')) {
-        state.pendingOpenDonateAfterLogin = false;
-        authModal.classList.add('hidden');
-      }
-      if (donateModal && !donateModal.classList.contains('hidden')) donateModal.classList.add('hidden');
       syncOpenModalBodyClass();
     }
   });
@@ -5624,18 +4624,16 @@
     ctx.restore();
   }
 
-  function drawMaskingTapeLabel(name, isMine, isSmallShot = false, isVip = false) {
+  function drawMaskingTapeLabel(name, isMine, isSmallShot = false) {
     const cleanName = String(name || 'Vaso').slice(0, isSmallShot ? 8 : 10);
-    const labelText = `${isVip ? '❤️ ' : ''}${cleanName}${isMine ? ' ✎' : ''}`;
+    const labelText = `${cleanName}${isMine ? ' ✎' : ''}`;
 
     if (isSmallShot) {
       ctx.save();
       ctx.translate(0, 34);
       ctx.beginPath();
       ctx.roundRect(-27, -7.5, 54, 15, 3);
-      ctx.fillStyle = isVip
-        ? 'rgba(255, 236, 179, 0.96)'
-        : isMine
+      ctx.fillStyle = isMine
         ? 'rgba(248, 237, 208, 0.95)'
         : 'rgba(232, 222, 202, 0.84)';
       ctx.fill();
@@ -5653,13 +4651,11 @@
     ctx.rotate(-0.035);
     ctx.beginPath();
     ctx.roundRect(-36, -11, 72, 22, 3);
-    ctx.fillStyle = isVip
-      ? 'rgba(255, 235, 176, 0.95)'
-      : isMine
+    ctx.fillStyle = isMine
       ? 'rgba(248, 237, 208, 0.94)'
       : 'rgba(232, 222, 202, 0.82)';
     ctx.fill();
-    ctx.strokeStyle = isVip ? 'rgba(184, 134, 28, 0.65)' : 'rgba(80, 60, 35, 0.3)';
+    ctx.strokeStyle = 'rgba(80, 60, 35, 0.3)';
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
@@ -6026,7 +5022,7 @@
     ctx.restore();
 
     tracePeer();
-    ctx.strokeStyle = peer.isVip ? 'rgba(255, 224, 140, 0.48)' : 'rgba(255, 250, 240, 0.3)';
+    ctx.strokeStyle = 'rgba(255, 250, 240, 0.3)';
     ctx.lineWidth = isTequila ? 1.8 : 2;
     ctx.stroke();
 
@@ -6038,7 +5034,7 @@
       drawFruitPiece(topW * 0.44, topY + 2, 0.4, 0.68, peerFruit.key);
     }
 
-    drawMaskingTapeLabel(peer.name, false, isTequila, Boolean(peer.isVip));
+    drawMaskingTapeLabel(peer.name, false, isTequila);
     ctx.restore();
 
     if (isToasting) {
@@ -6337,8 +5333,6 @@
     ctx.strokeStyle =
       isFernet && state.vesselMode === 'viajero'
         ? 'rgba(190, 232, 250, 0.52)'
-        : state.isVip
-        ? 'rgba(255, 232, 168, 0.65)'
         : 'rgba(255, 252, 244, 0.54)';
     ctx.stroke();
 
@@ -6398,7 +5392,7 @@
       drawFruitPiece(g.topW * 0.45, topY + 2, 0.42, 0.74 * squeezeScale, activeFruit.key);
     }
 
-    drawMaskingTapeLabel(state.myName, true, isTequila, state.isVip);
+    drawMaskingTapeLabel(state.myName, true, isTequila);
 
     const holdingBottle = state.pointer.dragging && state.pointer.dragging.kind === 'bottle';
     if (!isTequila && holdingBottle) {
@@ -6498,7 +5492,7 @@
     }
   }
 
-  const VIP_BOTTLE_THEMES = {
+  const EXTRA_BOTTLE_THEMES = {
     water: {
       c0: 'rgba(175, 226, 250, 0.62)',
       c1: 'rgba(232, 250, 255, 0.82)',
@@ -6866,7 +5860,7 @@
     if (key === 'fernet') drawFernetBottle(obj, ownerName);
     else if (key === 'coca') drawCocaBottle(obj, ownerName);
     else if (key === 'tequila') drawTequilaBottle(obj, ownerName);
-    else if (VIP_BOTTLE_THEMES[key]) drawStyledBottle(obj, VIP_BOTTLE_THEMES[key], ownerName);
+    else if (EXTRA_BOTTLE_THEMES[key]) drawStyledBottle(obj, EXTRA_BOTTLE_THEMES[key], ownerName);
   }
 
   const STREAM_COLORS = {
@@ -7769,7 +6763,7 @@
   window.onYouTubeIframeAPIReady = () => initYouTubePlayer();
   if (window.YT && window.YT.Player) initYouTubePlayer();
 
-  fetch('/api/tracks')
+  fetch('/jukebox/tracks')
     .then((r) => r.json())
     .then((d) => {
       if (!jukebox.tracks.length && d.tracks) {

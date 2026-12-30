@@ -1,19 +1,15 @@
-# 🥂 Brindis — Fernet, Tequila, Tragos VIP & Leo Mattioli (Salas Online)
+# 🥂 Brindis — Barra Interactiva & Rocola en Tiempo Real
 
-Barra interactiva multijugador en tiempo real (**Node.js + Socket.IO + SQLite nativo**) para preparar y brindar con **Fernet 70/30**, **Shot de Tequila**, **Gin Tonic Botánico** o **Campari con Naranja**, escuchando clásicos de **Leo Mattioli** o cualquier enlace de **YouTube** sincronizado en tiempo real en la sala.
+Barra multijugador en tiempo real (**Node.js + Socket.IO**) para preparar tragos, chocar vasos a distancia y escuchar clásicos de **Leo Mattioli** o cualquier tema de **YouTube** sincronizado en vivo con la sala.
 
-## ✨ Novedades (rama `usuarios-pagos-alcoholimetro`)
-- **Cuentas de Usuario Opcionales (`Ingresar / Crear usuario`):** Acceso libre como invitado o con usuario propio (contraseñas cifradas con `scrypt` + `timingSafeEqual` y sesiones en cookies `HttpOnly` firmadas con `HMAC-SHA256`).
-- **Alcoholímetro en Vivo (`g/L`) con Efectos Reales:**
-  - **Al agarrar objetos:** Inercia progresiva ("mano pesada"), vaivén involuntario en botellas/hielos/vaso y visión doble sutil en borrachera alta.
-  - **Al escuchar la música:** Ondulación perceptual de distancia respecto a los parlantes de la barra, pulso grave cálido y leve arrastre de tempo (`0.9x`) cuando el alcohol en sangre supera `1.65 g/L`.
-  - **1 Reset Gratuito (`💧 Agua`):** Validado en el servidor para evitar resets infinitos recargando la página (resets ilimitados con el Pack Mecenas).
-- **Nuevos Tragos Desbloqueables (Pack Mecenas `👑`):**
-  - **🍸 Gin Tonic Botánico:** Copa ancha, hielos, Gin azul artesanal, Agua Tónica con burbujas ascendentes y lima.
-  - **🍹 Campari con Naranja:** Trago largo, hielos, Campari rojo intenso y jugo de naranja exprimido.
-- **Arquitectura de Pagos Blindada (Mercado Pago / Stripe):**
-  - **Cero exposición de tarjetas (`PCI SAQ-A`):** Redirección estricta únicamente a dominios oficiales HTTPS (`mercadopago.com(.ar)` y `checkout.stripe.com`).
-  - **Anti-túnel de billetera:** Precios inmutables en servidor (`PRODUCTS_CATALOG`), fijación estricta de `MP_EXPECTED_COLLECTOR_ID` / `STRIPE_EXPECTED_ACCOUNT_ID` y verificación criptográfica `HMAC-SHA256` + anti-replay en webhooks antes de acreditar beneficios.
+## ✨ Características
+- **9 bebidas interactivas liberadas para todos:** Fernet con Coca (vaso de vidrio o viajero cortado), Agua Mineral, Shot de Tequila con sal y lima, Gancia con Sprite, Gin Tonic Botánico, Campari con Naranja, Mojito Cubano, Aperol Spritz y Vodka con Naranja.
+- **Salas comunitarias y privadas con PIN (máx. 10 personas):** Ingreso directo sin registro, modo Streamer para ocultar el nombre de la sala en pantalla/URL y filtro automático en salas comunitarias.
+- **Alcoholímetro en vivo (`g/L`):** Inercia progresiva en la mano al servir, efectos opcionales en el audio y reset de agua fresca.
+- **Rocola sincronizada:** Reproductor compartido en tiempo real para toda la sala con chistes de barra y veredictos en vivo.
 
-## ⚙️ Variables de Entorno para Producción
-Copiá `.env.example` a `.env` en tu servidor y completá tus claves privadas de Mercado Pago o Stripe. Nunca subas `.env` al repositorio.
+## 🚀 Uso local
+```bash
+npm install
+npm start
+```

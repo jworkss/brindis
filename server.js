@@ -5,37 +5,27 @@ const crypto = require('crypto');
 const { URL } = require('url');
 const { Server } = require('socket.io');
 
-const db = require('./db');
-const paySec = require('./payment-security');
-
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
-const IS_PROD =
-  process.env.NODE_ENV === 'production' ||
-  Boolean(process.env.RENDER) ||
-  Boolean(process.env.RAILWAY_ENVIRONMENT);
-const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
+const IS_PROD = process.env.NODE_ENV === 'production';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_PLAYERS_PER_ROOM = 10;
 
-const FREE_DRINKS = new Set(db.DEFAULT_DRINKS);
-const ALL_VALID_DRINKS = new Set(db.VIP_DRINKS);
-const VIP_ONLY_TOOLS = new Set([
-  'gin',
-  'tonic',
+// Secreto efímero en memoria por instancia para firmar cookies de sesión de invitado (sin exponer claves en repo ni .env)
+const INSTANCE_COOKIE_SECRET = crypto.randomBytes(32).toString('hex');
+
+const ALL_VALID_DRINKS = new Set([
+  'fernet',
+  'agua',
+  'tequila',
+  'gancia',
+  'gintonic',
   'campari',
-  'orange',
-  'rum',
-  'soda',
+  'mojito',
   'aperol',
-  'prosecco',
-  'vodka'
+  'destornillador'
 ]);
 
-// Interruptor para activar o pausar temporalmente la capa Premium / Donaciones sin borrar su código
-function isPremiumEnabled() {
-  return process.env.ENABLE_PREMIUM_PAYMENTS === 'true';
-}
 const ALLOWED_BAR_TOOLS = new Set([
   'fernet',
   'coca',
@@ -56,13 +46,141 @@ const ALLOWED_BAR_TOOLS = new Set([
   'lighter'
 ]);
 
-// Rate limiters contra fuerza bruta y abuso de endpoints
-const authLimiter = new paySec.SlidingRateLimiter(15, 60 * 1000);
-const payLimiter = new paySec.SlidingRateLimiter(10, 60 * 1000);
-const resetLimiter = new paySec.SlidingRateLimiter(20, 60 * 1000);
-const roomPinLimiter = new paySec.SlidingRateLimiter(12, 60 * 1000);
+// ---------- Seguridad HTTP, CSRF, Cookies Firmadas y Rate Limiting ----------
+class SlidingRateLimiter {
+  constructor(maxRequests, windowMs) {
+    this.maxRequests = maxRequests;
+    this.windowMs = windowMs;
+    this.hits = new Map();
+  }
 
-// Control de 1 reset gratuito para invitados sin cuenta (por cookie firmada + hash de IP)
+  allow(key) {
+    const now = Date.now();
+    const arr = (this.hits.get(key) || []).filter((t) => now - t < this.windowMs);
+    if (arr.length >= this.maxRequests) {
+      this.hits.set(key, arr);
+      return false;
+    }
+    arr.push(now);
+    this.hits.set(key, arr);
+    return true;
+  }
+}
+
+const resetLimiter = new SlidingRateLimiter(20, 60 * 1000);
+const roomPinLimiter = new SlidingRateLimiter(12, 60 * 1000);
+const searchLimiter = new SlidingRateLimiter(25, 60 * 1000);
+
+function applySecurityHeaders(res) {
+  const csp = [
+    "default-src 'self'",
+    "script-src 'self' https://www.youtube.com https://s.ytimg.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: https://i.ytimg.com https://*.ytimg.com",
+    "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
+    "connect-src 'self' ws: wss: https://www.youtube.com",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'"
+  ].join('; ');
+
+  res.setHeader('Content-Security-Policy', csp);
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (IS_PROD) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+}
+
+function verifySameOriginRequest(req) {
+  if (req.headers['x-requested-with'] !== 'BrindisApp') return false;
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+  if (origin && host) {
+    try {
+      if (new URL(origin).host !== host) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+function signToken(rawToken) {
+  const sig = crypto.createHmac('sha256', INSTANCE_COOKIE_SECRET).update(rawToken).digest('hex');
+  return `${rawToken}.${sig}`;
+}
+
+function unsignToken(signedVal) {
+  if (!signedVal || typeof signedVal !== 'string') return null;
+  const idx = signedVal.lastIndexOf('.');
+  if (idx === -1) return null;
+  const rawToken = signedVal.slice(0, idx);
+  const sigHex = signedVal.slice(idx + 1);
+  const expectedHex = crypto.createHmac('sha256', INSTANCE_COOKIE_SECRET).update(rawToken).digest('hex');
+  if (sigHex.length !== expectedHex.length) return null;
+  try {
+    const ok = crypto.timingSafeEqual(Buffer.from(sigHex, 'hex'), Buffer.from(expectedHex, 'hex'));
+    return ok ? rawToken : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseCookies(cookieHeader) {
+  const out = {};
+  if (!cookieHeader) return out;
+  cookieHeader.split(';').forEach((pair) => {
+    const eq = pair.indexOf('=');
+    if (eq === -1) return;
+    const k = pair.slice(0, eq).trim();
+    const v = pair.slice(eq + 1).trim();
+    try {
+      out[k] = decodeURIComponent(v);
+    } catch {
+      out[k] = v;
+    }
+  });
+  return out;
+}
+
+function getOrIssueGuestId(req, res) {
+  const cookies = parseCookies(req.headers.cookie);
+  let gid = unsignToken(cookies.brindis_gid);
+  if (!gid) {
+    gid = crypto.randomBytes(16).toString('hex');
+    const signed = encodeURIComponent(signToken(gid));
+    const parts = [
+      `brindis_gid=${signed}`,
+      'Path=/',
+      'HttpOnly',
+      'SameSite=Lax',
+      `Max-Age=${60 * 60 * 24 * 7}`
+    ];
+    if (IS_PROD) parts.push('Secure');
+    res.setHeader('Set-Cookie', parts.join('; '));
+  }
+  return gid;
+}
+
+function getClientIp(req) {
+  const xff = req.headers['x-forwarded-for'];
+  if (IS_PROD && xff) {
+    return String(xff).split(',')[0].trim();
+  }
+  return (req.socket && req.socket.remoteAddress) || '0.0.0.0';
+}
+
+function hashIp(ip) {
+  return crypto.createHash('sha256').update(`brindis-ip:${ip}`).digest('hex').slice(0, 24);
+}
+
+// Control de 1 reset gratuito por sesión (por cookie HttpOnly firmada + hash de IP)
 const guestResetsUsedByGid = new Set();
 const guestResetsUsedByIp = new Set();
 
@@ -141,7 +259,7 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
-// ---------- Filtro de Nombres Ofensivos (activo en salas comunitarias y registro de usuarios) ----------
+// ---------- Filtro de Nombres Ofensivos (activo en salas comunitarias) ----------
 const OFFENSIVE_SUBSTRINGS = [
   'pelotud',
   'bolud',
@@ -260,7 +378,7 @@ function isOffensiveName(rawName) {
   return false;
 }
 
-// ---------- Extracción de Temas desde YouTube ----------
+// ---------- Extracción Pública de Temas desde YouTube para la Rocola ----------
 async function checkEmbeddable(videoId) {
   try {
     const url = `https://www.youtube.com/oembed?url=${encodeURIComponent(
@@ -460,100 +578,7 @@ async function buildCuratedLeoPlaylist() {
   };
 }
 
-// ---------- Helpers de Autenticación, Cookies e IP ----------
-function getClientIp(req) {
-  if (process.env.TRUST_PROXY === '1' && req.headers['x-forwarded-for']) {
-    return String(req.headers['x-forwarded-for']).split(',')[0].trim();
-  }
-  return req.socket.remoteAddress || '0.0.0.0';
-}
-
-function hashIp(ip) {
-  return crypto.createHash('sha256').update(`brindis-ip:${ip}`).digest('hex').slice(0, 24);
-}
-
-function getAuthSession(cookieHeader) {
-  const cookies = paySec.parseCookies(cookieHeader);
-  const rawToken = paySec.unsignCookieValue(cookies.brindis_sid);
-  if (!rawToken) return { user: null, rawToken: null, guestId: cookies.brindis_gid || null };
-  const user = db.getUserBySessionToken(rawToken);
-  return { user, rawToken, guestId: cookies.brindis_gid || null };
-}
-
-function getOrIssueGuestId(req, res) {
-  const cookies = paySec.parseCookies(req.headers.cookie);
-  let gid = paySec.unsignCookieValue(cookies.brindis_gid);
-  if (!gid) {
-    gid = crypto.randomBytes(16).toString('hex');
-    // Reutilizamos firma HMAC mediante cookie HttpOnly para invitados
-    const signedCookie = paySec
-      .buildSessionSetCookie(gid, IS_PROD)
-      .replace(/^brindis_sid=/, 'brindis_gid=');
-    res.setHeader('Set-Cookie', signedCookie);
-  }
-  return gid;
-}
-
-function isUserAdmin(user) {
-  if (!user || !user.username) return false;
-  const rawAdmin = process.env.ADMIN_USERNAME;
-  if (IS_PROD && !rawAdmin) return false;
-  const expected = String(rawAdmin || 'jay').trim().toLowerCase();
-  return Boolean(expected) && user.username.toLowerCase() === expected;
-}
-
-function isReservedAdminUsername(rawUsername) {
-  const rawAdmin = process.env.ADMIN_USERNAME;
-  if (!rawAdmin) return false;
-  return String(rawUsername || '').trim().toLowerCase() === String(rawAdmin).trim().toLowerCase();
-}
-
-function getPaymentCapabilities() {
-  const premiumEnabled = isPremiumEnabled();
-  const mpConfigured = Boolean(process.env.MP_ACCESS_TOKEN);
-  const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY);
-  const adminPinRequired = Boolean(String(process.env.ADMIN_SECRET_PIN || '').trim());
-  const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
-  const donationDestination = paySec.getPinnedDonationDestination();
-  return {
-    premiumEnabled,
-    mpConfigured,
-    stripeConfigured,
-    adminPinRequired,
-    devDemoAllowed: !IS_PROD && !mpConfigured && !stripeConfigured,
-    sku: product.sku,
-    title: product.title,
-    priceArs: product.priceArs,
-    priceUsdCents: product.priceUsdCents,
-    donationDestination
-  };
-}
-
-function readRawBody(req, maxBytes = 32768) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let total = 0;
-    req.on('data', (chunk) => {
-      total += chunk.length;
-      if (total > maxBytes) {
-        req.destroy();
-        reject(new Error('PAYLOAD_TOO_LARGE'));
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
-  });
-}
-
-async function readJsonBody(req) {
-  const raw = await readRawBody(req, 16384);
-  if (!raw) return {};
-  return JSON.parse(raw);
-}
-
-// ---------- Gestión de Salas (Comunitarias auto-escalables + Salas por nombre, máx 10) ----------
+// ---------- Gestión de Salas (Comunitarias auto-escalables + Salas por nombre/PIN, máx 10) ----------
 const rooms = new Map();
 
 function sanitizeRoomId(raw) {
@@ -698,7 +723,6 @@ function serializePlayer(p) {
   return {
     id: p.id,
     name: p.name,
-    isVip: Boolean(p.isVip),
     bac: Number((p.bac || 0).toFixed(2)),
     nx: Number(p.nx.toFixed(4)),
     ny: Number(p.ny.toFixed(4)),
@@ -749,9 +773,9 @@ function serializeRoom(room) {
   };
 }
 
-// ---------- Servidor HTTP + Rutas de Usuarios, Alcoholímetro y Pagos Seguros ----------
+// ---------- Servidor HTTP Estático + Endpoints Internos Mínimos ----------
 function sendJson(res, status, payload) {
-  paySec.applySecurityHeaders(res, IS_PROD);
+  applySecurityHeaders(res);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
@@ -759,651 +783,60 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
-let io = null;
-
-function notifyUserDonationUpdate(userId) {
-  if (!io || !userId) return;
-  const freshUser = db.getUserById(userId);
-  const latestReceipt = db.getUserLatestDonationReceipt(userId, paySec.signReceiptData);
-  const pendingReport = db.getUserPendingDonationReport(userId);
-  for (const sock of io.sockets.sockets.values()) {
-    if (sock.data.userId === userId) {
-      sock.emit('donation:statusChanged', {
-        user: freshUser,
-        pendingDonationReport: pendingReport,
-        latestDonationReceipt: latestReceipt
-      });
-    }
-  }
-}
-
-function notifyUserVipUnlocked(userId, updatedUser) {
-  if (!io || !userId || !updatedUser) return;
-  const latestReceipt = db.getUserLatestDonationReceipt(userId, paySec.signReceiptData);
-  for (const sock of io.sockets.sockets.values()) {
-    if (sock.data.userId === userId) {
-      sock.data.isVip = true;
-      sock.data.unlockedDrinks = new Set(updatedUser.unlockedDrinks);
-      sock.emit('auth:vipUnlocked', {
-        user: updatedUser,
-        latestDonationReceipt: latestReceipt
-      });
-
-      const rId = sock.data.roomId;
-      if (rId && rooms.has(rId)) {
-        const room = rooms.get(rId);
-        const me = room.players.find((p) => p.id === sock.id);
-        if (me) {
-          me.isVip = true;
-          io.to(rId).emit('room:state', serializeRoom(room));
-        }
-      }
-    }
-  }
-}
-
 const server = http.createServer(async (req, res) => {
-  paySec.applySecurityHeaders(res, IS_PROD);
-  const parsedUrl = new URL(req.url, `http://${req.headers.host || `localhost:${PORT}`}`);
+  applySecurityHeaders(res);
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname;
   const ip = getClientIp(req);
 
   try {
-    if (pathname === '/api/health') {
-      return sendJson(res, 200, { ok: true, rooms: rooms.size });
-    }
-
-    // ---------- Vista Previa de Sala en Tiempo Real para la Pantalla de Bienvenida ----------
-    if (pathname === '/api/rooms/preview' && req.method === 'GET') {
-      const rawSala = (parsedUrl.searchParams.get('sala') || '').trim();
-      const targetId = rawSala ? sanitizeRoomId(rawSala) : findAvailableCommunityRoomId();
-      const targetRoom = rooms.get(targetId);
-      let totalOnline = 0;
-      for (const r of rooms.values()) totalOnline += r.players.length;
+    // Estado inicial de reset gratuito de agua para la sesión actual
+    if (pathname === '/session/status' && req.method === 'GET') {
+      const gid = getOrIssueGuestId(req, res);
+      const used = guestResetsUsedByGid.has(gid) || guestResetsUsedByIp.has(hashIp(ip));
       return sendJson(res, 200, {
         ok: true,
-        roomId: targetId,
-        isCommunity: isCommunityRoomId(targetId),
-        isPrivate: Boolean(targetRoom && targetRoom.isPrivate),
-        count: targetRoom ? targetRoom.players.length : 0,
-        maxPlayers: MAX_PLAYERS_PER_ROOM,
-        totalOnline
+        freeResetsLeft: used ? 0 : 1
       });
     }
 
-    // ---------- Estado de Sesión, Reset Gratis y Configuración de Donación ----------
-    if (pathname === '/api/auth/me' && req.method === 'GET') {
-      const { user } = getAuthSession(req.headers.cookie);
-      let guestFreeResetsLeft = 1;
-      if (!user) {
-        const gid = getOrIssueGuestId(req, res);
-        const used = guestResetsUsedByGid.has(gid) || guestResetsUsedByIp.has(hashIp(ip));
-        guestFreeResetsLeft = used ? 0 : 1;
-      }
-      return sendJson(res, 200, {
-        ok: true,
-        user: user || null,
-        isAdmin: isUserAdmin(user),
-        pendingDonationReport: user ? db.getUserPendingDonationReport(user.id) : null,
-        latestDonationReceipt: user ? db.getUserLatestDonationReceipt(user.id, paySec.signReceiptData) : null,
-        guestFreeResetsLeft,
-        payments: getPaymentCapabilities()
-      });
-    }
-
-    // ---------- Registro de Usuario ----------
-    if (pathname === '/api/auth/register' && req.method === 'POST') {
-      if (!paySec.verifyCsrfRequest(req)) {
-        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
-      }
-      if (!authLimiter.allow(ip)) {
-        return sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Esperá un minuto.' });
-      }
-
-      const body = await readJsonBody(req);
-      const username = String(body.username || '').trim();
-      const password = String(body.password || '');
-
-      if (!/^[a-zA-Z0-9_.-]{3,16}$/.test(username)) {
-        return sendJson(res, 400, {
-          ok: false,
-          error: 'El usuario debe tener entre 3 y 16 caracteres (letras, números, guion o punto).'
-        });
-      }
-      if (isOffensiveName(username)) {
-        return sendJson(res, 400, {
-          ok: false,
-          error: 'Ese nombre de usuario no está permitido. Elegí otro.'
-        });
-      }
-      if (password.length < 6 || password.length > 72) {
-        return sendJson(res, 400, {
-          ok: false,
-          error: 'La contraseña debe tener entre 6 y 72 caracteres.'
-        });
-      }
-
-      // Impedir que terceros registren el nombre de usuario reservado al administrador si hay ADMIN_SECRET_PIN configurado
-      if (isReservedAdminUsername(username) && !paySec.verifyAdminSecretPin(body.adminPin)) {
-        return sendJson(res, 403, {
-          ok: false,
-          error: 'Ese nombre de usuario está reservado al administrador del sitio.'
-        });
-      }
-
-      const created = db.createUser(username, password);
-      if (!created.ok) {
-        return sendJson(res, 409, created);
-      }
-
-      // Rotación de sesión (anti-session-fixation)
-      const prevSess = getAuthSession(req.headers.cookie);
-      if (prevSess.rawToken) db.deleteSession(prevSess.rawToken);
-
-      const sessionToken = db.createSession(created.user.id);
-      res.setHeader('Set-Cookie', paySec.buildSessionSetCookie(sessionToken, IS_PROD));
-      return sendJson(res, 201, {
-        ok: true,
-        user: created.user,
-        isAdmin: isUserAdmin(created.user),
-        pendingDonationReport: null,
-        latestDonationReceipt: null,
-        payments: getPaymentCapabilities()
-      });
-    }
-
-    // ---------- Login de Usuario ----------
-    if (pathname === '/api/auth/login' && req.method === 'POST') {
-      if (!paySec.verifyCsrfRequest(req)) {
-        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
-      }
-      if (!authLimiter.allow(ip)) {
-        return sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Esperá un minuto.' });
-      }
-
-      const body = await readJsonBody(req);
-      const auth = db.authenticateUser(body.username, body.password);
-      if (!auth.ok) {
-        return sendJson(res, 401, auth);
-      }
-
-      // Rotación de sesión (anti-session-fixation)
-      const prevSess = getAuthSession(req.headers.cookie);
-      if (prevSess.rawToken) db.deleteSession(prevSess.rawToken);
-
-      const sessionToken = db.createSession(auth.user.id);
-      res.setHeader('Set-Cookie', paySec.buildSessionSetCookie(sessionToken, IS_PROD));
-      return sendJson(res, 200, {
-        ok: true,
-        user: auth.user,
-        isAdmin: isUserAdmin(auth.user),
-        pendingDonationReport: db.getUserPendingDonationReport(auth.user.id),
-        latestDonationReceipt: db.getUserLatestDonationReceipt(auth.user.id, paySec.signReceiptData),
-        payments: getPaymentCapabilities()
-      });
-    }
-
-    // ---------- Cerrar Sesión ----------
-    if (pathname === '/api/auth/logout' && req.method === 'POST') {
-      if (!paySec.verifyCsrfRequest(req)) {
-        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
-      }
-      const { rawToken } = getAuthSession(req.headers.cookie);
-      if (rawToken) db.deleteSession(rawToken);
-      res.setHeader('Set-Cookie', paySec.buildClearSessionCookie(IS_PROD));
-      return sendJson(res, 200, { ok: true });
-    }
-
-    // ---------- Consumir 1 Reset Gratuito de Alcohol en Sangre (o ilimitado si es VIP) ----------
-    if (pathname === '/api/bac/reset' && req.method === 'POST') {
-      if (!paySec.verifyCsrfRequest(req)) {
-        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
+    // Consumir 1 Reset Gratuito de Alcohol en Sangre
+    if (pathname === '/session/bac-reset' && req.method === 'POST') {
+      if (!verifySameOriginRequest(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Solicitud no autorizada.' });
       }
       if (!resetLimiter.allow(ip)) {
         return sendJson(res, 429, { ok: false, error: 'Esperá unos segundos antes de volver a resetear.' });
       }
 
-      const { user } = getAuthSession(req.headers.cookie);
-      if (user) {
-        const result = db.consumeBacReset(user.id);
-        if (!result.ok) {
-          return sendJson(res, 402, result);
-        }
-        if (io) {
-          for (const sock of io.sockets.sockets.values()) {
-            if (sock.data.userId === user.id && sock.data.roomId && rooms.has(sock.data.roomId)) {
-              const room = rooms.get(sock.data.roomId);
-              const me = room.players.find((p) => p.id === sock.id);
-              if (me) me.bac = 0;
-            }
-          }
-        }
-        return sendJson(res, 200, result);
-      }
-
       const gid = getOrIssueGuestId(req, res);
       const ipHash = hashIp(ip);
       if (guestResetsUsedByGid.has(gid) || guestResetsUsedByIp.has(ipHash)) {
-        return sendJson(res, 402, {
+        return sendJson(res, 400, {
           ok: false,
-          needsUpgrade: true,
-          error:
-            'Ya usaste tu 1 reset gratuito. Iniciá sesión y hacé una donación para desbloquear resets ilimitados y más tragos.'
+          exhausted: true,
+          error: 'Ya usaste tu reset gratuito de agua en esta sesión.'
         });
       }
 
       guestResetsUsedByGid.add(gid);
       guestResetsUsedByIp.add(ipHash);
-      return sendJson(res, 200, { ok: true, freeResetsLeft: 0, isVip: false });
+      return sendJson(res, 200, { ok: true, freeResetsLeft: 0 });
     }
 
-    // ---------- Informar Donación Enviada por Transferencia (Ualá / Prex / AstroPay) ----------
-    if (pathname === '/api/donations/report' && req.method === 'POST') {
-      if (!paySec.verifyCsrfRequest(req)) {
-        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
-      }
-      if (!payLimiter.allow(ip)) {
-        return sendJson(res, 429, { ok: false, error: 'Demasiados intentos. Esperá un minuto.' });
-      }
-
-      const { user } = getAuthSession(req.headers.cookie);
-      if (!user) {
-        return sendJson(res, 401, {
-          ok: false,
-          needsLogin: true,
-          error: 'Iniciá sesión primero para registrar tu donación.'
-        });
-      }
-      if (user.isVip) {
-        return sendJson(res, 200, { ok: true, alreadyVip: true, user });
-      }
-
-      const body = await readJsonBody(req);
-      // Verificación bilateral anti-suplantación: comprobar que el canal/sello que vio el donante coincide con el servidor
-      const destCheck = paySec.verifyDisplayedDestination({
-        displayedAlias: body.displayedAlias,
-        displayedTecitoUrl: body.displayedTecitoUrl,
-        displayedSeal: body.displayedSeal
-      });
-      if (!destCheck.ok) {
-        return sendJson(res, 409, destCheck);
-      }
-
-      const reported = db.reportManualDonation({
-        userId: user.id,
-        receiptRef: body.receiptRef,
-        amountArs: body.amountArs
-      });
-      if (!reported.ok) {
-        return sendJson(res, 400, reported);
-      }
-
-      return sendJson(res, 200, {
-        ...reported,
-        latestDonationReceipt: db.getUserLatestDonationReceipt(user.id, paySec.signReceiptData)
-      });
-    }
-
-    // ---------- Preparar Enlace Oficial de Tecito Verificado (Privacidad Bancaria) ----------
-    if (pathname === '/api/payments/prepare-tecito-link' && req.method === 'POST') {
-      if (!paySec.verifyCsrfRequest(req)) {
-        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
-      }
-      if (!payLimiter.allow(ip)) {
-        return sendJson(res, 429, { ok: false, error: 'Demasiadas solicitudes. Esperá un minuto.' });
-      }
-
-      const { user } = getAuthSession(req.headers.cookie);
-      if (!user) {
-        return sendJson(res, 401, {
-          ok: false,
-          needsLogin: true,
-          error: 'Iniciá sesión primero para vincular la donación de Tecito a tu cuenta.'
-        });
-      }
-
-      const dest = paySec.getPinnedDonationDestination();
-      if (!dest.tecitoUrl || !paySec.isAllowedCheckoutUrl(dest.tecitoUrl)) {
-        return sendJson(res, 400, {
-          ok: false,
-          error: 'Tecito aún no está configurado en TECITO_URL dentro del archivo .env del servidor.'
-        });
-      }
-
-      return sendJson(res, 200, {
-        ok: true,
-        checkoutUrl: dest.tecitoUrl,
-        conceptCode: user.donationConceptCode
-      });
-    }
-
-    // ---------- Preparar Enlace Oficial de Stripe con Orden Vinculada al Usuario (client_reference_id) ----------
-    if (pathname === '/api/payments/prepare-stripe-link' && req.method === 'POST') {
-      if (!paySec.verifyCsrfRequest(req)) {
-        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
-      }
-      if (!payLimiter.allow(ip)) {
-        return sendJson(res, 429, { ok: false, error: 'Demasiadas solicitudes. Esperá un minuto.' });
-      }
-
-      const { user } = getAuthSession(req.headers.cookie);
-      if (!user) {
-        return sendJson(res, 401, {
-          ok: false,
-          needsLogin: true,
-          error: 'Iniciá sesión primero para vincular la donación de Stripe a tu cuenta.'
-        });
-      }
-
-      const dest = paySec.getPinnedDonationDestination();
-      const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
-
-      if (dest.stripePaymentLink) {
-        const orderId = db.createPendingTransaction({
-          userId: user.id,
-          sku: product.sku,
-          provider: 'stripe_link',
-          amountCents: product.priceUsdCents,
-          currency: 'USD'
-        });
-        const u = new URL(dest.stripePaymentLink);
-        u.searchParams.set('client_reference_id', orderId);
-        const trackedUrl = u.toString();
-        if (!paySec.isAllowedCheckoutUrl(trackedUrl)) {
-          return sendJson(res, 400, { ok: false, error: 'Enlace de Stripe rechazado por lista blanca.' });
-        }
-        return sendJson(res, 200, { ok: true, checkoutUrl: trackedUrl, orderId });
-      }
-
-      if (process.env.STRIPE_SECRET_KEY) {
-        const orderId = db.createPendingTransaction({
-          userId: user.id,
-          sku: product.sku,
-          provider: 'stripe',
-          amountCents: product.priceUsdCents,
-          currency: 'USD'
-        });
-        const checkoutUrl = await paySec.createStripeCheckout({
-          orderId,
-          product,
-          publicBaseUrl: PUBLIC_BASE_URL
-        });
-        return sendJson(res, 200, { ok: true, checkoutUrl, orderId });
-      }
-
-      return sendJson(res, 400, {
-        ok: false,
-        error: 'Stripe aún no está configurado en el archivo .env del servidor.'
-      });
-    }
-
-    // ---------- Panel Admin: Listar y Acreditar Donaciones Recibidas (bloqueado en producción) ----------
-    if (pathname === '/api/donations/admin/pending' && req.method === 'GET') {
-      if (IS_PROD) {
-        return sendJson(res, 403, {
-          ok: false,
-          error: 'La acreditación manual de donaciones está bloqueada en producción.'
-        });
-      }
-      const { user } = getAuthSession(req.headers.cookie);
-      if (!isUserAdmin(user)) {
-        return sendJson(res, 403, { ok: false, error: 'Acceso reservado al administrador.' });
-      }
-      return sendJson(res, 200, { ok: true, reports: db.listReportedDonations() });
-    }
-
-    if (pathname === '/api/donations/admin/decide' && req.method === 'POST') {
-      if (IS_PROD) {
-        return sendJson(res, 403, {
-          ok: false,
-          error: 'La acreditación de donaciones está bloqueada en producción.'
-        });
-      }
-      if (!paySec.verifyCsrfRequest(req)) {
-        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
-      }
-      const { user } = getAuthSession(req.headers.cookie);
-      if (!isUserAdmin(user)) {
-        return sendJson(res, 403, { ok: false, error: 'Acceso reservado al administrador.' });
-      }
-
-      const body = await readJsonBody(req);
-      if (!paySec.verifyAdminSecretPin(body.adminPin)) {
-        return sendJson(res, 403, { ok: false, error: 'PIN de seguridad de administrador incorrecto.' });
-      }
-
-      const orderId = String(body.orderId || '');
-      const action = String(body.action || '');
-      if (!orderId) return sendJson(res, 400, { ok: false, error: 'Falta orderId.' });
-
-      if (action === 'approve') {
-        const approved = db.approveReportedDonationByOrderId(orderId, user.id);
-        if (!approved.ok) return sendJson(res, 404, approved);
-        notifyUserVipUnlocked(approved.userId, approved.user);
-        return sendJson(res, 200, { ok: true, reports: db.listReportedDonations() });
-      }
-
-      if (action === 'reject') {
-        const rej = db.rejectReportedDonationByOrderId(
-          orderId,
-          user.id,
-          body.reason || 'No se encontró la transferencia con ese comprobante; verificá el número e intentá de nuevo.'
-        );
-        if (rej.userId) notifyUserDonationUpdate(rej.userId);
-        return sendJson(res, 200, { ok: true, reports: db.listReportedDonations() });
-      }
-
-      return sendJson(res, 400, { ok: false, error: 'Acción inválida.' });
-    }
-
-    // ---------- Crear Checkout Seguro (Mercado Pago / Stripe, sin tocar tarjetas ni permitir túneles) ----------
-    if (pathname === '/api/payments/create-checkout' && req.method === 'POST') {
-      if (!paySec.verifyCsrfRequest(req)) {
-        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
-      }
-      if (!payLimiter.allow(ip)) {
-        return sendJson(res, 429, { ok: false, error: 'Demasiadas solicitudes de pago. Esperá un minuto.' });
-      }
-
-      const { user } = getAuthSession(req.headers.cookie);
-      if (!user) {
-        return sendJson(res, 401, {
-          ok: false,
-          needsLogin: true,
-          error: 'Ingresá o creá tu usuario primero para que tus tragos comprados queden guardados en tu cuenta.'
-        });
-      }
-      if (user.isVip) {
-        return sendJson(res, 200, { ok: true, alreadyVip: true, user });
-      }
-
-      const body = await readJsonBody(req);
-      const provider = String(body.provider || '');
-      // Precio, moneda y billetera salen EXCLUSIVAMENTE de PRODUCTS_CATALOG y variables del servidor
-      const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
-
-      if (provider === 'mercadopago') {
-        const orderId = db.createPendingTransaction({
-          userId: user.id,
-          sku: product.sku,
-          provider: 'mercadopago',
-          amountCents: Math.round(product.priceArs * 100),
-          currency: 'ARS'
-        });
-        const checkoutUrl = await paySec.createMercadoPagoCheckout({
-          orderId,
-          product,
-          publicBaseUrl: PUBLIC_BASE_URL
-        });
-        return sendJson(res, 200, { ok: true, checkoutUrl, orderId });
-      }
-
-      if (provider === 'stripe') {
-        const orderId = db.createPendingTransaction({
-          userId: user.id,
-          sku: product.sku,
-          provider: 'stripe',
-          amountCents: product.priceUsdCents,
-          currency: 'USD'
-        });
-        const checkoutUrl = await paySec.createStripeCheckout({
-          orderId,
-          product,
-          publicBaseUrl: PUBLIC_BASE_URL
-        });
-        return sendJson(res, 200, { ok: true, checkoutUrl, orderId });
-      }
-
-      return sendJson(res, 400, { ok: false, error: 'Proveedor de pago inválido.' });
-    }
-
-    // ---------- Simulación Local de Desarrollo (BLOQUEADA estrictamente en producción) ----------
-    if (pathname === '/api/payments/dev-simulate' && req.method === 'POST') {
-      if (IS_PROD) {
-        return sendJson(res, 403, {
-          ok: false,
-          error: 'La simulación y acreditación de donaciones están bloqueadas en producción.'
-        });
-      }
-      if (!paySec.verifyCsrfRequest(req)) {
-        return sendJson(res, 403, { ok: false, error: 'Solicitud bloqueada por protección CSRF.' });
-      }
-      const caps = getPaymentCapabilities();
-      if (!caps.devDemoAllowed) {
-        return sendJson(res, 403, {
-          ok: false,
-          error: 'La simulación de desarrollo está deshabilitada cuando hay pasarelas reales o entorno de producción.'
-        });
-      }
-
-      const { user } = getAuthSession(req.headers.cookie);
-      if (!user) {
-        return sendJson(res, 401, {
-          ok: false,
-          needsLogin: true,
-          error: 'Ingresá con tu usuario primero para probar el desbloqueo de tragos.'
-        });
-      }
-
-      const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
-      const orderId = db.createPendingTransaction({
-        userId: user.id,
-        sku: product.sku,
-        provider: 'dev-sandbox',
-        amountCents: Math.round(product.priceArs * 100),
-        currency: 'ARS'
-      });
-      const approved = db.approveTransactionAndGrantVip({
-        orderId,
-        providerPaymentId: `dev_${orderId}`,
-        collectorVerified: true
-      });
-      notifyUserVipUnlocked(user.id, approved.user);
-      return sendJson(res, 200, { ok: true, user: approved.user });
-    }
-
-    // ---------- Webhooks Criptográficos Oficiales (Mercado Pago y Stripe) ----------
-    if (pathname === '/api/webhooks/mercadopago' && req.method === 'POST') {
-      const raw = await readRawBody(req, 32768);
-      const bodyJson = raw ? JSON.parse(raw) : {};
-      const verified = await paySec.verifyMercadoPagoWebhook({
-        headers: req.headers,
-        queryParams: parsedUrl.searchParams,
-        bodyJson
-      });
-
-      if (verified.approved && verified.orderId) {
-        const approved = db.approveTransactionAndGrantVip(verified);
-        if (approved.ok && approved.userId && approved.user) {
-          notifyUserVipUnlocked(approved.userId, approved.user);
-        }
-      }
-      return sendJson(res, 200, { received: true });
-    }
-
-    if (pathname === '/api/webhooks/stripe' && req.method === 'POST') {
-      const rawBody = await readRawBody(req, 65536);
-      const verified = paySec.verifyStripeWebhook({
-        headers: req.headers,
-        rawBody
-      });
-
-      if (verified.approved && verified.orderId) {
-        const approved = db.approveTransactionAndGrantVip(verified);
-        if (approved.ok && approved.userId && approved.user) {
-          notifyUserVipUnlocked(approved.userId, approved.user);
-        }
-      }
-      return sendJson(res, 200, { received: true });
-    }
-
-    if (pathname === '/api/webhooks/tecito' && req.method === 'POST') {
-      const rawBody = await readRawBody(req, 32768);
-      const verified = paySec.verifyTecitoWebhook({
-        headers: req.headers,
-        rawBody
-      });
-
-      if (verified.approved && verified.conceptCode) {
-        const donor = db.findUserByConceptCode(verified.conceptCode);
-        if (donor) {
-          const product = paySec.PRODUCTS_CATALOG.pack_mecenas;
-          const orderId = db.createPendingTransaction({
-            userId: donor.id,
-            sku: product.sku,
-            provider: 'tecito',
-            amountCents: Math.round(product.priceArs * 100),
-            currency: 'ARS'
-          });
-          const approved = db.approveTransactionAndGrantVip({
-            orderId,
-            providerPaymentId: verified.providerPaymentId,
-            collectorVerified: true
-          });
-          if (approved.ok && approved.user) {
-            notifyUserVipUnlocked(donor.id, approved.user);
-          }
-        }
-      }
-      return sendJson(res, 200, { received: true });
-    }
-
-    // ---------- Endpoints de Rockola ----------
-    if (pathname === '/api/tracks') {
+    // Lista curada inicial para la Rocola
+    if (pathname === '/jukebox/tracks' && req.method === 'GET') {
       const data = await buildCuratedLeoPlaylist();
       return sendJson(res, 200, data);
     }
 
-    if (pathname === '/api/search') {
-      const q = (parsedUrl.searchParams.get('q') || '').trim();
-      const exclude = (parsedUrl.searchParams.get('exclude') || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (!q) return sendJson(res, 400, { error: 'Falta parámetro q' });
-
-      try {
-        const results = await searchYouTube(q, 6, new Set(exclude));
-        return sendJson(res, 200, { source: 'youtube-search', tracks: results });
-      } catch (err) {
-        return sendJson(res, 200, {
-          source: 'fallback',
-          error: err.message,
-          tracks: FALLBACK_TRACKS.filter((t) => !exclude.includes(t.videoId)).map((t) => ({
-            ...t,
-            thumbnail: `https://i.ytimg.com/vi/${t.videoId}/hqdefault.jpg`
-          }))
-        });
-      }
-    }
-
-    // ---------- Archivos Estáticos ----------
+    // Archivos estáticos de /public
     let safePath = pathname === '/' ? '/index.html' : pathname;
     safePath = path.normalize(safePath).replace(/^(\.\.[/\\])+/, '');
     const filePath = path.join(PUBLIC_DIR, safePath);
 
     if (!filePath.startsWith(PUBLIC_DIR)) {
-      res.writeHead(403);
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Forbidden');
     }
 
@@ -1418,43 +851,19 @@ const server = http.createServer(async (req, res) => {
       });
       res.end(content);
     });
-  } catch (err) {
-    if (err && err.message === 'PAYLOAD_TOO_LARGE') {
-      return sendJson(res, 413, { ok: false, error: 'Solicitud demasiado grande.' });
-    }
-    if (pathname.startsWith('/api/webhooks/')) {
-      return sendJson(res, 401, { ok: false, error: err.message || 'Firma de webhook rechazada.' });
-    }
-    return sendJson(res, 500, { ok: false, error: err.message || 'Error interno del servidor.' });
+  } catch {
+    return sendJson(res, 500, { ok: false, error: 'Error interno del servidor.' });
   }
 });
 
 // ---------- Socket.IO ----------
-io = new Server(server, {
-  cors: {
-    origin: IS_PROD ? PUBLIC_BASE_URL : true,
-    credentials: true
-  }
-});
+const io = new Server(server);
 
 buildCuratedLeoPlaylist().catch(() => {});
 
 io.on('connection', (socket) => {
-  const { user } = getAuthSession(socket.request.headers.cookie);
-  socket.data.userId = user ? user.id : null;
-  socket.data.accountName = user ? user.displayName : '';
-  socket.data.isVip = Boolean(user && user.isVip);
-  socket.data.unlockedDrinks = new Set(
-    !isPremiumEnabled() ? db.VIP_DRINKS : user ? user.unlockedDrinks : db.DEFAULT_DRINKS
-  );
-  socket.data.initialBac = user ? Number(user.bacLevel) || 0 : 0;
   socket.data.roomId = null;
-  socket.data.customName = user ? user.displayName : '';
-
-  function canUseDrink(drinkId) {
-    if (!isPremiumEnabled()) return ALL_VALID_DRINKS.has(drinkId);
-    return FREE_DRINKS.has(drinkId) || (socket.data.unlockedDrinks && socket.data.unlockedDrinks.has(drinkId));
-  }
+  socket.data.customName = '';
 
   function leaveCurrentRoom() {
     const prevId = socket.data.roomId;
@@ -1469,7 +878,6 @@ io.on('connection', (socket) => {
       if (room.players.length === 0) {
         if (room.id !== 'comunitaria-1') {
           if (room.isPrivate) {
-            // Conservamos 90s la sala privada vacía por si el streamer recarga o tiene un microcorte
             if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
             room.cleanupTimer = setTimeout(() => {
               const cur = rooms.get(prevId);
@@ -1487,7 +895,6 @@ io.on('connection', (socket) => {
     socket.data.roomId = null;
   }
 
-  // Cambiar el nombre del propio vaso (con filtro ofensivo en salas comunitarias)
   socket.on('player:setName', ({ playerName }, ack) => {
     const roomId = socket.data.roomId;
     if (!roomId || !rooms.has(roomId)) {
@@ -1498,7 +905,7 @@ io.on('connection', (socket) => {
     const me = room.players.find((p) => p.id === socket.id);
     if (!me) return;
 
-    const desired = cleanOptionalName(playerName) || socket.data.accountName;
+    const desired = cleanOptionalName(playerName);
     if (room.isCommunity && desired && isOffensiveName(desired)) {
       if (typeof ack === 'function') {
         ack({
@@ -1515,19 +922,8 @@ io.on('connection', (socket) => {
     if (typeof ack === 'function') ack({ ok: true, name: me.name });
   });
 
-  // Unirse a sala comunitaria (con auto-apertura al llenarse 10/10) o crear/ingresar a una sala por su nombre
   socket.on('room:join', async (payload, ack) => {
     try {
-      // Refrescar permisos del usuario desde DB por si acaba de comprar VIP
-      if (socket.data.userId) {
-        const freshUser = db.getUserById(socket.data.userId);
-        if (freshUser) {
-          socket.data.isVip = freshUser.isVip;
-          socket.data.unlockedDrinks = new Set(freshUser.unlockedDrinks);
-          socket.data.initialBac = freshUser.bacLevel;
-        }
-      }
-
       const wantCommunity = Boolean(payload && payload.autoCommunity);
       const createNew = Boolean(payload && payload.createNew);
       const explicitOnly = Boolean(payload && payload.joinExistingOnly);
@@ -1613,7 +1009,7 @@ io.on('connection', (socket) => {
                   ok: false,
                   needsPin: true,
                   roomId: targetRoomId,
-                  error: '🔒 Esta sala es privada. Ingresá el PIN para entrar.'
+                  error: 'Esta sala es privada. Ingresá el PIN para entrar.'
                 });
               }
               return;
@@ -1636,7 +1032,7 @@ io.on('connection', (socket) => {
                   ok: false,
                   needsPin: true,
                   roomId: targetRoomId,
-                  error: '❌ PIN incorrecto para esta sala privada.'
+                  error: 'PIN incorrecto para esta sala privada.'
                 });
               }
               return;
@@ -1656,10 +1052,7 @@ io.on('connection', (socket) => {
       }
 
       const willBeCommunity = isCommunityRoomId(targetRoomId);
-      let desiredName =
-        cleanOptionalName(payload && payload.playerName) ||
-        socket.data.customName ||
-        socket.data.accountName;
+      let desiredName = cleanOptionalName(payload && payload.playerName) || socket.data.customName;
       let nameFiltered = false;
 
       if (willBeCommunity && desiredName && isOffensiveName(desiredName)) {
@@ -1672,8 +1065,8 @@ io.on('connection', (socket) => {
           }
           return;
         }
-        desiredName = socket.data.accountName || '';
-        socket.data.customName = desiredName;
+        desiredName = '';
+        socket.data.customName = '';
         nameFiltered = true;
       }
 
@@ -1689,7 +1082,6 @@ io.on('connection', (socket) => {
 
       let me = room.players.find((p) => p.id === socket.id);
       if (me) {
-        me.isVip = Boolean(socket.data.isVip);
         if (desiredName) {
           me.name = makeUniqueNameInRoom(room, desiredName, socket.id);
         }
@@ -1698,8 +1090,7 @@ io.on('connection', (socket) => {
         me = {
           id: socket.id,
           name: makeUniqueNameInRoom(room, desiredName, socket.id),
-          isVip: Boolean(socket.data.isVip),
-          bac: socket.data.initialBac || 0,
+          bac: 0,
           nx: pos.nx,
           ny: pos.ny,
           drinkType: 'fernet',
@@ -1735,10 +1126,7 @@ io.on('connection', (socket) => {
           ok: true,
           meId: socket.id,
           myName: me.name,
-          isVip: me.isVip,
-          unlockedDrinks: !isPremiumEnabled()
-            ? Array.from(ALL_VALID_DRINKS)
-            : Array.from(socket.data.unlockedDrinks),
+          unlockedDrinks: Array.from(ALL_VALID_DRINKS),
           overflowedCommunity,
           nameFiltered,
           room: snap
@@ -1761,13 +1149,11 @@ io.on('connection', (socket) => {
     return { room, me };
   }
 
-  // Movimiento en vivo de botellas / accesorios (validando autorización VIP de botellas)
   socket.on('bar:bottleMove', (data) => {
     const { room, me } = getRoomAndMe();
     if (!room || !me || !data || !data.tool) return;
     const tool = String(data.tool);
     if (!ALLOWED_BAR_TOOLS.has(tool)) return;
-    if (isPremiumEnabled() && VIP_ONLY_TOOLS.has(tool) && !socket.data.isVip) return;
 
     socket.to(room.id).emit('bar:bottleMoved', {
       actorId: me.id,
@@ -1789,7 +1175,6 @@ io.on('connection', (socket) => {
     });
   });
 
-  // Cada jugador SOLO puede mover y servir SU propio vaso
   socket.on('glass:move', (data) => {
     const { room, me } = getRoomAndMe();
     if (!room || !me || !data) return;
@@ -1804,14 +1189,10 @@ io.on('connection', (socket) => {
     });
   });
 
-  // Sincronizar nivel de alcohol en sangre del jugador
   socket.on('player:syncBac', (data) => {
     const { room, me } = getRoomAndMe();
     const clamped = Math.max(0, Math.min(3.5, Number(data && data.bac) || 0));
     if (me) me.bac = clamped;
-    if (socket.data.userId) {
-      db.updateUserBac(socket.data.userId, clamped);
-    }
     if (room && me) {
       socket.to(room.id).emit('glass:updated', serializePlayer(me));
     }
@@ -1822,8 +1203,7 @@ io.on('connection', (socket) => {
     if (!room || !me || !data) return;
 
     if (typeof data.drinkType === 'string' && ALL_VALID_DRINKS.has(data.drinkType)) {
-      // Validación estricta del lado del servidor: no se puede equipar un trago VIP sin haberlo desbloqueado
-      me.drinkType = canUseDrink(data.drinkType) ? data.drinkType : 'fernet';
+      me.drinkType = data.drinkType;
     }
     if (typeof data.vesselMode === 'string' && ['glass', 'viajero'].includes(data.vesselMode)) {
       me.vesselMode = data.vesselMode;
@@ -1847,7 +1227,6 @@ io.on('connection', (socket) => {
     if (typeof data.hasGarnish === 'boolean') me.hasGarnish = data.hasGarnish;
     if (typeof data.bac === 'number') {
       me.bac = Math.max(0, Math.min(3.5, data.bac));
-      if (socket.data.userId) db.updateUserBac(socket.data.userId, me.bac);
     }
 
     socket.to(room.id).emit('glass:updated', serializePlayer(me));
@@ -1864,7 +1243,6 @@ io.on('connection', (socket) => {
     });
   });
 
-  // Choque sonoro en tiempo real entre cualesquiera dos vasos, shots o copas de la sala
   socket.on('glass:bump', (data) => {
     const { room, me } = getRoomAndMe();
     if (!room || !me || !data) return;
@@ -1889,7 +1267,7 @@ io.on('connection', (socket) => {
     });
   });
 
-  // ---------- Rockola Sincronizada en Tiempo Real de la Sala ----------
+  // ---------- Rocola Sincronizada en Tiempo Real de la Sala ----------
   function emitRoomJukebox(room) {
     io.to(room.id).emit('jukebox:sync', serializeJukebox(room));
   }
@@ -1933,7 +1311,13 @@ io.on('connection', (socket) => {
     const { room, me } = getRoomAndMe();
     if (!room || !me || !input) return;
 
-    const raw = String(input).trim();
+    const sockIp = getClientIp(socket.request);
+    if (!searchLimiter.allow(sockIp)) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Esperá unos segundos antes de buscar otro tema.' });
+      return;
+    }
+
+    const raw = String(input).trim().slice(0, 140);
     const directId = extractYouTubeId(raw);
 
     if (directId) {
@@ -2024,7 +1408,6 @@ io.on('connection', (socket) => {
   });
 });
 
-// Pulso de sincronización en tiempo real cada 5s para salas con música reproduciéndose
 setInterval(() => {
   for (const room of rooms.values()) {
     if (room.players.length > 0 && room.jukebox && room.jukebox.isPlaying) {
@@ -2041,5 +1424,5 @@ setInterval(() => {
 }, 5000);
 
 server.listen(PORT, HOST, () => {
-  console.log(`🥂 Brindis corriendo en http://localhost:${PORT}`);
+  console.log('🥂 Brindis activo');
 });
