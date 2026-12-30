@@ -7,7 +7,7 @@
   <title>Brindis — Brindar a distancia esperando las 12</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Figtree:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Figtree:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -78,7 +78,9 @@
     <div class="modal-card">
       <div class="modal-header-row">
         <h2 id="roomModalTitle">Tu vaso y salas</h2>
-        <button id="btnCloseModal" type="button" class="icon-close-btn" title="Cerrar">✕</button>
+        <button id="btnCloseModal" type="button" class="icon-close-btn" title="Cerrar" aria-label="Cerrar">
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
       <form id="nameForm" class="modal-block">
@@ -112,7 +114,7 @@
         <div id="roomPinRow" class="room-pin-block">
           <label class="streamer-check-row" for="chkPrivateRoom">
             <input id="chkPrivateRoom" type="checkbox" />
-            <span>🔒 Sala privada con PIN (para crear o entrar con clave)</span>
+            <span>Sala privada con PIN (crear o entrar con clave)</span>
           </label>
           <div class="modal-inline-row">
             <input
@@ -141,14 +143,24 @@
 
         <div class="modal-room-actions">
           <button id="btnJoinKnownRoom" type="button" class="modal-btn">
-            🔑 Ingresar a sala
+            <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" />
+            </svg>
+            <span>Ingresar a sala</span>
           </button>
           <button id="btnCreateNewRoom" type="button" class="modal-btn primary-btn">
-            ➕ Abrir sala nueva
+            <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Abrir sala nueva</span>
           </button>
         </div>
         <button id="btnGoCommunity" type="button" class="modal-btn subtle-full-btn">
-          🌐 Volver a Sala Comunitaria automática
+          <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+          </svg>
+          <span>Volver a Sala Comunitaria automática</span>
         </button>
       </div>
 
@@ -161,17 +173,19 @@
     <div class="modal-card">
       <div class="modal-header-row">
         <h2 id="authModalTitle">Tu cuenta en Brindis</h2>
-        <button id="btnCloseAuthModal" type="button" class="icon-close-btn" title="Cerrar">✕</button>
+        <button id="btnCloseAuthModal" type="button" class="icon-close-btn" title="Cerrar" aria-label="Cerrar">
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
       <div id="authDonatePromptBanner" class="auth-donate-prompt hidden">
-        ❤️ Iniciá sesión o creá tu usuario primero para poder enviar tu donación y activar los beneficios en tu cuenta.
+        Iniciá sesión o creá tu usuario primero para enviar tu donación y activar los beneficios en tu cuenta.
       </div>
 
       <div id="authLoggedOutBox" class="modal-block">
         <div class="auth-tabs" role="tablist">
-          <button id="tabBtnLogin" type="button" class="auth-tab active">🔑 Iniciar sesión</button>
-          <button id="tabBtnRegister" type="button" class="auth-tab">✨ Crear usuario</button>
+          <button id="tabBtnLogin" type="button" class="auth-tab active">Iniciar sesión</button>
+          <button id="tabBtnRegister" type="button" class="auth-tab">Crear usuario</button>
         </div>
 
         <form id="authForm" class="modal-block" autocomplete="on">
@@ -220,8 +234,10 @@
   <div id="donateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="donateModalTitle">
     <div class="modal-card modal-card-wide">
       <div class="modal-header-row">
-        <h2 id="donateModalTitle">❤️ Enviar una Donación</h2>
-        <button id="btnCloseDonateModal" type="button" class="icon-close-btn" title="Cerrar">✕</button>
+        <h2 id="donateModalTitle">Enviar una Donación</h2>
+        <button id="btnCloseDonateModal" type="button" class="icon-close-btn" title="Cerrar" aria-label="Cerrar">
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
       <div class="donate-meta-top-row">
@@ -430,7 +446,7 @@
                 required
               />
               <button id="btnSubmitDonationReport" type="submit" class="modal-btn primary-btn">
-                📨 Avisar envío
+                <span>Avisar envío</span>
               </button>
             </div>
           </form>
@@ -699,42 +715,43 @@
         </div>
       </div>
 
-      <!-- Franja propia sobre la mesa: Cartel de cuenta regresiva a 2027 con guirnalda (nunca tapa objetos ni botones) -->
-      <div id="countdownStrip" class="countdown-strip" aria-live="polite">
-        <svg class="strip-garland" viewBox="0 0 600 22" fill="none" aria-hidden="true">
-          <path d="M0 4 Q150 18 300 6 T600 5" stroke="#FFF8EA" stroke-opacity="0.26" stroke-width="1.4" />
-          <circle class="garland-bulb b1" cx="45" cy="9" r="3.8" fill="#FFC94A" />
-          <circle class="garland-bulb b2" cx="120" cy="12" r="3.8" fill="#FFF8EA" />
-          <circle class="garland-bulb b3" cx="195" cy="9" r="3.8" fill="#FF4F7B" />
-          <circle class="garland-bulb b4" cx="270" cy="7" r="3.8" fill="#5EE0B5" />
-          <circle class="garland-bulb b1" cx="345" cy="9" r="3.8" fill="#FFC94A" />
-          <circle class="garland-bulb b2" cx="420" cy="12" r="3.8" fill="#FFF8EA" />
-          <circle class="garland-bulb b3" cx="495" cy="9" r="3.8" fill="#FF4F7B" />
-          <circle class="garland-bulb b4" cx="560" cy="7" r="3.8" fill="#5EE0B5" />
-        </svg>
-        <div class="countdown-strip-inner">
-          <span id="countdownStripLabel" class="countdown-strip-label">Faltan para 2027:</span>
-          <strong id="patioCountdownText" class="countdown-strip-digits">--d --h --m --s</strong>
-        </div>
-      </div>
-
-      <!-- Quiénes están en la sala + sugerencia directa de invitar cuando estás solo -->
-      <div id="roomMembersStrip" class="room-members-strip" aria-live="polite">
-        <div id="roomMembersList" class="room-members-list"></div>
-        <button
-          id="btnSoloInvite"
-          type="button"
-          class="solo-invite-btn hidden"
-          title="Compartir invitación por WhatsApp o copiar link de la sala"
-        >
-          <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="18" cy="5" r="3" />
-            <circle cx="6" cy="12" r="3" />
-            <circle cx="18" cy="19" r="3" />
-            <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+      <!-- HUD flotante de azotea: Cuenta regresiva + Presencia en la mesa integrados al cielo sin cajas pesadas -->
+      <div class="rooftop-sky-hud">
+        <div id="countdownStrip" class="countdown-strip" aria-live="polite">
+          <svg class="strip-garland" viewBox="0 0 600 18" fill="none" aria-hidden="true">
+            <path d="M0 3 Q150 15 300 5 T600 4" stroke="#F4F6FB" stroke-opacity="0.22" stroke-width="1.2" />
+            <circle class="garland-bulb b1" cx="45" cy="8" r="3.3" fill="#FFD166" />
+            <circle class="garland-bulb b2" cx="120" cy="10" r="3.3" fill="#F4F6FB" />
+            <circle class="garland-bulb b3" cx="195" cy="8" r="3.3" fill="#FF3366" />
+            <circle class="garland-bulb b4" cx="270" cy="6" r="3.3" fill="#2EC4B6" />
+            <circle class="garland-bulb b1" cx="345" cy="8" r="3.3" fill="#FFD166" />
+            <circle class="garland-bulb b2" cx="420" cy="10" r="3.3" fill="#F4F6FB" />
+            <circle class="garland-bulb b3" cx="495" cy="8" r="3.3" fill="#FF3366" />
+            <circle class="garland-bulb b4" cx="560" cy="6" r="3.3" fill="#2EC4B6" />
           </svg>
-          <span>Estás solo · Invitar amigos</span>
-        </button>
+          <div class="countdown-strip-inner">
+            <span id="countdownStripLabel" class="countdown-strip-label">2027 en</span>
+            <strong id="patioCountdownText" class="countdown-strip-digits">--d --h --m --s</strong>
+          </div>
+        </div>
+
+        <div id="roomMembersStrip" class="room-members-strip" aria-live="polite">
+          <div id="roomMembersList" class="room-members-list"></div>
+          <button
+            id="btnSoloInvite"
+            type="button"
+            class="solo-invite-btn hidden"
+            title="Compartir invitación por WhatsApp o copiar link de la sala"
+          >
+            <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+            </svg>
+            <span>Invitar amigos</span>
+          </button>
+        </div>
       </div>
 
       <!-- Avisos breves fuera del área de arrastre para no tapar vasos ni botellas -->
@@ -751,15 +768,27 @@
           <canvas id="fernetCanvas" width="1040" height="480"></canvas>
         </div>
 
-        <!-- Controles inferiores: UNA sola guía según el paso + botón principal + Tomar/¡Brindar! accesibles + secundarios -->
+        <!-- Barra de vida de la mesa (sin tutorial): Chistes, veredictos 70/30 y frases del León en todas las pantallas -->
         <div class="bar-ledge-card">
-          <div class="single-guide-row" role="status" aria-live="polite">
-            <span id="statusSubtitle" class="single-guide-text">
-              Paso 1: Poné hielo en tu vaso para empezar.
+          <div id="barJokeRow" class="bar-joke-row" role="status" aria-live="polite">
+            <span id="ratioNumbers" class="joke-ratio-chip">🧊 0 rolitos</span>
+            <span id="statusSubtitle" class="bar-joke-text">
+              «¿Para qué tomás si sabés cómo te ponés?» — ¡Arrancá la previa!
             </span>
-            <!-- Elementos de estado internos conservados ocultos para compatibilidad total -->
+            <button
+              id="btnNextJoke"
+              type="button"
+              class="next-joke-btn"
+              title="Tirar otro chiste o frase de barra"
+              aria-label="Tirar otro chiste o frase de barra"
+            >
+              <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+            </button>
+            <!-- Elementos internos sincronizados -->
             <strong id="greetingTitle" class="hidden">Noche de brindis</strong>
-            <span id="ratioNumbers" class="hidden"></span>
             <span id="verdictText" class="hidden"></span>
             <span id="floatingQuote" class="hidden"></span>
           </div>
@@ -962,6 +991,9 @@
             </div>
             <h3 id="nowPlayingTitle" class="np-title">Seleccioná un tema del León</h3>
             <p id="nowPlayingChannel" class="np-channel">YouTube · Cumbia Santafesina</p>
+            <p id="rocolaJokeStrip" class="rocola-joke-strip" aria-live="polite">
+              «Enganchados para que alcance para tres fernets seguidos...»
+            </p>
           </div>
 
           <div class="player-controls">

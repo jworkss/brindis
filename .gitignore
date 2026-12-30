@@ -1,5 +1,6 @@
 node_modules/
 data/
+.agents/
 *.sqlite
 *.sqlite-journal
 *.sqlite-wal
